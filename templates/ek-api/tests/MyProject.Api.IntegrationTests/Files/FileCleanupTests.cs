@@ -3,6 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MyProject.Api.IntegrationTests.Files;
 
+// The orphan sweep counts every object as old enough, so it would delete the content and thumbnails
+// of uploads that other tests have written but not yet recorded. These tests run alone.
+[Collection(nameof(FileCleanupTests))]
 public sealed class FileCleanupTests(ApiFactory api)
 {
     [Fact]
@@ -58,3 +61,6 @@ public sealed class FileCleanupTests(ApiFactory api)
         Assert.Null(await storage.GetSizeAsync(ObjectKeys.Thumbnail(file.Id), cancellationToken));
     }
 }
+
+[CollectionDefinition(nameof(FileCleanupTests), DisableParallelization = true)]
+public sealed class FileCleanupRunsAlone;
