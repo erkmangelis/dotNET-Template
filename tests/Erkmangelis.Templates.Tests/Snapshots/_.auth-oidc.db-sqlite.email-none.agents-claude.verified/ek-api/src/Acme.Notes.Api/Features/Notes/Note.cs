@@ -26,7 +26,7 @@ internal sealed class Note : IRecordMetadata, ISoftDeletable, IAudited
 
     public DateTimeOffset? DeletedAt { get; set; }
 
-    /// <summary>Changes on every save: <see cref="EfNoteStore"/> increments it. A save that expects an older one fails.</summary>
+    /// <summary>Changes on every save: <c>EfNoteStore</c> increments it. A save that expects an older one fails.</summary>
     public ulong Version { get; set; }
 
     public string? DeletedBy { get; set; }

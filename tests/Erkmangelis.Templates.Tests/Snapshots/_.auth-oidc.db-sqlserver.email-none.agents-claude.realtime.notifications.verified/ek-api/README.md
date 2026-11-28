@@ -17,6 +17,7 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/realtime.md](docs/realtime.md) covers SignalR, server-sent events and WebSockets.
 [docs/notifications.md](docs/notifications.md) covers the in-app inbox, preferences, push and SMS.
 [docs/outbound-http.md](docs/outbound-http.md) covers calling other services safely.
+[docs/analyzers.md](docs/analyzers.md) covers the project's own code rules (EK0001 and on).
 [docs/localization.md](docs/localization.md) covers answering in English, Turkish or another language,
 and [docs/feature-flags.md](docs/feature-flags.md) turning features on and off without a deploy.
 
@@ -99,8 +100,10 @@ src/Acme.Notes.Api/
   Features/Auth/          access-token validation for the OpenID Connect provider
   Data/                   AppDbContext, entity configuration, audit interceptor, migrations, development seed
   Features/Audit/         audit history endpoints
+src/Acme.Notes.Analyzers/  the project's own code rules, with code fixes in Acme.Notes.Analyzers.CodeFixes
 tests/Acme.Notes.Api.UnitTests/
 tests/Acme.Notes.Api.IntegrationTests/
+tests/Acme.Notes.Analyzers.Tests/
 loadtest/                 k6 load test
 ```
 

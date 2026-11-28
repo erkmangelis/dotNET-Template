@@ -24,6 +24,7 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 
 | Option | Values | Default | Adds |
 | --- | --- | --- | --- |
+| `--architecture` | `compact`, `layered`, `modular` | `compact` | How the code is split. `compact`: one API project with a folder per feature. `layered`: Domain, Application and Infrastructure projects around the Api host, dependencies pointing inward. `modular`: a modular monolith, with a SharedKernel and modules under `src/Modules/` whose types are internal. Both add architecture tests that fail when a project uses one it must not. |
 | `--auth` | `none`, `identity`, `external`, `oidc` | `none` | `identity`: ASP.NET Core Identity accounts with bearer tokens or same-site cookie sessions with antiforgery, lockout, email confirmation and reset, authenticator-app MFA, passkeys. `external`: the same accounts plus Google, Apple and Microsoft sign-in, linked only on a provider-verified email. `oidc`: no local accounts; the API trusts access tokens from one OpenID Connect provider, with a development Keycloak and an enterprise SSO (SAML) recipe. Every mode adds roles and permissions, admin endpoints, hashed and scoped API keys, user profiles and an owner-only policy on the example feature, and turns PostgreSQL on when `--db` is `none`. |
 | `--db` | `none`, `postgres`, `sqlserver`, `sqlite` | `none` | EF Core with migrations, record metadata, soft delete, audit history, a migration bundle, compose and a backup script. `postgres`: PostgreSQL 18 through Npgsql. `sqlserver`: SQL Server 2022 (Express by default; you accept its licence in `.env`; amd64 only). `sqlite`: one file on a volume, no database server. PostgreSQL and SQL Server tests use Testcontainers. A Dapper recipe covers hand-written SQL for hot read paths. |
 | `--email` | `none`, `smtp` | `none` | Templated confirmation and reset emails through SMTP (MailKit), Mailpit for local testing. With `none`, emails are only logged, in development. |
@@ -33,19 +34,21 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 | `--realtime` | `false`, `true` | `false` | Changes pushed to connected clients over SignalR (`/v1/realtime/hub`), server-sent events (`/v1/realtime/events`) and raw WebSockets (`/v1/realtime/ws`, JSON frames with a version handshake), per user with `--auth`, with an origin check against cross-site WebSocket hijacking and a bounded queue per connection. |
 | `--notifications` | `false`, `true` | `false` | An in-app inbox with read status, per-user channel preferences, and delivery in the background by email (with `--email smtp`), mobile push (Firebase Cloud Messaging and Apple Push Notification service, called over HTTP) and SMS (Twilio), with retries and dead-device cleanup. Means local accounts when `--auth` is `none`. |
 | `--webhooks` | `false`, `true` | `false` | Standard Webhooks in both directions: incoming with signature and timestamp checks, duplicate detection and queued handlers; outgoing subscriptions to API events with signed deliveries, retries, a delivery log and SSRF-safe sending. Turns PostgreSQL on when `--db` is `none`. |
+| `--messaging` | `none`, `rabbitmq` | `none` | Integration events over RabbitMQ with Wolverine (MIT): a transactional outbox and a duplicate-dropping inbox in the app's database, durable scheduled messages and a saga for long-running work, RabbitMQ in compose, Aspire and tests. Turns PostgreSQL on when `--db` is `none`. |
 | `--cache` | `none`, `memory`, `redis` | `none` | HybridCache (MIT) for values, with stampede protection and tags, plus output caching for same-for-everyone responses; the notes read path is the example, with removal after every save. `memory`: each instance's memory. `redis`: Redis as a shared second level (Valkey 9 in compose, Aspire and tests), with a readiness check. |
 | `--monitoring` | `false`, `true` | `false` | A `monitoring` compose profile: an OpenTelemetry Collector, Prometheus scraping `/metrics` on a separate port, Alertmanager with four tested alert rules, Tempo for traces, Loki for logs and Grafana with the data sources and an API dashboard provisioned. |
 | `--worker` | `false`, `true` | `false` | A worker project and image that runs the jobs while the API only queues them. Means `--jobs hangfire`. |
 | `--aspire` | `false`, `true` | `false` | A .NET Aspire AppHost (MIT) that starts the database, the API and the worker for local development, with the Aspire dashboard. |
 | `--agents` | `none`, `shared`, `claude` | `shared` | `AGENTS.md` written for the chosen options; `claude` adds a `CLAUDE.md` that imports it. |
 
-Every `--auth` mode but `none`, `--jobs hangfire`, `--storage s3`, `--notifications` and `--webhooks` need a
+Every `--auth` mode but `none`, `--jobs hangfire`, `--storage s3`, `--notifications`, `--webhooks` and `--messaging rabbitmq` need a
 database, so with `--db none` they generate the PostgreSQL output; `--notifications` means `--auth identity`
 when `--auth` is `none`; `--worker` means `--jobs hangfire`. Every project gets outbound HTTP clients with
-timeouts, retries, a circuit breaker and a host allowlist (Microsoft.Extensions.Http.Resilience). These rules live in
+timeouts, retries, a circuit breaker and a host allowlist (Microsoft.Extensions.Http.Resilience), and the template's own
+Roslyn analyzers (EK0001 time from `TimeProvider`, EK0002 no blocking on tasks, EK0003 no `async void`). These rules live in
 [catalog/modules.json](catalog/modules.json): `ek` applies them and rejects a combination that
 breaks one, with the reason. Presets (`minimal`, `saas-api`, `api-worker` alias `ek-worker`,
-`sso-api`, `single-box`, `realtime`) live in [catalog/presets.json](catalog/presets.json).
+`sso-api`, `single-box`, `realtime`, `service`) live in [catalog/presets.json](catalog/presets.json).
 
 ## Supported means tested
 

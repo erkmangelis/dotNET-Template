@@ -1,8 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 
+#if (UseLayered)
+namespace MyProject.Infrastructure.Notes;
+#elif (UseModular)
+namespace MyProject.Modules.Notes;
+#else
 namespace MyProject.Api.Features.Notes;
+#endif
 
-internal sealed class EfNoteStore(AppDbContext db) : INoteStore
+internal sealed class EfNoteStore(INotesDbContext db) : INoteStore
 {
     private const string LikeEscape = "\\";
 
@@ -195,7 +201,7 @@ internal sealed class EfNoteStore(AppDbContext db) : INoteStore
             db.ChangeTracker.Clear();
             return NoteSaveResult.Stale;
         }
-        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception))
+        catch (DbUpdateException exception) when (db.IsUniqueViolation(exception))
         {
             // Drops the failed changes, and the audit entries written for them.
             db.ChangeTracker.Clear();

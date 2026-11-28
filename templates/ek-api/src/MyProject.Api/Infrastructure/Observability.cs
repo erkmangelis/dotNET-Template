@@ -56,6 +56,9 @@ internal static class Observability
 #if (UsePostgres)
                 .AddSource("Npgsql")
 #endif
+#if (UseMessaging)
+                .AddSource("Wolverine")
+#endif
             )
 #if (UseMonitoring)
             .WithMetrics(metrics =>
@@ -66,6 +69,9 @@ internal static class Observability
                     .AddRuntimeInstrumentation();
 #if (UsePostgres)
                 metrics.AddMeter("Npgsql");
+#endif
+#if (UseMessaging)
+                metrics.AddMeter("Wolverine");
 #endif
                 if (prometheus)
                 {
@@ -79,6 +85,9 @@ internal static class Observability
                 .AddRuntimeInstrumentation()
 #if (UsePostgres)
                 .AddMeter("Npgsql")
+#endif
+#if (UseMessaging)
+                .AddMeter("Wolverine")
 #endif
             )
 #endif

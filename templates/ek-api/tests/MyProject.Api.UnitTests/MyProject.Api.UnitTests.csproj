@@ -17,5 +17,34 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+<!--#if (UseLayered) -->
+
+  <ItemGroup>
+    <!--
+      The layers' namespaces. MSBuild Using items rather than GlobalUsings.cs: which of them the tests
+      need depends on the options, and generated usings are never reported as unused.
+    -->
+    <Using Include="MyProject.Api.Common" />
+    <Using Include="MyProject.Api.Features.Notes" />
+    <Using Include="MyProject.Application.Common" />
+    <Using Include="MyProject.Application.Notes" />
+    <Using Include="MyProject.Domain.Common" />
+    <Using Include="MyProject.Domain.Notes" />
+    <Using Include="MyProject.Infrastructure.Notes" />
+  </ItemGroup>
+<!--#endif -->
+<!--#if (UseModular) -->
+
+  <ItemGroup>
+    <!--
+      The modules' namespaces. MSBuild Using items rather than GlobalUsings.cs: which of them the tests
+      need depends on the options, and generated usings are never reported as unused.
+    -->
+    <Using Include="MyProject.Api.Common" />
+    <Using Include="MyProject.Api.Features.Notes" />
+    <Using Include="MyProject.Modules.Notes" />
+    <Using Include="MyProject.SharedKernel" />
+  </ItemGroup>
+<!--#endif -->
 
 </Project>

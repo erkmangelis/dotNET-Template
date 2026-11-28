@@ -1,4 +1,10 @@
+#if (UseLayered)
+namespace MyProject.Infrastructure.Notes;
+#elif (UseModular)
+namespace MyProject.Modules.Notes;
+#else
 namespace MyProject.Api.Features.Notes;
+#endif
 
 /// <summary>Keeps notes in process memory. Replace it with a database store when you add one.</summary>
 internal sealed class InMemoryNoteStore(TimeProvider time) : INoteStore

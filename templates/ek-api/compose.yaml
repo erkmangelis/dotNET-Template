@@ -56,6 +56,9 @@ services:
 #if (UseRedis)
       ConnectionStrings__Cache: cache:6379,password=${CACHE_PASSWORD:?set CACHE_PASSWORD in .env}
 #endif
+#if (UseMessaging)
+      ConnectionStrings__Messaging: amqp://app:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@broker:5672
+#endif
 #if (UseMonitoring)
       # Metrics for Prometheus on port 9464, which is not published: only the compose network reaches it.
       ASPNETCORE_HTTP_PORTS: "8080;9464"
@@ -91,6 +94,10 @@ services:
 #endif
 #if (UseRedis)
       cache:
+        condition: service_healthy
+#endif
+#if (UseMessaging)
+      broker:
         condition: service_healthy
 #endif
 #elif (UseRedis)
@@ -220,7 +227,7 @@ services:
   # STORAGE_* values in .env. Signed links point at STORAGE_PUBLIC_URL, so clients must reach it:
   # route a hostname to storage:9000 through the tunnel, as for the API.
   storage:
-    image: rustfs/rustfs:1.0.4
+    image: rustfs/rustfs:1.0.5
     restart: unless-stopped
     environment:
       RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}
@@ -251,7 +258,7 @@ services:
   # keycloak/realm.json (user dev@example.com, password dev-password, role admin) and forgets
   # everything on restart. Admin console: http://localhost:8081 (admin / admin). Never deploy it.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.4.2
+    image: quay.io/keycloak/keycloak:26.8.2
     profiles: ["sso"]
     command: ["start-dev", "--import-realm"]
     environment:
@@ -267,7 +274,7 @@ services:
   # Catches mail for local testing: docker compose --profile mail up -d, with SMTP_HOST=mailpit,
   # SMTP_PORT=1025 and SMTP_SECURITY=None. Read the mail at http://localhost:8025.
   mailpit:
-    image: axllent/mailpit:v1.32
+    image: axllent/mailpit:v1.33
     profiles: ["mail"]
     restart: unless-stopped
     ports:
@@ -292,6 +299,31 @@ services:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
       timeout: 5s
+      retries: 10
+
+#endif
+#if (UseMessaging)
+  # The message broker: RabbitMQ, keeping durable queues on its volume. While it is down or restarting
+  # the API keeps working: events wait in the outbox, in the database, until it is back. The management
+  # UI is at http://localhost:15672 (user app). See docs/messaging.md.
+  broker:
+    image: rabbitmq:4.2-management-alpine
+    restart: unless-stopped
+    # RabbitMQ keeps its data under the node name, which comes from the hostname.
+    hostname: broker
+    environment:
+      RABBITMQ_DEFAULT_USER: app
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    # Loopback only: reachable from `dotnet run` on this machine, never from the network.
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - broker-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
       retries: 10
 
 #endif
@@ -377,7 +409,7 @@ services:
 
 #endif
   tunnel:
-    image: cloudflare/cloudflared:2026.9.3
+    image: cloudflare/cloudflared:2026.11.0
     profiles: ["tunnel"]
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]
@@ -401,6 +433,9 @@ volumes:
   storage-data:
   upload-data:
   clamav-data:
+#endif
+#if (UseMessaging)
+  broker-data:
 #endif
 #if (UseMonitoring)
   prometheus-data:

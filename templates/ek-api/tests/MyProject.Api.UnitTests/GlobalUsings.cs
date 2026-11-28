@@ -1,5 +1,7 @@
 // The project's own namespaces, kept here so every file's using list stays sorted whatever the project is named.
+#if (UseCompact)
 global using MyProject.Api.Common;
+#endif
 #if (UseDatabase)
 global using MyProject.Api.Data;
 #endif
@@ -10,7 +12,7 @@ global using MyProject.Api.Features.Auth;
 #if (UseStorage)
 global using MyProject.Api.Features.Files;
 #endif
-#if (!UseDatabase || UseAuth)
+#if (UseCompact && (!UseDatabase || UseAuth))
 global using MyProject.Api.Features.Notes;
 #endif
 #if (UseNotifications)

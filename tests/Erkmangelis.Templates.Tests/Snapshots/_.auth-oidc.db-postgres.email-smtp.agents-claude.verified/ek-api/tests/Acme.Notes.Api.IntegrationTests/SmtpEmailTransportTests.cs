@@ -13,7 +13,7 @@ public sealed class SmtpEmailTransportTests : IAsyncLifetime
     private const int SmtpPort = 1025;
     private const int ApiPort = 8025;
 
-    private readonly IContainer _mailpit = new ContainerBuilder("axllent/mailpit:v1.32")
+    private readonly IContainer _mailpit = new ContainerBuilder("axllent/mailpit:v1.33")
         .WithPortBinding(SmtpPort, assignRandomHostPort: true)
         .WithPortBinding(ApiPort, assignRandomHostPort: true)
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request.ForPort(ApiPort).ForPath("/livez")))

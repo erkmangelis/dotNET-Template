@@ -1,15 +1,40 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/MyProject.Analyzers/MyProject.Analyzers.csproj" />
+    <Project Path="src/MyProject.Analyzers.CodeFixes/MyProject.Analyzers.CodeFixes.csproj" />
     <Project Path="src/MyProject.Api/MyProject.Api.csproj" />
+<!--#if (UseLayered) -->
+    <Project Path="src/MyProject.Application/MyProject.Application.csproj" />
+<!--#endif -->
 <!--#if (UseAspire) -->
     <Project Path="src/MyProject.AppHost/MyProject.AppHost.csproj" />
+<!--#endif -->
+<!--#if (UseLayered) -->
+    <Project Path="src/MyProject.Domain/MyProject.Domain.csproj" />
+    <Project Path="src/MyProject.Infrastructure/MyProject.Infrastructure.csproj" />
+<!--#endif -->
+<!--#if (UseModular) -->
+    <Project Path="src/MyProject.SharedKernel/MyProject.SharedKernel.csproj" />
 <!--#endif -->
 <!--#if (UseWorker) -->
     <Project Path="src/MyProject.Worker/MyProject.Worker.csproj" />
 <!--#endif -->
   </Folder>
+<!--#if (UseModular) -->
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Notes/">
+    <Project Path="src/Modules/Notes/MyProject.Modules.Notes/MyProject.Modules.Notes.csproj" />
+<!--#if (UseMessaging) -->
+    <Project Path="src/Modules/Notes/MyProject.Modules.Notes.Contracts/MyProject.Modules.Notes.Contracts.csproj" />
+<!--#endif -->
+  </Folder>
+<!--#endif -->
   <Folder Name="/tests/">
+    <Project Path="tests/MyProject.Analyzers.Tests/MyProject.Analyzers.Tests.csproj" />
     <Project Path="tests/MyProject.Api.IntegrationTests/MyProject.Api.IntegrationTests.csproj" />
     <Project Path="tests/MyProject.Api.UnitTests/MyProject.Api.UnitTests.csproj" />
+<!--#if (UseLayered || UseModular) -->
+    <Project Path="tests/MyProject.ArchitectureTests/MyProject.ArchitectureTests.csproj" />
+<!--#endif -->
   </Folder>
 </Solution>

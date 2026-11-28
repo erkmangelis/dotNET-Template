@@ -1,7 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
+#if (UseLayered)
+namespace MyProject.Infrastructure.Notes;
+#elif (UseModular)
+namespace MyProject.Modules.Notes;
+#else
 namespace MyProject.Api.Data;
+#endif
 
 internal sealed class NoteConfiguration : IEntityTypeConfiguration<Note>
 {

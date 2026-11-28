@@ -46,6 +46,9 @@ global using MyProject.Api.Infrastructure.Http;
 #endif
 global using MyProject.Api.Infrastructure.Idempotency;
 global using MyProject.Api.Infrastructure.Jobs;
+#if (UseMessaging)
+global using MyProject.Api.Infrastructure.Messaging;
+#endif
 #if (UseStorage)
 global using MyProject.Api.Infrastructure.Storage;
 #endif

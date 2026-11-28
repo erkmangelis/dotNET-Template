@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The few building blocks every module and the host share: record metadata, soft delete, paging and
+    sorting. Keep it small and free of business rules; it references no module and no package.
+  -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MyProject.Modules.Notes" />
+    <InternalsVisibleTo Include="MyProject.Api" />
+<!--#if (UseWorker) -->
+    <InternalsVisibleTo Include="MyProject.Worker" />
+<!--#endif -->
+    <InternalsVisibleTo Include="MyProject.Api.UnitTests" />
+    <InternalsVisibleTo Include="MyProject.Api.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

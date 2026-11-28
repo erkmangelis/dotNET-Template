@@ -29,9 +29,10 @@
 #       [--update-from path/to/older/Erkmangelis.Templates.*.nupkg]
 set -euo pipefail
 
-AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --architecture) ARCHITECTURE="$2"; shift 2 ;;
     --auth) AUTH="$2"; shift 2 ;;
     --db) DB="$2"; shift 2 ;;
     --email) EMAIL="$2"; shift 2 ;;
@@ -41,6 +42,7 @@ while [[ $# -gt 0 ]]; do
     --realtime) REALTIME="$2"; shift 2 ;;
     --notifications) NOTIFICATIONS="$2"; shift 2 ;;
     --webhooks) WEBHOOKS="$2"; shift 2 ;;
+    --messaging) MESSAGING="$2"; shift 2 ;;
     --cache) CACHE="$2"; shift 2 ;;
     --monitoring) MONITORING="$2"; shift 2 ;;
     --worker) WORKER="$2"; shift 2 ;;
@@ -60,14 +62,15 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Notifications belong to users, so --notifications true means local accounts when --auth is none.
 if [[ "$NOTIFICATIONS" == true && "$AUTH" == none ]]; then AUTH=identity; fi
 # Every sign-in mode stores users' data, Hangfire stores jobs, file storage keeps file records and
-# notifications and webhooks keep their own tables, so each of them turns PostgreSQL on when --db is none.
+# notifications and webhooks keep their own tables and messaging keeps its outbox and inbox, so each of
+# them turns PostgreSQL on when --db is none.
 EFFECTIVE_DB="$DB"
-if [[ "$DB" == none && ( "$AUTH" != none || "$JOBS" == hangfire || "$STORAGE" == s3 || "$NOTIFICATIONS" == true || "$WEBHOOKS" == true ) ]]; then EFFECTIVE_DB=postgres; fi
+if [[ "$DB" == none && ( "$AUTH" != none || "$JOBS" == hangfire || "$STORAGE" == s3 || "$NOTIFICATIONS" == true || "$WEBHOOKS" == true || "$MESSAGING" != none ) ]]; then EFFECTIVE_DB=postgres; fi
 ACCOUNTS=false; [[ "$AUTH" == identity || "$AUTH" == external ]] && ACCOUNTS=true
 
 cleanup() {
@@ -101,9 +104,9 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
-    if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false)$ ]] || fail "the old template has no --${pair%% *}"; fi
+    if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
   # shellcheck disable=SC2086
   dotnet new ek-api -n "$NAME" -o "$OUT" $OLD_OPTIONS --debug:custom-hive "$HIVE"
@@ -148,7 +151,8 @@ if [[ "$EFFECTIVE_DB" != sqlite ]]; then
   leftover 'Sqlite|app-data' "SQLite code or settings left with --db $EFFECTIVE_DB"
 fi
 if [[ "$AUTH" == none ]]; then
-  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none"
+  # The follow-up saga uses Wolverine's [SagaIdentityFrom], which has nothing to do with sign-in.
+  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none" ':!**/NoteFollowUp.cs'
   [[ ! -e src/$NAME.Api/Features/Auth && ! -e src/$NAME.Api/Features/ApiKeys ]] || fail "auth folders left with --auth none"
 fi
 if [[ "$ACCOUNTS" == false ]]; then
@@ -197,6 +201,21 @@ fi
 if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false ]]; then
   leftover 'ModuleDatabase|IOutboxItem' "module database code left without notifications or webhooks"
 fi
+case "$ARCHITECTURE" in
+  compact)
+    leftover "$NAME\\.(Domain|Application|Infrastructure|SharedKernel|Modules|ArchitectureTests)\\b|src/Modules" "layer or module projects left with --architecture compact"
+    [[ ! -e src/$NAME.Domain && ! -e src/Modules && ! -e tests/$NAME.ArchitectureTests && ! -e docs/architecture.md ]] || fail "layer or module folders left with --architecture compact" ;;
+  layered)
+    leftover "$NAME\\.(SharedKernel|Modules)\\b|src/Modules" "module projects left with --architecture layered"
+    [[ ! -e src/Modules && ! -e src/$NAME.Api/Features/Notes/Note.cs ]] || fail "module folders or the compact Notes files left with --architecture layered" ;;
+  modular)
+    leftover "$NAME\\.(Domain|Application|Infrastructure)\\b" "layer projects left with --architecture modular" ':!tests/*.ArchitectureTests/**'
+    [[ ! -e src/$NAME.Domain && ! -e src/$NAME.Api/Features/Notes/Note.cs ]] || fail "layer folders or the compact Notes files left with --architecture modular" ;;
+esac
+if [[ "$MESSAGING" == none ]]; then
+  leftover 'Wolverine|RabbitMQ|RABBITMQ_|ConnectionStrings(:|__)Messaging|NoteFollowUp|IDbContextOutbox' "messaging code or settings left with --messaging none"
+  [[ ! -e docs/messaging.md ]] || fail "messaging guide left with --messaging none"
+fi
 if [[ "$CACHE" == none ]]; then
   leftover 'HybridCache|NoteCache|OutputCach|CacheOutput|Caching:|Valkey|CACHE_PASSWORD' "caching code or settings left with --cache none"
   [[ ! -e src/$NAME.Api/Infrastructure/Caching && ! -e docs/caching.md ]] || fail "caching folders left with --cache none"
@@ -222,11 +241,11 @@ case "$AGENTS" in
   shared) [[ -e AGENTS.md && ! -e CLAUDE.md ]] || fail "--agents shared must give AGENTS.md only" ;;
   claude) [[ -e AGENTS.md && -e CLAUDE.md ]] || fail "--agents claude must give AGENTS.md and CLAUDE.md" ;;
 esac
-grep -q "\"auth\": \"$AUTH\"" template-origin.json && grep -q "\"db\": \"$EFFECTIVE_DB\"" template-origin.json \
+grep -q "\"architecture\": \"$ARCHITECTURE\"" template-origin.json && grep -q "\"auth\": \"$AUTH\"" template-origin.json && grep -q "\"db\": \"$EFFECTIVE_DB\"" template-origin.json \
   && grep -q "\"email\": \"$EMAIL\"" template-origin.json && grep -q "\"jobs\": \"$JOBS\"" template-origin.json \
   && grep -q "\"storage\": \"$STORAGE\"" template-origin.json && grep -q "\"documents\": $DOCUMENTS" template-origin.json \
   && grep -q "\"realtime\": $REALTIME" template-origin.json && grep -q "\"notifications\": $NOTIFICATIONS" template-origin.json \
-  && grep -q "\"webhooks\": $WEBHOOKS" template-origin.json \
+  && grep -q "\"webhooks\": $WEBHOOKS" template-origin.json && grep -q "\"messaging\": \"$MESSAGING\"" template-origin.json \
   && grep -q "\"cache\": \"$CACHE\"" template-origin.json && grep -q "\"monitoring\": $MONITORING" template-origin.json \
   && grep -q "\"worker\": $WORKER" template-origin.json && grep -q "\"aspire\": $ASPIRE" template-origin.json \
   || fail "template-origin.json does not record the options"
@@ -267,6 +286,44 @@ fi
 grep -q "error IDE1006" <<<"$violation" || { echo "$violation"; fail "the build failed, but not on the naming rule"; }
 rm "src/$NAME.Api/StyleViolation.cs"
 
+step "An analyzer rule fails the build (EK0001: DateTime.UtcNow instead of TimeProvider)"
+cat > "src/$NAME.Api/ClockViolation.cs" <<'CS'
+namespace Acme.Notes.Api;
+
+internal static class ClockViolation
+{
+    public static DateTime Now() => DateTime.UtcNow;
+}
+CS
+if violation="$(dotnet build "src/$NAME.Api" --no-restore -c Release -warnaserror --nologo 2>&1)"; then
+  fail "reading DateTime.UtcNow did not fail the build"
+fi
+grep -q "error EK0001" <<<"$violation" || { echo "$violation"; fail "the build failed, but not on EK0001"; }
+rm "src/$NAME.Api/ClockViolation.cs"
+
+if [[ "$ARCHITECTURE" != compact ]]; then
+  step "A dependency pointing the wrong way fails the architecture tests"
+  # The innermost project starts using ASP.NET Core, which only the host may use.
+  if [[ "$ARCHITECTURE" == layered ]]; then inner="src/$NAME.Domain"; else inner="src/Modules/Notes/$NAME.Modules.Notes"; fi
+  csproj="$(ls "$inner"/*.csproj)"
+  cp "$csproj" "$WORK/inner.csproj"
+  sed -i 's|</Project>|  <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>\n</Project>|' "$csproj"
+  cat > "$inner/ArchitectureViolation.cs" <<'CS'
+namespace Acme.Notes;
+
+internal static class ArchitectureViolation
+{
+    public static Type Context => typeof(Microsoft.AspNetCore.Http.HttpContext);
+}
+CS
+  if violation="$(dotnet test --project "tests/$NAME.ArchitectureTests" -c Release 2>&1)"; then
+    fail "a layer or module using ASP.NET Core did not fail the architecture tests"
+  fi
+  grep -q "Microsoft.AspNetCore" <<<"$violation" || { echo "$violation"; fail "the architecture tests failed, but not on the ASP.NET Core reference"; }
+  rm "$inner/ArchitectureViolation.cs"
+  cp "$WORK/inner.csproj" "$csproj"
+fi
+
 if [[ "$COMPOSE" == true ]]; then
   step "No secrets in the project (gitleaks, as its Security workflow runs it)"
   git -c user.name=acceptance -c user.email=acceptance@example.com commit -qm "Acceptance" --allow-empty
@@ -289,6 +346,9 @@ if [[ "$COMPOSE" == true ]]; then
   if [[ "$STORAGE" == s3 ]]; then
     printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 10)" "$(openssl rand -hex 20)" >> .env
   fi
+  if [[ "$MESSAGING" == rabbitmq ]]; then
+    echo "RABBITMQ_PASSWORD=$(openssl rand -hex 24)" >> .env
+  fi
   if [[ "$CACHE" == redis ]]; then
     echo "CACHE_PASSWORD=$(openssl rand -hex 24)" >> .env
   fi
@@ -307,6 +367,18 @@ if [[ "$COMPOSE" == true ]]; then
   done
   status="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health/ready || true)"
   if [[ "$status" != 200 ]]; then docker compose logs; fail "/health/ready answered $status"; fi
+
+  if [[ "$MESSAGING" == rabbitmq ]]; then
+    step "The API listens on its RabbitMQ queue"
+    password="$(sed -n 's/^RABBITMQ_PASSWORD=//p' .env)"
+    consumers=0
+    for _ in $(seq 1 20); do
+      consumers="$(curl -fsS -u "app:$password" http://localhost:15672/api/queues | jq '[.[] | .consumers] | add // 0' || echo 0)"
+      [[ "$consumers" -gt 0 ]] && break
+      sleep 3
+    done
+    [[ "$consumers" -gt 0 ]] || { docker compose logs api broker | tail -60; fail "no queue on the broker has a consumer"; }
+  fi
 
   if [[ "$EMAIL" == smtp && "$ACCOUNTS" == true ]]; then
     step "Registering sends a confirmation email through SMTP"

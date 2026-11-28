@@ -1,4 +1,10 @@
+#if (UseLayered)
+namespace MyProject.Domain.Common;
+#elif (UseModular)
+namespace MyProject.SharedKernel;
+#else
 namespace MyProject.Api.Common;
+#endif
 
 /// <summary>
 /// Entities that are marked deleted instead of removed, so they stay in the audit trail and an

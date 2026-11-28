@@ -1,0 +1,60 @@
+﻿# AGENTS.md
+
+Guidance for AI coding agents working in this repository. Humans: see README.md.
+
+## Project
+
+Acme.Notes is an ASP.NET Core HTTP API on .NET 10 (minimal APIs), generated from the `ek-api`
+template with these options:
+- Authentication: none. Every endpoint is anonymous.
+- Database: none. Notes are kept in memory by `InMemoryNoteStore`.
+
+## Commands
+
+Run these before you say a change is done. All must pass.
+
+```bash
+dotnet build -warnaserror
+dotnet format --verify-no-changes
+dotnet test
+```
+
+
+## Layout and conventions
+
+- Layered: entities in `Acme.Notes.Domain`, contracts and ports in `Acme.Notes.Application`, adapters
+  in `Acme.Notes.Infrastructure`, endpoints and platform setup in `Acme.Notes.Api`. Dependencies point
+  inward only; `tests/Acme.Notes.ArchitectureTests` fails otherwise. See `docs/architecture.md`.
+- Routes are versioned with Asp.Versioning (`Infrastructure/ApiVersions.cs`): map new endpoints on a
+  versioned group in `Program.cs`. Add a version only for a breaking change, and map only the
+  endpoints that change to it with `MapToApiVersion`; see `docs/api.md`.
+- Endpoints return `TypedResults`. Errors are ProblemDetails (`TypedResults.Problem`), never plain strings.
+- Validate request contracts with DataAnnotations; the built-in validation runs them.
+- Request contracts list only the fields a client may set. Never bind an entity directly.
+- Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
+- Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
+  Never block on a task (EK0002) or write `async void` (EK0003); see `docs/analyzers.md`.
+- Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
+  timer. See `docs/background-work.md`.
+- Call other services only through a client registered with `AddOutboundClient`, naming the hosts
+  it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
+- Client-facing text in problem responses is English in code with a matching entry in
+  `Resources/Messages.resx` and every `Messages.<language>.resx`; `MessagesTests` checks the keys.
+  Never change the formatting culture per request, and compare identifiers ordinally. See
+  `docs/localization.md`.
+- Feature flags are named in `Infrastructure/FeatureFlags.cs` and read from `FeatureManagement`
+  configuration; gate endpoints with `WithFeatureGate`. Remove a release flag once it is fully on.
+  See `docs/feature-flags.md`.
+- Log with `[LoggerMessage]` source-generated methods. Never log passwords, tokens, links with
+  codes, connection strings or request bodies.
+- The project's own namespaces are imported in `GlobalUsings.cs`, not in each file.
+- Naming: PascalCase types and members, `I`-prefixed interfaces, camelCase locals and parameters,
+  `_camelCase` private fields. No Async suffix rule.
+- Packages: add versions to `Directory.Packages.props` only. Do not add packages that need a
+  commercial licence (for example MediatR or AutoMapper).
+
+## Tests
+
+- Unit tests: `tests/Acme.Notes.Api.UnitTests`, for logic without HTTP.
+- Integration tests: `tests/Acme.Notes.Api.IntegrationTests`, through `ApiFactory`, one running API
+  per test run. Make test data unique (`Guid.NewGuid()`), because tests share it.

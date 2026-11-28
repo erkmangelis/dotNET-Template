@@ -7,6 +7,27 @@
   },
   "options": [
     {
+      "name": "architecture",
+      "type": "choice",
+      "default": "compact",
+      "question": "How should the code be split into projects?",
+      "description": "How the code is split into projects. 'layered' and 'modular' add architecture tests that fail when a dependency points the wrong way.",
+      "choices": [
+        {
+          "value": "compact",
+          "description": "One API project with a folder per feature."
+        },
+        {
+          "value": "layered",
+          "description": "Domain, Application, Infrastructure and Api projects, with dependencies pointing inward."
+        },
+        {
+          "value": "modular",
+          "description": "A modular monolith: business modules under src/Modules, each its own project, plus a shared kernel."
+        }
+      ]
+    },
+    {
       "name": "auth",
       "type": "choice",
       "default": "none",
@@ -138,6 +159,23 @@
       "default": false,
       "question": "Add incoming and outgoing webhooks?",
       "description": "Add incoming webhooks (signature checks, duplicate detection, queued processing) and outgoing webhooks (signed deliveries, retries, a delivery log). Needs a database: turns PostgreSQL on when --db is none."
+    },
+    {
+      "name": "messaging",
+      "type": "choice",
+      "default": "none",
+      "question": "Messaging between services?",
+      "description": "Messaging between services. 'rabbitmq' adds Wolverine over RabbitMQ with a transactional outbox, an inbox that drops duplicates, and a saga for long-running work. Needs a database: turns PostgreSQL on when --db is none.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "No message broker."
+        },
+        {
+          "value": "rabbitmq",
+          "description": "Wolverine over RabbitMQ: integration events, a transactional outbox and inbox in your database, and a saga."
+        }
+      ]
     },
     {
       "name": "cache",
@@ -317,6 +355,25 @@
         "jobs": "hangfire"
       },
       "reason": "The worker runs the API's Hangfire jobs in its own process."
+    },
+    {
+      "id": "messaging-needs-database",
+      "when": {
+        "messaging": [
+          "rabbitmq"
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres",
+          "sqlserver",
+          "sqlite"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "The outbox, the inbox, scheduled messages and saga state live in the database."
     }
   ]
 }

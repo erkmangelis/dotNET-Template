@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+# Multi-arch build: docker buildx build --platform linux/amd64,linux/arm64 .
+# The SDK stage runs on the build machine's own architecture and cross-publishes for the target.
+
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/Acme.Notes.Analyzers/Acme.Notes.Analyzers.csproj src/Acme.Notes.Analyzers/
+COPY src/Acme.Notes.Analyzers.CodeFixes/Acme.Notes.Analyzers.CodeFixes.csproj src/Acme.Notes.Analyzers.CodeFixes/
+COPY src/Acme.Notes.Api/Acme.Notes.Api.csproj src/Acme.Notes.Api/
+COPY src/Acme.Notes.Application/Acme.Notes.Application.csproj src/Acme.Notes.Application/
+COPY src/Acme.Notes.Domain/Acme.Notes.Domain.csproj src/Acme.Notes.Domain/
+COPY src/Acme.Notes.Infrastructure/Acme.Notes.Infrastructure.csproj src/Acme.Notes.Infrastructure/
+RUN dotnet restore src/Acme.Notes.Api/Acme.Notes.Api.csproj -a $TARGETARCH
+COPY .editorconfig ./
+COPY src/ src/
+RUN dotnet publish src/Acme.Notes.Api/Acme.Notes.Api.csproj -c Release -a $TARGETARCH --no-restore -o /app/publish -p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+COPY --from=build /app/publish .
+# Runs as the image's non-root "app" user.
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Acme.Notes.Api.dll"]

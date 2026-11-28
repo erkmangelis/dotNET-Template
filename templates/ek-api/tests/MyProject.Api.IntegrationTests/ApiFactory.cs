@@ -1,3 +1,7 @@
+#if (UseMessaging)
+using System.Net;
+using System.Net.Sockets;
+#endif
 #if (UseStorage)
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
@@ -14,7 +18,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 #endif
 using Microsoft.AspNetCore.Mvc.Testing;
-#if (UseAuth || UseJobs || UseWebhooks)
+#if (UseAuth || UseJobs || UseWebhooks || UseMessaging)
 using Microsoft.AspNetCore.TestHost;
 #endif
 #if (UseSqlite)
@@ -40,8 +44,14 @@ using Testcontainers.PostgreSql;
 #elif (UseSqlServer)
 using Testcontainers.MsSql;
 #endif
+#if (UseMessaging)
+using Testcontainers.RabbitMq;
+#endif
 #if (UseRedis)
 using Testcontainers.Redis;
+#endif
+#if (UseMessaging)
+using Wolverine;
 #endif
 
 [assembly: AssemblyFixture(typeof(MyProject.Api.IntegrationTests.ApiFactory))]
@@ -77,12 +87,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     internal string CacheConnectionString => _cache.GetConnectionString();
 
 #endif
+#if (UseMessaging)
+    // RabbitMQ, on a host port that stays the same when a test stops and starts it again.
+    private readonly int _brokerPort = FreePort();
+    private readonly RabbitMqContainer _broker;
+
+    internal RabbitMqContainer Broker => _broker;
+
+#endif
 #if (UseStorage)
     internal const string StorageAccessKey = "test-access-key";
     internal const string StorageSecretKey = "test-secret-key";
 
     // RustFS, the same S3-compatible storage compose runs.
-    private readonly IContainer _storage = new ContainerBuilder("rustfs/rustfs:1.0.4")
+    private readonly IContainer _storage = new ContainerBuilder("rustfs/rustfs:1.0.5")
         .WithEnvironment("RUSTFS_ACCESS_KEY", StorageAccessKey)
         .WithEnvironment("RUSTFS_SECRET_KEY", StorageSecretKey)
         .WithPortBinding(9000, assignRandomHostPort: true)
@@ -115,11 +133,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public HandledWebhooks HandledWebhooks { get; } = new();
 
 #endif
-#if (UseHangfire || UseWebhooks || UseNotifications)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
     // Set once this app is up. Apps that tests start from it (WithWebHostBuilder) then run no
     // background workers of their own (see WithoutDeliveryLoops and Jobs:RunServer), so they never
     // claim this app's work and stop in the middle of it, leaving it leased until the claim expires.
     private bool _started;
+
+#endif
+#if (UseMessaging)
+    public ApiFactory() =>
+        _broker = new RabbitMqBuilder("rabbitmq:4.2-management-alpine").WithPortBinding(_brokerPort, RabbitMqBuilder.RabbitMqPort).Build();
 
 #endif
     public FakeLogCollector Logs => Services.GetFakeLogCollector();
@@ -128,6 +151,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await _database.StartAsync();
+#if (UseMessaging)
+        await _broker.StartAsync();
+#endif
 #if (UseStorage)
         await _storage.StartAsync();
 #endif
@@ -137,7 +163,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Starts the host, which applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
         _started = true;
 #endif
     }
@@ -146,6 +172,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await base.DisposeAsync();
         await _database.DisposeAsync();
+#if (UseMessaging)
+        await _broker.DisposeAsync();
+#endif
 #if (UseRedis)
         await _cache.DisposeAsync();
 #endif
@@ -158,9 +187,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #endif
     }
 #elif (UseSqlite)
-#if (UseStorage || UseRedis)
+#if (UseStorage || UseRedis || UseMessaging)
     public async ValueTask InitializeAsync()
     {
+#if (UseMessaging)
+        await _broker.StartAsync();
+#endif
 #if (UseStorage)
         await _storage.StartAsync();
 #endif
@@ -170,7 +202,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Starts the host, which creates the file and applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
         _started = true;
 #endif
     }
@@ -179,7 +211,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         // Starts the host, which creates the file and applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
         _started = true;
 #endif
         return ValueTask.CompletedTask;
@@ -189,6 +221,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+#if (UseMessaging)
+        await _broker.DisposeAsync();
+#endif
 #if (UseRedis)
         await _cache.DisposeAsync();
 #endif
@@ -249,6 +284,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #if (UseRedis)
         builder.UseSetting("ConnectionStrings:Cache", _cache.GetConnectionString());
 #endif
+#if (UseMessaging)
+        builder.UseSetting("ConnectionStrings:Messaging", $"amqp://{RabbitMqBuilder.DefaultUsername}:{RabbitMqBuilder.DefaultPassword}@127.0.0.1:{_brokerPort}");
+        builder.UseSetting("Messaging:FollowUpAfterSeconds", MessagingTests.FollowUpAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+#endif
 #if (UseStorage)
         builder.UseSetting("Storage:ServiceUrl", StorageUrl);
         builder.UseSetting("Storage:AccessKey", StorageAccessKey);
@@ -300,9 +339,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
 #endif
         builder.ConfigureLogging(logging => logging.AddFakeLogging());
-#if (UseAuth || UseJobs || UseWebhooks)
+#if (UseAuth || UseJobs || UseWebhooks || UseMessaging)
         builder.ConfigureTestServices(services =>
         {
+#if (UseMessaging)
+            // One node: no leader election between test apps, so the app starts quickly.
+            services.RunWolverineInSoloMode();
+            if (_started)
+            {
+                // Apps a test starts next to the shared one leave the broker's messages, and the inbox,
+                // outbox and scheduled messages in the shared database, to it. Otherwise both apps would
+                // recover and handle the same stored messages.
+                services.DisableAllExternalWolverineTransports();
+                services.ConfigureWolverine(options => options.Durability.DurabilityAgentEnabled = false);
+            }
+#endif
 #if (UseJobs)
             services.AddScoped<FlakyJob>();
 #endif
@@ -342,6 +393,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
 #endif
     }
+#if (UseMessaging)
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+#endif
 #if (UseWebhooks || UseNotifications)
 
     /// <summary>Removes the loops that claim outbox rows, for apps a test starts next to the shared one.</summary>

@@ -1,4 +1,10 @@
+#if (UseLayered)
+namespace MyProject.Domain.Common;
+#elif (UseModular)
+namespace MyProject.SharedKernel;
+#else
 namespace MyProject.Api.Common;
+#endif
 
 #if (UseAuth)
 /// <summary>

@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The notes module: its entity, rules, store and table mapping. Its types are internal; only the host,
+    which composes the modules and serves them over HTTP, and the tests see inside. Another module may
+    use only what this one makes public. tests/Acme.Notes.ArchitectureTests checks these boundaries.
+  -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Acme.Notes.Api" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.UnitTests" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../Acme.Notes.SharedKernel/Acme.Notes.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>

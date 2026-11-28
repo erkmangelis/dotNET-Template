@@ -1,0 +1,55 @@
+﻿# Architecture
+
+This project is a **modular monolith**: one deployable app, with the business code split into modules
+under `src/Modules/`. Each module owns its data and rules, and the others may use only what it makes public.
+
+```text
+                    Acme.Notes.Api (host: HTTP, auth, files, jobs, AppDbContext)
+                      │                │
+          Acme.Notes.Modules.Notes   Acme.Notes.Modules.<Next>
+                      │                │
+                    Acme.Notes.SharedKernel (paging, sorting, record metadata)
+```
+
+| Project | Holds | May use |
+| --- | --- | --- |
+| `Acme.Notes.SharedKernel` | types every module needs: paging, sorting, record metadata, soft delete | nothing but .NET |
+| `src/Modules/<Module>/Acme.Notes.Modules.<Module>` | the module's entity, use cases, store and table mapping, all `internal` | SharedKernel, EF Core, other modules' `.Contracts` |
+| `Acme.Notes.Api` | endpoints, platform features, `AppDbContext`, `Program.cs` | everything |
+
+A module's types are `internal`, and `InternalsVisibleTo` opens them only to the host and the tests.
+A module never references another module or the host. When Notes needs something from another module,
+it uses that module's contracts project (a public interface or an event), never its insides. That keeps
+each module small enough to understand, and makes cutting one out into its own service a move rather
+than a rewrite.
+
+The platform pieces (sign-in, files, jobs, notifications and the rest) stay in the host: they serve
+every module.
+
+## Add a module
+
+1. Copy `src/Modules/Notes` to `src/Modules/<Module>` and rename the projects and namespaces.
+2. Add the projects to `Acme.Notes.slnx`, reference them from the Api project, and add a
+   `COPY` line for each `.csproj` to the `Dockerfile`.
+3. Keep the module's store inside the module, as `InMemoryNoteStore` is.
+4. Put the module's endpoints in `Acme.Notes.Api/Features/<Module>/` and register them in `Program.cs`.
+
+The architecture tests find modules by name (`Acme.Notes.Modules.*`), so a new module is checked
+without changing them.
+
+## The tests that keep it that way
+
+`tests/Acme.Notes.ArchitectureTests` reads each project's compiled references and fails when one
+points the wrong way, for example Domain using EF Core, or a module using ASP.NET Core or another
+module. The failure message names the reference (`~` stands for `Acme.Notes`) and says why the rule exists:
+
+```text
+~.Domain uses Microsoft.AspNetCore.Http.Abstractions. The domain holds the business rules and depends on nothing but .NET itself.
+```
+
+The rules are plain data at the top of each test class, so changing one is a reviewed code change.
+The acceptance test of the template proves they bite: it adds an ASP.NET Core reference to the
+innermost project and expects these tests to fail.
+
+Only references that the compiled code actually uses count. A `PackageReference` nobody uses is not
+caught here; `dotnet build` warnings and review catch those.

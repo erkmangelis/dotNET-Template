@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Use cases and the ports they need (such as INoteStore), written against the domain only. It knows
+    nothing of EF Core or ASP.NET Core: Infrastructure implements the ports, Api calls the use cases.
+  -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Acme.Notes.Infrastructure" />
+    <InternalsVisibleTo Include="Acme.Notes.Api" />
+    <InternalsVisibleTo Include="Acme.Notes.Worker" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.UnitTests" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Acme.Notes.Domain/Acme.Notes.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

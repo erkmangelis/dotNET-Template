@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Adapters for the application's ports: the notes store and its table mapping. The app's DbContext
+    stays in Api with the platform (accounts, files, jobs), and hands the store only INotesDbContext.
+  -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MyProject.Api" />
+<!--#if (UseWorker) -->
+    <InternalsVisibleTo Include="MyProject.Worker" />
+<!--#endif -->
+    <InternalsVisibleTo Include="MyProject.Api.UnitTests" />
+    <InternalsVisibleTo Include="MyProject.Api.IntegrationTests" />
+  </ItemGroup>
+<!--#if (UseDatabase) -->
+
+  <ItemGroup>
+<!--#if (UsePostgres) -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+<!--#elif (UseSqlServer) -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+<!--#elif (UseSqlite) -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+<!--#endif -->
+  </ItemGroup>
+<!--#endif -->
+
+  <ItemGroup>
+    <ProjectReference Include="../MyProject.Application/MyProject.Application.csproj" />
+  </ItemGroup>
+
+</Project>

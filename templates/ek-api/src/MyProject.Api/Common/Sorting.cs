@@ -1,6 +1,12 @@
 using System.Linq.Expressions;
 
+#if (UseLayered)
+namespace MyProject.Application.Common;
+#elif (UseModular)
+namespace MyProject.SharedKernel;
+#else
 namespace MyProject.Api.Common;
+#endif
 
 /// <summary>
 /// The fields a list endpoint lets clients sort by. A sort is a comma-separated list of field names,

@@ -38,6 +38,9 @@ builder.AddWebhooks();
 builder.AddNotifications();
 #endif
 builder.Services.AddNotes();
+#if (UseMessaging)
+builder.AddMessaging();
+#endif
 #if (UseStorage)
 builder.Services.AddFiles();
 #endif

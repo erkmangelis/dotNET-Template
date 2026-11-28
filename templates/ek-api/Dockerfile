@@ -6,7 +6,21 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG TARGETARCH
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/MyProject.Analyzers/MyProject.Analyzers.csproj src/MyProject.Analyzers/
+COPY src/MyProject.Analyzers.CodeFixes/MyProject.Analyzers.CodeFixes.csproj src/MyProject.Analyzers.CodeFixes/
 COPY src/MyProject.Api/MyProject.Api.csproj src/MyProject.Api/
+#if (UseLayered)
+COPY src/MyProject.Application/MyProject.Application.csproj src/MyProject.Application/
+COPY src/MyProject.Domain/MyProject.Domain.csproj src/MyProject.Domain/
+COPY src/MyProject.Infrastructure/MyProject.Infrastructure.csproj src/MyProject.Infrastructure/
+#endif
+#if (UseModular)
+COPY src/MyProject.SharedKernel/MyProject.SharedKernel.csproj src/MyProject.SharedKernel/
+COPY src/Modules/Notes/MyProject.Modules.Notes/MyProject.Modules.Notes.csproj src/Modules/Notes/MyProject.Modules.Notes/
+#if (UseMessaging)
+COPY src/Modules/Notes/MyProject.Modules.Notes.Contracts/MyProject.Modules.Notes.Contracts.csproj src/Modules/Notes/MyProject.Modules.Notes.Contracts/
+#endif
+#endif
 #if (UseWorker)
 COPY src/MyProject.Worker/MyProject.Worker.csproj src/MyProject.Worker/
 # Restoring the worker restores the API it references.

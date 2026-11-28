@@ -5,6 +5,7 @@
   "version": "EK_TEMPLATE_VERSION",
   "name": "MyProject",
   "options": {
+    "architecture": "EK_ARCHITECTURE",
     "auth": "EK_AUTH",
     "db": "EK_EFFECTIVE_DB",
     "email": "EK_EMAIL",
@@ -14,6 +15,7 @@
     "realtime": "EK_REALTIME",
     "notifications": "EK_NOTIFICATIONS",
     "webhooks": "EK_WEBHOOKS",
+    "messaging": "EK_MESSAGING",
     "cache": "EK_CACHE",
     "monitoring": "EK_MONITORING",
     "worker": "EK_WORKER",

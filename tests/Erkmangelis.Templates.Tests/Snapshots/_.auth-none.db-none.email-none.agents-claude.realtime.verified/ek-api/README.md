@@ -13,6 +13,7 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
 [docs/realtime.md](docs/realtime.md) covers SignalR, server-sent events and WebSockets.
 [docs/outbound-http.md](docs/outbound-http.md) covers calling other services safely.
+[docs/analyzers.md](docs/analyzers.md) covers the project's own code rules (EK0001 and on).
 [docs/localization.md](docs/localization.md) covers answering in English, Turkish or another language,
 and [docs/feature-flags.md](docs/feature-flags.md) turning features on and off without a deploy.
 
@@ -43,8 +44,10 @@ src/Acme.Notes.Api/
   Resources/              messages in English (Messages.resx) and Turkish (Messages.tr.resx)
   Features/Notes/         the example feature: contracts, endpoints, storage
   Features/Realtime/      SignalR hub, server-sent events and the WebSocket protocol
+src/Acme.Notes.Analyzers/  the project's own code rules, with code fixes in Acme.Notes.Analyzers.CodeFixes
 tests/Acme.Notes.Api.UnitTests/
 tests/Acme.Notes.Api.IntegrationTests/
+tests/Acme.Notes.Analyzers.Tests/
 loadtest/                 k6 load test
 ```
 

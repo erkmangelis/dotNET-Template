@@ -42,6 +42,7 @@
         "ek-worker",
         "sso-api",
         "single-box",
+        "service",
         "realtime"
       ]
     },
@@ -50,6 +51,15 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "architecture": {
+          "description": "How the code is split into projects. \u0027layered\u0027 and \u0027modular\u0027 add architecture tests that fail when a dependency points the wrong way.",
+          "enum": [
+            "compact",
+            "layered",
+            "modular"
+          ],
+          "default": "compact"
+        },
         "auth": {
           "description": "Authentication. Every choice except \u0027none\u0027 needs a database, and turns PostgreSQL on when --db is none.",
           "enum": [
@@ -114,6 +124,14 @@
           "description": "Add incoming webhooks (signature checks, duplicate detection, queued processing) and outgoing webhooks (signed deliveries, retries, a delivery log). Needs a database: turns PostgreSQL on when --db is none.",
           "type": "boolean",
           "default": false
+        },
+        "messaging": {
+          "description": "Messaging between services. \u0027rabbitmq\u0027 adds Wolverine over RabbitMQ with a transactional outbox, an inbox that drops duplicates, and a saga for long-running work. Needs a database: turns PostgreSQL on when --db is none.",
+          "enum": [
+            "none",
+            "rabbitmq"
+          ],
+          "default": "none"
         },
         "cache": {
           "description": "Caching. \u0027memory\u0027 adds HybridCache in the process and output caching; \u0027redis\u0027 adds Redis (Valkey in compose) behind HybridCache as a cache shared by every instance.",

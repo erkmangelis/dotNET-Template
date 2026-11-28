@@ -2,6 +2,49 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - Unreleased
+
+R09, architectures and messaging.
+
+### Added
+
+- `--architecture compact|layered|modular`. `compact` is the one-project layout as before.
+  `layered` moves the Notes business code into `MyProject.Domain`, `MyProject.Application` and
+  `MyProject.Infrastructure`, with dependencies pointing inward; `modular` makes a modular monolith with
+  `MyProject.SharedKernel` and a Notes module under `src/Modules/Notes/`, internal types and
+  `InternalsVisibleTo` only for the host and tests. Endpoints and the platform (sign-in, files, jobs,
+  communication) stay in the Api host, and storage reaches the business code through a small port
+  (`INotesDbContext`), so there is still one `AppDbContext` and one migration history.
+  [docs/architecture.md](templates/ek-api/docs/architecture.md) in generated projects.
+- Architecture tests (`tests/MyProject.ArchitectureTests`) for `layered` and `modular`: they read each
+  project's compiled references and fail when a layer or module uses something it must not (the
+  domain or a module using ASP.NET Core, a module using another module or the host, a contracts
+  project using anything but .NET, internals opened to anyone but the host and tests). The rules are
+  data in the test classes, and the acceptance test proves they fail on a deliberate violation.
+- `--messaging rabbitmq`: Wolverine 6 (MIT) over RabbitMQ. Note changes publish `NoteCreated`,
+  `NoteUpdated` and `NoteDeleted` to a fanout exchange through a transactional outbox in the app's
+  database (same transaction as the change, sent after commit), with a durable inbox, durable local
+  queues and a `NoteFollowUp` saga that schedules a follow-up for a note nobody touches. RabbitMQ 4.2
+  in compose (management UI on loopback) and Aspire; the integration tests start a RabbitMQ container
+  and check that an event survives a broker restart. Needs a database (PostgreSQL when `--db none`).
+  [docs/messaging.md](templates/ek-api/docs/messaging.md).
+- A `service` preset for an independently deployed service: layered, OpenID Connect tokens from the
+  shared provider, its own PostgreSQL, RabbitMQ messaging, Redis cache, monitoring and Aspire.
+- Every project: its own Roslyn analyzers with tests (`src/MyProject.Analyzers`, code fixes in
+  `MyProject.Analyzers.CodeFixes`): EK0001 time from `TimeProvider`, EK0002 no blocking on tasks,
+  EK0003 no `async void` (with a code fix). [docs/analyzers.md](templates/ek-api/docs/analyzers.md).
+- The acceptance test checks leftovers for both new options, fails the build on an EK0001 violation,
+  fails the architecture tests on a wrong-way reference, and with compose checks that the API
+  consumes its RabbitMQ queue. CI runs the 0.8.0 to 0.9.0 update.
+
+### Changed
+
+- Package updates folded in from Dependabot (#42 to #48) and since: OpenTelemetry 1.21, MailKit 5
+  (new `SendAsync(SendRequest)`), MiniExcel 1.47.1, SkiaSharp 4.158, xunit.v3 4.0.3, AWSSDK.S3 4.1.2.1,
+  Testcontainers 4.17, Microsoft.Extensions 10.11.1, Npgsql EF Core 10.0.4, Microsoft.NET.Test.Sdk
+  18.12; images RustFS 1.0.5, Mailpit 1.33, Keycloak 26.8.2, cloudflared 2026.11.0; the Docker QEMU and
+  Buildx actions to v4. Dependabot now opens security updates only; version updates come with releases.
+
 ## [0.8.0] - Unreleased
 
 R08, operations and performance.

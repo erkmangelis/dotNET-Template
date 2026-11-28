@@ -64,7 +64,7 @@ services:
   # keycloak/realm.json (user dev@example.com, password dev-password, role admin) and forgets
   # everything on restart. Admin console: http://localhost:8081 (admin / admin). Never deploy it.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.4.2
+    image: quay.io/keycloak/keycloak:26.8.2
     profiles: ["sso"]
     command: ["start-dev", "--import-realm"]
     environment:
@@ -76,7 +76,7 @@ services:
       - ./keycloak:/opt/keycloak/data/import:ro
 
   tunnel:
-    image: cloudflare/cloudflared:2026.9.3
+    image: cloudflare/cloudflared:2026.11.0
     profiles: ["tunnel"]
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]

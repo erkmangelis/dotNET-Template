@@ -14,4 +14,16 @@
     <!-- CI builds with warnings as errors; local builds still show them as warnings. -->
     <TreatWarningsAsErrors Condition="'$(CI)' == 'true' Or '$(ContinuousIntegrationBuild)' == 'true'">true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <ItemGroup Condition="!$(MSBuildProjectName.StartsWith('MyProject.Analyzers'))">
+    <!-- The team's own rules, run in every project's build, and their fixes for editors. See docs/analyzers.md. -->
+<!--#if (UseAspire) -->
+    <!-- IsAspireProjectResource="false": the AppHost must not treat the analyzers as apps to start. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/MyProject.Analyzers/MyProject.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" IsAspireProjectResource="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/MyProject.Analyzers.CodeFixes/MyProject.Analyzers.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" IsAspireProjectResource="false" />
+<!--#else -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/MyProject.Analyzers/MyProject.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/MyProject.Analyzers.CodeFixes/MyProject.Analyzers.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+<!--#endif -->
+  </ItemGroup>
 </Project>
