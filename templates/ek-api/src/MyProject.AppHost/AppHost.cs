@@ -20,6 +20,13 @@ var database = builder.AddSqlServer("sqlserver")
 var cache = builder.AddValkey("Cache");
 
 #endif
+#if (UseMessaging)
+// RabbitMQ with its management UI, as in compose; named after the connection string the API reads
+// (ConnectionStrings:Messaging).
+var broker = builder.AddRabbitMQ("Messaging")
+    .WithManagementPlugin();
+
+#endif
 #if (UseDatabase)
 // In Development the API applies migrations when it starts.
 #endif
@@ -35,6 +42,10 @@ builder.AddProject<Projects.MyProject_Api>("api")
 #if (UseRedis)
     .WithReference(cache)
     .WaitFor(cache)
+#endif
+#if (UseMessaging)
+    .WithReference(broker)
+    .WaitFor(broker)
 #endif
     .WithHttpHealthCheck("/health/ready");
 #if (UseWorker)

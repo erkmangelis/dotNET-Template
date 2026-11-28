@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The innermost layer: entities and the rules that belong to them. It references no other project
+    and no package, so nothing about storage or HTTP can leak in. tests/MyProject.ArchitectureTests checks it.
+  -->
+
+  <ItemGroup>
+    <!-- Internal types stay internal; only the layers that may depend on this one see them. -->
+    <InternalsVisibleTo Include="MyProject.Application" />
+    <InternalsVisibleTo Include="MyProject.Infrastructure" />
+    <InternalsVisibleTo Include="MyProject.Api" />
+<!--#if (UseWorker) -->
+    <InternalsVisibleTo Include="MyProject.Worker" />
+<!--#endif -->
+    <InternalsVisibleTo Include="MyProject.Api.UnitTests" />
+    <InternalsVisibleTo Include="MyProject.Api.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

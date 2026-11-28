@@ -1,4 +1,10 @@
+#if (UseLayered)
+namespace MyProject.Application.Notes;
+#elif (UseModular)
+namespace MyProject.Modules.Notes;
+#else
 namespace MyProject.Api.Features.Notes;
+#endif
 
 internal enum NoteSaveResult
 {

@@ -7,6 +7,9 @@ using Microsoft.AspNetCore.Authorization;
 #endif
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.FeatureManagement.AspNetCore;
+#if (UseMessaging)
+using Wolverine.EntityFrameworkCore;
+#endif
 
 namespace MyProject.Api.Features.Notes;
 
@@ -15,6 +18,7 @@ internal static class NoteEndpoints
     public static IServiceCollection AddNotes(this IServiceCollection services)
     {
 #if (UseDatabase)
+        services.AddScoped<INotesDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddScoped<INoteStore, EfNoteStore>();
 #else
         services.AddSingleton<INoteStore, InMemoryNoteStore>();
@@ -107,6 +111,9 @@ internal static class NoteEndpoints
 #if (UseCache)
         NoteCache cache,
 #endif
+#if (UseMessaging)
+        IDbContextOutbox<AppDbContext> outbox,
+#endif
         CancellationToken cancellationToken)
     {
         // The store fills in the record metadata when it saves.
@@ -120,11 +127,20 @@ internal static class NoteEndpoints
             Content = request.Content,
         };
 
+#if (UseMessaging)
+        // The change and its event commit in one transaction, and the event is sent once it has (see docs/messaging.md).
+        await using var transaction = await outbox.DbContext.Database.BeginTransactionAsync(cancellationToken);
+#endif
         if (!await store.TryAddAsync(note, cancellationToken))
         {
             return DuplicateTitle();
         }
 
+#if (UseMessaging)
+        await outbox.PublishAsync(Created(note));
+        await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
+
+#endif
 #if (UseCache)
         // A read of this id before it existed may have cached "not found".
         await cache.ForgetAsync(note.Id, cancellationToken);
@@ -207,6 +223,9 @@ internal static class NoteEndpoints
 #if (UseCache)
         NoteCache cache,
 #endif
+#if (UseMessaging)
+        IDbContextOutbox<AppDbContext> outbox,
+#endif
         CancellationToken cancellationToken)
     {
 #if (UseAuth)
@@ -233,9 +252,17 @@ internal static class NoteEndpoints
             note.Version = request.Version ?? note.Version;
         }
 
+#if (UseMessaging)
+        // The change and its event commit in one transaction, and the event is sent once it has (see docs/messaging.md).
+        await using var transaction = await outbox.DbContext.Database.BeginTransactionAsync(cancellationToken);
+#endif
         var result = await store.TryUpdateAsync(note, cancellationToken);
         if (result == NoteSaveResult.Saved)
         {
+#if (UseMessaging)
+            await outbox.PublishAsync(Updated(note));
+            await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
+#endif
 #if (UseCache)
             await cache.ForgetAsync(note.Id, cancellationToken);
 #endif
@@ -268,6 +295,9 @@ internal static class NoteEndpoints
 #if (UseCache)
         NoteCache cache,
 #endif
+#if (UseMessaging)
+        IDbContextOutbox<AppDbContext> outbox,
+#endif
         CancellationToken cancellationToken)
     {
 #if (UseAuth)
@@ -286,10 +316,18 @@ internal static class NoteEndpoints
             return PreconditionFailed();
         }
 
-#if (UseAppEvents || UseCache)
+#if (UseMessaging)
+        // The change and its event commit in one transaction, and the event is sent once it has (see docs/messaging.md).
+        await using var transaction = await outbox.DbContext.Database.BeginTransactionAsync(cancellationToken);
+#endif
+#if (UseAppEvents || UseCache || UseMessaging)
         var result = await store.TryDeleteAsync(note, cancellationToken);
         if (result == NoteSaveResult.Saved)
         {
+#if (UseMessaging)
+            await outbox.PublishAsync(Deleted(note));
+            await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
+#endif
 #if (UseCache)
             await cache.ForgetAsync(note.Id, cancellationToken);
 #endif
@@ -310,6 +348,22 @@ internal static class NoteEndpoints
             _ => EditConflict(),
         };
     }
+#if (UseMessaging)
+
+#if (UseAuth)
+    private static NoteCreated Created(Note note) => new(note.Id, note.OwnerId, note.Title, note.CreatedAt);
+
+    private static NoteUpdated Updated(Note note) => new(note.Id, note.OwnerId, note.Title, note.UpdatedAt);
+
+    private static NoteDeleted Deleted(Note note) => new(note.Id, note.OwnerId);
+#else
+    private static NoteCreated Created(Note note) => new(note.Id, note.Title, note.CreatedAt);
+
+    private static NoteUpdated Updated(Note note) => new(note.Id, note.Title, note.UpdatedAt);
+
+    private static NoteDeleted Deleted(Note note) => new(note.Id);
+#endif
+#endif
 #if (UseAppEvents)
 
 #if (UseAuth)

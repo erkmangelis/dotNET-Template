@@ -2,7 +2,7 @@
 
 namespace Acme.Notes.Api.Data;
 
-internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), INotesDbContext
 {
     public DbSet<Note> Notes => Set<Note>();
 
@@ -19,4 +19,6 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
+
+    bool INotesDbContext.IsUniqueViolation(DbUpdateException exception) => DatabaseErrors.IsUniqueViolation(exception);
 }

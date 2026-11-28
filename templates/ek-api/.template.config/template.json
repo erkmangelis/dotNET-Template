@@ -5,7 +5,7 @@
   "identity": "Erkmangelis.Templates.Api",
   "groupIdentity": "Erkmangelis.Templates.Api",
   "name": "Hardened ASP.NET Core HTTP API (ek)",
-  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, .NET Aspire and AI agent guidance.",
+  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, .NET Aspire, code analyzers and AI agent guidance.",
   "shortName": "ek-api",
   "sourceName": "MyProject",
   "guids": [ "0f6a3c1e-7d4b-4a52-9c1e-5b8d2f7a9e30" ],
@@ -16,6 +16,17 @@
     "type": "solution"
   },
   "symbols": {
+    "architecture": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "How the code is split into projects. 'layered' and 'modular' add architecture tests that fail when a dependency points the wrong way.",
+      "choices": [
+        { "choice": "compact", "description": "One API project with a folder per feature." },
+        { "choice": "layered", "description": "Domain, Application, Infrastructure and Api projects, with dependencies pointing inward." },
+        { "choice": "modular", "description": "A modular monolith: business modules under src/Modules, each its own project, plus a shared kernel." }
+      ],
+      "defaultValue": "compact"
+    },
     "auth": {
       "type": "parameter",
       "datatype": "choice",
@@ -95,6 +106,16 @@
       "description": "Add incoming webhooks (signature checks, duplicate detection, queued processing) and outgoing webhooks (signed deliveries, retries, a delivery log). Needs a database: turns PostgreSQL on when --db is none.",
       "defaultValue": "false"
     },
+    "messaging": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Messaging between services. 'rabbitmq' adds Wolverine over RabbitMQ with a transactional outbox, an inbox that drops duplicates, and a saga for long-running work. Needs a database: turns PostgreSQL on when --db is none.",
+      "choices": [
+        { "choice": "none", "description": "No message broker." },
+        { "choice": "rabbitmq", "description": "Wolverine over RabbitMQ: integration events, a transactional outbox and inbox in your database, and a saga." }
+      ],
+      "defaultValue": "none"
+    },
     "cache": {
       "type": "parameter",
       "datatype": "choice",
@@ -135,6 +156,22 @@
       ],
       "defaultValue": "shared"
     },
+    "UseCompact": {
+      "type": "computed",
+      "value": "(architecture == \"compact\")"
+    },
+    "UseLayered": {
+      "type": "computed",
+      "value": "(architecture == \"layered\")"
+    },
+    "UseModular": {
+      "type": "computed",
+      "value": "(architecture == \"modular\")"
+    },
+    "UseMessaging": {
+      "type": "computed",
+      "value": "(messaging != \"none\")"
+    },
     "UseAuth": {
       "type": "computed",
       "value": "(auth != \"none\" || notifications)"
@@ -153,7 +190,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\")))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -165,7 +202,7 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\")"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")"
     },
     "UseJobs": {
       "type": "computed",
@@ -234,6 +271,33 @@
     "UseClaude": {
       "type": "computed",
       "value": "(agents == \"claude\")"
+    },
+    "ArchitectureValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_ARCHITECTURE",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseLayered)", "value": "layered" },
+          { "condition": "(UseModular)", "value": "modular" },
+          { "condition": "(true)", "value": "compact" }
+        ]
+      }
+    },
+    "MessagingValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_MESSAGING",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseMessaging)", "value": "rabbitmq" },
+          { "condition": "(true)", "value": "none" }
+        ]
+      }
     },
     "EffectiveDb": {
       "type": "generated",
@@ -443,7 +507,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.8.0"
+        "value": "0.9.0"
       }
     }
   },
@@ -479,12 +543,82 @@
     {
       "modifiers": [
         {
+          "condition": "(!UseLayered)",
+          "exclude": [
+            "src/MyProject.Domain/**",
+            "src/MyProject.Application/**",
+            "src/MyProject.Infrastructure/**",
+            "tests/MyProject.ArchitectureTests/LayerTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseModular)",
+          "exclude": [
+            "src/MyProject.SharedKernel/**",
+            "src/Modules/**",
+            "tests/MyProject.ArchitectureTests/ModuleTests.cs"
+          ]
+        },
+        {
+          "condition": "(UseCompact)",
+          "exclude": [
+            "tests/MyProject.ArchitectureTests/**",
+            "docs/architecture.md"
+          ]
+        },
+        {
+          "condition": "(UseLayered)",
+          "rename": {
+            "src/MyProject.Api/Common/RecordMetadata.cs": "src/MyProject.Domain/Common/RecordMetadata.cs",
+            "src/MyProject.Api/Common/SoftDelete.cs": "src/MyProject.Domain/Common/SoftDelete.cs",
+            "src/MyProject.Api/Common/Paging.cs": "src/MyProject.Application/Common/Paging.cs",
+            "src/MyProject.Api/Common/Sorting.cs": "src/MyProject.Application/Common/Sorting.cs",
+            "src/MyProject.Api/Features/Notes/Note.cs": "src/MyProject.Domain/Notes/Note.cs",
+            "src/MyProject.Api/Features/Notes/INoteStore.cs": "src/MyProject.Application/Notes/INoteStore.cs",
+            "src/MyProject.Api/Features/Notes/NoteContracts.cs": "src/MyProject.Application/Notes/NoteContracts.cs",
+            "src/MyProject.Api/Features/Notes/EfNoteStore.cs": "src/MyProject.Infrastructure/Notes/EfNoteStore.cs",
+            "src/MyProject.Api/Features/Notes/InMemoryNoteStore.cs": "src/MyProject.Infrastructure/Notes/InMemoryNoteStore.cs",
+            "src/MyProject.Api/Features/Notes/INotesDbContext.cs": "src/MyProject.Infrastructure/Notes/INotesDbContext.cs",
+            "src/MyProject.Api/Data/NoteConfiguration.cs": "src/MyProject.Infrastructure/Notes/NoteConfiguration.cs",
+            "src/MyProject.Api/Features/Notes/NoteEvents.cs": "src/MyProject.Application/Notes/NoteEvents.cs"
+          }
+        },
+        {
+          "condition": "(UseModular)",
+          "rename": {
+            "src/MyProject.Api/Common/RecordMetadata.cs": "src/MyProject.SharedKernel/RecordMetadata.cs",
+            "src/MyProject.Api/Common/SoftDelete.cs": "src/MyProject.SharedKernel/SoftDelete.cs",
+            "src/MyProject.Api/Common/Paging.cs": "src/MyProject.SharedKernel/Paging.cs",
+            "src/MyProject.Api/Common/Sorting.cs": "src/MyProject.SharedKernel/Sorting.cs",
+            "src/MyProject.Api/Features/Notes/Note.cs": "src/Modules/Notes/MyProject.Modules.Notes/Note.cs",
+            "src/MyProject.Api/Features/Notes/INoteStore.cs": "src/Modules/Notes/MyProject.Modules.Notes/INoteStore.cs",
+            "src/MyProject.Api/Features/Notes/NoteContracts.cs": "src/Modules/Notes/MyProject.Modules.Notes/NoteContracts.cs",
+            "src/MyProject.Api/Features/Notes/EfNoteStore.cs": "src/Modules/Notes/MyProject.Modules.Notes/EfNoteStore.cs",
+            "src/MyProject.Api/Features/Notes/InMemoryNoteStore.cs": "src/Modules/Notes/MyProject.Modules.Notes/InMemoryNoteStore.cs",
+            "src/MyProject.Api/Features/Notes/INotesDbContext.cs": "src/Modules/Notes/MyProject.Modules.Notes/INotesDbContext.cs",
+            "src/MyProject.Api/Data/NoteConfiguration.cs": "src/Modules/Notes/MyProject.Modules.Notes/NoteConfiguration.cs",
+            "src/MyProject.Api/Features/Notes/NoteEvents.cs": "src/Modules/Notes/MyProject.Modules.Notes.Contracts/NoteEvents.cs"
+          }
+        },
+        {
+          "condition": "(!UseMessaging)",
+          "exclude": [
+            "src/MyProject.Api/Features/Notes/NoteEvents.cs",
+            "src/MyProject.Api/Features/Notes/NoteFollowUp.cs",
+            "src/MyProject.Api/Infrastructure/Messaging/**",
+            "src/Modules/Notes/MyProject.Modules.Notes.Contracts/**",
+            "tests/MyProject.Api.IntegrationTests/Messaging/**",
+            "docs/messaging.md"
+          ]
+        },
+        {
           "condition": "(!UseDatabase)",
           "exclude": [
             "src/MyProject.Api/Data/**",
             "src/MyProject.Api/Features/Audit/**",
             "tests/MyProject.Api.IntegrationTests/AuditTests.cs",
             "src/MyProject.Api/Features/Notes/EfNoteStore.cs",
+            "src/MyProject.Api/Features/Notes/INotesDbContext.cs",
             "tests/MyProject.Api.IntegrationTests/PostgresFixture.cs",
             "tests/MyProject.Api.UnitTests/Data/**",
             ".config/**",
@@ -693,7 +827,7 @@
           ]
         },
         {
-          "condition": "(!UseJobs && !UseNotifications && !UseWebhooks)",
+          "condition": "(!UseJobs && !UseNotifications && !UseWebhooks && !UseMessaging)",
           "exclude": [
             "tests/MyProject.Api.IntegrationTests/Eventually.cs"
           ]

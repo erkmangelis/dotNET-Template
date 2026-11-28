@@ -6,6 +6,8 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG TARGETARCH
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/Acme.Notes.Analyzers/Acme.Notes.Analyzers.csproj src/Acme.Notes.Analyzers/
+COPY src/Acme.Notes.Analyzers.CodeFixes/Acme.Notes.Analyzers.CodeFixes.csproj src/Acme.Notes.Analyzers.CodeFixes/
 COPY src/Acme.Notes.Api/Acme.Notes.Api.csproj src/Acme.Notes.Api/
 COPY src/Acme.Notes.Worker/Acme.Notes.Worker.csproj src/Acme.Notes.Worker/
 # Restoring the worker restores the API it references.

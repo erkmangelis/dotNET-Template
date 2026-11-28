@@ -1,0 +1,9 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The notes module's public contract: the integration events it publishes. Another module, or another
+    service, references this project and never the module itself. It holds only public records and
+    references nothing, so depending on it never drags in the module's insides.
+  -->
+
+</Project>

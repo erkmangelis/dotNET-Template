@@ -1,6 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 
+#if (UseLayered)
+namespace MyProject.Application.Notes;
+#elif (UseModular)
+namespace MyProject.Modules.Notes;
+#else
 namespace MyProject.Api.Features.Notes;
+#endif
 
 /// <summary>
 /// What a client may send. Only these fields are bound, so a client cannot set the id,

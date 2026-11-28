@@ -53,6 +53,15 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 <!--#if (UseCache) -->
 [docs/caching.md](docs/caching.md) covers HybridCache, output caching and how fresh cached data is.
 <!--#endif -->
+<!--#if (UseMessaging) -->
+[docs/messaging.md](docs/messaging.md) covers integration events over RabbitMQ, the outbox and inbox,
+and the follow-up workflow.
+<!--#endif -->
+<!--#if (!UseCompact) -->
+[docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
+dependencies pointing the right way.
+<!--#endif -->
+[docs/analyzers.md](docs/analyzers.md) covers the project's own code rules (EK0001 and on).
 [docs/localization.md](docs/localization.md) covers answering in English, Turkish or another language,
 and [docs/feature-flags.md](docs/feature-flags.md) turning features on and off without a deploy.
 <!--#if (UseOidc) -->
@@ -222,6 +231,12 @@ They also start a Valkey container for the cache.
 <!--#elif (UseRedis && !UseDatabase) -->
 Integration tests start a throwaway Valkey container for the cache, so Docker must be running.
 <!--#endif -->
+<!--#if (UseMessaging) -->
+Integration tests also start a throwaway RabbitMQ container for the messaging tests.
+<!--#endif -->
+<!--#if (!UseCompact) -->
+`tests/MyProject.ArchitectureTests` fail when a project uses one it must not (see [docs/architecture.md](docs/architecture.md)).
+<!--#endif -->
 CI (`.github/workflows/ci.yml`) runs the same commands with warnings as errors, then starts the
 container and runs the k6 load test in `loadtest/` against it ([docs/load-testing.md](docs/load-testing.md)).
 `.github/workflows/security.yml` and `codeql.yml` check for vulnerable packages, leaked secrets
@@ -246,6 +261,9 @@ src/MyProject.Api/
 <!--#if (UseCache) -->
   Infrastructure/Caching/ HybridCache and output caching setup
 <!--#endif -->
+<!--#if (UseMessaging) -->
+  Infrastructure/Messaging/  Wolverine: RabbitMQ, outbox and inbox, durable local queues
+<!--#endif -->
 <!--#if (UseSmtp) -->
   Infrastructure/Email/   email transports (SMTP, development log) and message templates
 <!--#endif -->
@@ -255,9 +273,15 @@ src/MyProject.Api/
 <!--#if (UseDocuments) -->
   Infrastructure/Documents/  CSV and Excel in and out, PDF reports and their fonts
 <!--#endif -->
+<!--#if (UseCompact) -->
   Common/                 shared types: paging, sorting, record metadata, soft delete
+<!--#endif -->
   Resources/              messages in English (Messages.resx) and Turkish (Messages.tr.resx)
+<!--#if (UseCompact) -->
   Features/Notes/         the example feature: contracts, endpoints, storage
+<!--#else -->
+  Features/Notes/         the example feature's HTTP endpoints; its code lives in the projects below
+<!--#endif -->
 <!--#if (UseRealtime) -->
   Features/Realtime/      SignalR hub, server-sent events and the WebSocket protocol
 <!--#endif -->
@@ -281,6 +305,18 @@ src/MyProject.Api/
   Data/                   AppDbContext, entity configuration, audit interceptor, migrations, development seed
   Features/Audit/         audit history endpoints
 <!--#endif -->
+<!--#if (UseLayered) -->
+src/MyProject.Domain/          entities and business rules; depends on nothing
+src/MyProject.Application/     use cases, contracts and ports (INoteStore); depends on Domain
+src/MyProject.Infrastructure/  adapters for the ports: EF Core and in-memory stores
+<!--#elif (UseModular) -->
+src/MyProject.SharedKernel/    types every module may use: paging, sorting, record metadata
+src/Modules/Notes/MyProject.Modules.Notes/  the Notes module: entity, use cases and storage
+<!--#if (UseMessaging) -->
+src/Modules/Notes/MyProject.Modules.Notes.Contracts/  what other modules may use of Notes
+<!--#endif -->
+<!--#endif -->
+src/MyProject.Analyzers/  the project's own code rules, with code fixes in MyProject.Analyzers.CodeFixes
 <!--#if (UseWorker) -->
 src/MyProject.Worker/     runs the API's jobs in its own process and container
 <!--#endif -->
@@ -289,14 +325,25 @@ src/MyProject.AppHost/    .NET Aspire: starts the apps and the database for loca
 <!--#endif -->
 tests/MyProject.Api.UnitTests/
 tests/MyProject.Api.IntegrationTests/
+tests/MyProject.Analyzers.Tests/
+<!--#if (!UseCompact) -->
+tests/MyProject.ArchitectureTests/
+<!--#endif -->
 loadtest/                 k6 load test
 <!--#if (UseMonitoring) -->
 monitoring/               collector, Prometheus, alert rules, Alertmanager, Tempo, Loki, Grafana dashboards
 <!--#endif -->
 ```
 
+<!--#if (UseCompact) -->
 Add a feature as a new folder under `Features/` with its own endpoints, contracts and storage, and
 register it in `Program.cs` the way Notes is.
+<!--#elif (UseLayered) -->
+Add a feature by putting its entity in Domain, its contracts and ports in Application, its stores in
+Infrastructure and its endpoints under the Api's `Features/`, the way Notes is.
+<!--#else -->
+Add a module by copying `src/Modules/Notes`: see [docs/architecture.md](docs/architecture.md).
+<!--#endif -->
 
 ## Ship it
 

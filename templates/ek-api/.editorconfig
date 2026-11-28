@@ -99,3 +99,5 @@ dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1515.severity = none
 # Test code awaits directly on the xUnit context.
 dotnet_diagnostic.CA2007.severity = none
+# Tests make up their own times; code under test reads them from TimeProvider (rule EK0001).
+dotnet_diagnostic.EK0001.severity = none

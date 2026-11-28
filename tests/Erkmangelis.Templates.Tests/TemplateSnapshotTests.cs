@@ -195,6 +195,27 @@ public sealed partial class TemplateSnapshotTests
                 + (cache == "none" ? "" : $".cache-{cache}") + (monitoring ? ".monitoring" : ""),
             auth, db, "none", "claude", "none", worker, aspire: aspire, cache: cache, monitoring: monitoring);
 
+    /// <summary><c>--architecture</c> (layered or modular) and <c>--messaging</c>, alone and with the options they touch.</summary>
+    public static TheoryData<string, string, string, string, bool> ArchitectureCombinations => new()
+    {
+        { "none", "none", "layered", "none", false },
+        { "none", "none", "modular", "none", false },
+        { "identity", "postgres", "layered", "none", false },
+        { "identity", "postgres", "modular", "none", false },
+        { "none", "postgres", "compact", "rabbitmq", false },
+        { "oidc", "postgres", "layered", "rabbitmq", true },
+        { "identity", "sqlserver", "modular", "rabbitmq", false },
+        { "none", "sqlite", "compact", "rabbitmq", false },
+    };
+
+    [Theory]
+    [MemberData(nameof(ArchitectureCombinations))]
+    public Task Architecture_and_messaging_match_their_snapshots(string auth, string db, string architecture, string messaging, bool worker) =>
+        VerifyAsync(
+            Scenario(auth, db, "none", "claude") + (worker ? ".worker" : "")
+                + (architecture == "compact" ? "" : $".{architecture}") + (messaging == "none" ? "" : $".messaging-{messaging}"),
+            auth, db, "none", "claude", "none", worker, architecture: architecture, messaging: messaging);
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -230,13 +251,16 @@ public sealed partial class TemplateSnapshotTests
         bool notifications = false,
         bool webhooks = false,
         string cache = "none",
-        bool monitoring = false)
+        bool monitoring = false,
+        string architecture = "compact",
+        string messaging = "none")
     {
         string[] templateArgs =
         [
-            "--auth", auth, "--db", db, "--email", email, "--jobs", jobs,
+            "--architecture", architecture, "--auth", auth, "--db", db, "--email", email, "--jobs", jobs,
             "--storage", storage, "--documents", documents ? "true" : "false",
             "--realtime", realtime ? "true" : "false", "--notifications", notifications ? "true" : "false", "--webhooks", webhooks ? "true" : "false",
+            "--messaging", messaging,
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
             "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false", "--agents", agents,
         ];

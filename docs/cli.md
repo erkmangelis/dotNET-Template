@@ -49,6 +49,7 @@ Running that command gives the same files (CI checks this for every preset). Oth
 | `sso-api` | Accounts in your identity provider | `--auth oidc --db postgres` |
 | `single-box` | One small machine such as a Raspberry Pi | `--auth identity --db sqlite --email smtp --jobs hosted --storage s3 --cache memory` |
 | `realtime` | Live updates and notifications for signed-in users | `--auth identity --db postgres --jobs hosted --realtime --notifications --cache memory` |
+| `service` | One independently deployed service among several | `--architecture layered --auth oidc --db postgres --messaging rabbitmq --cache redis --monitoring --aspire` |
 
 `ek list` prints the options, rules and presets. Presets live in
 [catalog/presets.json](../catalog/presets.json); options given next to a preset win over its values.

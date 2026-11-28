@@ -16,6 +16,9 @@
     <!-- Aspire.Hosting.SqlServer brings in a vulnerable version; the pin is in Directory.Packages.props. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
 <!--#endif -->
+<!--#if (UseMessaging) -->
+    <PackageReference Include="Aspire.Hosting.RabbitMQ" />
+<!--#endif -->
 <!--#if (UseRedis) -->
     <PackageReference Include="Aspire.Hosting.Valkey" />
 <!--#endif -->

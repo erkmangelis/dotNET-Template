@@ -50,6 +50,18 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
 <!--#endif -->
 <!--#endif -->
+<!--#if (UseMessaging) -->
+    <PackageReference Include="WolverineFx.EntityFrameworkCore" />
+<!--#if (UsePostgres) -->
+    <PackageReference Include="WolverineFx.Postgresql" />
+<!--#elif (UseSqlServer) -->
+    <PackageReference Include="WolverineFx.SqlServer" />
+<!--#elif (UseSqlite) -->
+    <PackageReference Include="WolverineFx.Sqlite" />
+<!--#endif -->
+    <PackageReference Include="WolverineFx.RabbitMQ" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
+<!--#endif -->
 <!--#if (UseHostedJobs) -->
     <PackageReference Include="Cronos" />
 <!--#endif -->
@@ -85,6 +97,47 @@
     <PackageReference Include="tusdotnet" />
 <!--#endif -->
   </ItemGroup>
+<!--#if (UseLayered) -->
+
+  <ItemGroup>
+    <!-- The host and the platform. Referencing Infrastructure brings Application and Domain with it. -->
+    <ProjectReference Include="../MyProject.Infrastructure/MyProject.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The layers' namespaces. MSBuild Using items rather than GlobalUsings.cs: which of them the API
+      needs depends on the options, and generated usings are never reported as unused.
+    -->
+    <Using Include="MyProject.Application.Common" />
+    <Using Include="MyProject.Application.Notes" />
+    <Using Include="MyProject.Domain.Common" />
+    <Using Include="MyProject.Domain.Notes" />
+    <Using Include="MyProject.Infrastructure.Notes" />
+  </ItemGroup>
+<!--#endif -->
+<!--#if (UseModular) -->
+
+  <ItemGroup>
+    <!-- The host composes the modules; each module brings the shared kernel with it. -->
+    <ProjectReference Include="../Modules/Notes/MyProject.Modules.Notes/MyProject.Modules.Notes.csproj" />
+<!--#if (UseMessaging) -->
+    <ProjectReference Include="../Modules/Notes/MyProject.Modules.Notes.Contracts/MyProject.Modules.Notes.Contracts.csproj" />
+<!--#endif -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The modules' namespaces. MSBuild Using items rather than GlobalUsings.cs: which of them the API
+      needs depends on the options, and generated usings are never reported as unused.
+    -->
+    <Using Include="MyProject.Modules.Notes" />
+<!--#if (UseMessaging) -->
+    <Using Include="MyProject.Modules.Notes.Contracts" />
+<!--#endif -->
+    <Using Include="MyProject.SharedKernel" />
+  </ItemGroup>
+<!--#endif -->
 <!--#if (UseDocuments) -->
 
   <ItemGroup>

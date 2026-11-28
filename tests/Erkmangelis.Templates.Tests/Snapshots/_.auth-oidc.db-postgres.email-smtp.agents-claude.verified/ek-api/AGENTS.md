@@ -38,7 +38,8 @@ Never edit a migration that has been merged.
 - Validate request contracts with DataAnnotations; the built-in validation runs them.
 - Request contracts list only the fields a client may set. Never bind an entity directly.
 - Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
-- Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time.
+- Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
+  Never block on a task (EK0002) or write `async void` (EK0003); see `docs/analyzers.md`.
 - Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
   timer. See `docs/background-work.md`.
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete

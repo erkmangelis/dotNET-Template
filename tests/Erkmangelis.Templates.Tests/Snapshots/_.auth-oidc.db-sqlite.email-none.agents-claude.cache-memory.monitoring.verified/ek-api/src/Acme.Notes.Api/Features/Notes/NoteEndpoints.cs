@@ -10,6 +10,7 @@ internal static class NoteEndpoints
 {
     public static IServiceCollection AddNotes(this IServiceCollection services)
     {
+        services.AddScoped<INotesDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddScoped<INoteStore, EfNoteStore>();
         services.AddSingleton<NoteCache>();
         services.AddSingleton<IAuthorizationHandler, NoteOwnerHandler>();

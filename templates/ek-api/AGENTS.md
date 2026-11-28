@@ -79,8 +79,19 @@ Never edit a migration that has been merged.
 
 ## Layout and conventions
 
+<!--#if (UseCompact) -->
 - One project, feature folders: `src/MyProject.Api/Features/<Feature>/` holds that feature's
   contracts, endpoints and storage. Cross-cutting setup lives in `Infrastructure/`.
+<!--#elif (UseLayered) -->
+- Layered: entities in `MyProject.Domain`, contracts and ports in `MyProject.Application`, adapters
+  in `MyProject.Infrastructure`, endpoints and platform setup in `MyProject.Api`. Dependencies point
+  inward only; `tests/MyProject.ArchitectureTests` fails otherwise. See `docs/architecture.md`.
+<!--#else -->
+- Modular monolith: business code lives in modules under `src/Modules/<Module>/`, with `internal`
+  types. A module never references another module or the host; it uses another module's
+  `.Contracts` project only. Endpoints and platform setup stay in `MyProject.Api`.
+  `tests/MyProject.ArchitectureTests` checks the boundaries. See `docs/architecture.md`.
+<!--#endif -->
 - Routes are versioned with Asp.Versioning (`Infrastructure/ApiVersions.cs`): map new endpoints on a
   versioned group in `Program.cs`. Add a version only for a breaking change, and map only the
   endpoints that change to it with `MapToApiVersion`; see `docs/api.md`.
@@ -88,7 +99,13 @@ Never edit a migration that has been merged.
 - Validate request contracts with DataAnnotations; the built-in validation runs them.
 - Request contracts list only the fields a client may set. Never bind an entity directly.
 - Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
-- Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time.
+- Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
+  Never block on a task (EK0002) or write `async void` (EK0003); see `docs/analyzers.md`.
+<!--#if (UseMessaging) -->
+- Integration events are public records published through `IDbContextOutbox` in the same
+  transaction as the change; change them like an API (add fields, never rename or remove).
+  Handlers must be safe to run twice. See `docs/messaging.md`.
+<!--#endif -->
 - Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
   timer. See `docs/background-work.md`.
 <!--#if (UseJobs) -->

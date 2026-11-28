@@ -70,7 +70,7 @@ services:
   # keycloak/realm.json (user dev@example.com, password dev-password, role admin) and forgets
   # everything on restart. Admin console: http://localhost:8081 (admin / admin). Never deploy it.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.4.2
+    image: quay.io/keycloak/keycloak:26.8.2
     profiles: ["sso"]
     command: ["start-dev", "--import-realm"]
     environment:
@@ -84,7 +84,7 @@ services:
   # Catches mail for local testing: docker compose --profile mail up -d, with SMTP_HOST=mailpit,
   # SMTP_PORT=1025 and SMTP_SECURITY=None. Read the mail at http://localhost:8025.
   mailpit:
-    image: axllent/mailpit:v1.32
+    image: axllent/mailpit:v1.33
     profiles: ["mail"]
     restart: unless-stopped
     ports:
@@ -92,7 +92,7 @@ services:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
 
   tunnel:
-    image: cloudflare/cloudflared:2026.9.3
+    image: cloudflare/cloudflared:2026.11.0
     profiles: ["tunnel"]
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]

@@ -26,7 +26,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     internal const string StorageSecretKey = "test-secret-key";
 
     // RustFS, the same S3-compatible storage compose runs.
-    private readonly IContainer _storage = new ContainerBuilder("rustfs/rustfs:1.0.4")
+    private readonly IContainer _storage = new ContainerBuilder("rustfs/rustfs:1.0.5")
         .WithEnvironment("RUSTFS_ACCESS_KEY", StorageAccessKey)
         .WithEnvironment("RUSTFS_SECRET_KEY", StorageSecretKey)
         .WithPortBinding(9000, assignRandomHostPort: true)

@@ -1,4 +1,10 @@
+#if (UseLayered)
+namespace MyProject.Domain.Notes;
+#elif (UseModular)
+namespace MyProject.Modules.Notes;
+#else
 namespace MyProject.Api.Features.Notes;
+#endif
 
 /// <summary>The example feature: a short text note.</summary>
 #if (UseDatabase)
@@ -41,7 +47,7 @@ internal sealed class Note : IRecordMetadata, ISoftDeletable
     /// <summary>Changes on every save: SQL Server's <c>rowversion</c>. A save that expects an older one fails.</summary>
     public ulong Version { get; set; }
 #elif (UseSqlite)
-    /// <summary>Changes on every save: <see cref="EfNoteStore"/> increments it. A save that expects an older one fails.</summary>
+    /// <summary>Changes on every save: <c>EfNoteStore</c> increments it. A save that expects an older one fails.</summary>
     public ulong Version { get; set; }
 #else
     /// <summary>Changes on every save. A save that expects an older one fails.</summary>

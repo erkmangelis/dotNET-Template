@@ -1,4 +1,10 @@
+#if (UseLayered)
+namespace MyProject.Application.Common;
+#elif (UseModular)
+namespace MyProject.SharedKernel;
+#else
 namespace MyProject.Api.Common;
+#endif
 
 /// <summary>Limits shared by every paged endpoint.</summary>
 internal static class Paging

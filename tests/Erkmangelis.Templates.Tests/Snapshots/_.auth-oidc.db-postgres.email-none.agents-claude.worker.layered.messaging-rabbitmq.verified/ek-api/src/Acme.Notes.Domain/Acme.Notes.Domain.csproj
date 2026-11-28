@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The innermost layer: entities and the rules that belong to them. It references no other project
+    and no package, so nothing about storage or HTTP can leak in. tests/Acme.Notes.ArchitectureTests checks it.
+  -->
+
+  <ItemGroup>
+    <!-- Internal types stay internal; only the layers that may depend on this one see them. -->
+    <InternalsVisibleTo Include="Acme.Notes.Application" />
+    <InternalsVisibleTo Include="Acme.Notes.Infrastructure" />
+    <InternalsVisibleTo Include="Acme.Notes.Api" />
+    <InternalsVisibleTo Include="Acme.Notes.Worker" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.UnitTests" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

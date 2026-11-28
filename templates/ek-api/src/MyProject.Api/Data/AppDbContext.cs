@@ -6,14 +6,17 @@ using Microsoft.EntityFrameworkCore;
 #if (UseSqlite)
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 #endif
+#if (UseMessaging)
+using Wolverine.EntityFrameworkCore;
+#endif
 
 namespace MyProject.Api.Data;
 
 #if (UseIdentity)
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext
+    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, INotesDbContext
 #else
-internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), INotesDbContext
 #endif
 {
     public DbSet<Note> Notes => Set<Note>();
@@ -52,7 +55,27 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+#if (UseLayered || UseModular)
+        // The notes table's configuration lives with the notes store, in its own project.
+        modelBuilder.ApplyConfiguration(new NoteConfiguration());
+#endif
+#if (UseMessaging)
+
+        // Wolverine's outbox table, so an event saves in the same SaveChanges as the change it describes.
+        // Wolverine creates and updates its own tables, so they stay out of the migrations.
+#if (UseSqlite)
+        modelBuilder.MapWolverineEnvelopeStorage();
+#else
+        modelBuilder.MapWolverineEnvelopeStorage(MessagingOptions.Schema);
+#endif
+        foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(entity => entity.ClrType.Namespace?.StartsWith("Wolverine", StringComparison.Ordinal) == true))
+        {
+            entity.SetIsTableExcludedFromMigrations(true);
+        }
+#endif
     }
+
+    bool INotesDbContext.IsUniqueViolation(DbUpdateException exception) => DatabaseErrors.IsUniqueViolation(exception);
 }
 #if (UseSqlite)
 

@@ -14,4 +14,10 @@
     <!-- CI builds with warnings as errors; local builds still show them as warnings. -->
     <TreatWarningsAsErrors Condition="'$(CI)' == 'true' Or '$(ContinuousIntegrationBuild)' == 'true'">true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <ItemGroup Condition="!$(MSBuildProjectName.StartsWith('Acme.Notes.Analyzers'))">
+    <!-- The team's own rules, run in every project's build, and their fixes for editors. See docs/analyzers.md. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Acme.Notes.Analyzers/Acme.Notes.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Acme.Notes.Analyzers.CodeFixes/Acme.Notes.Analyzers.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
 </Project>
