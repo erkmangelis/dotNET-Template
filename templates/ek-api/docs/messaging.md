@@ -43,6 +43,14 @@ handlers must be idempotent (the inbox already drops exact duplicates).
 The scheduled message and the saga's state survive restarts of the app and of the broker. With more
 than one instance, Wolverine's database lock makes sure one of them runs scheduled work.
 
+## Order
+
+The service's queue is handled one message at a time (`.Sequential()` in `MessagingSetup`), so a
+note's events arrive at the saga in the order they were published. In parallel, `NoteUpdated` could be
+handled before `NoteCreated` had started the saga, and the note would wrongly come due. If you add
+handlers that do not care about order and need more throughput, give them their own queue and raise
+its parallelism there.
+
 ## Add an event or a consumer
 
 - **Publish**: add a record next to the others, publish it through `IDbContextOutbox` in the same

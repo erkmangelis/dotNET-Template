@@ -559,6 +559,11 @@ the weekly vulnerable-package scan from R08 still fails the build.
   and `RunWolverineInSoloMode`, or two apps fight over the same queue and the durability lock.
 - **The broker-restart test needs a fixed host port**: Testcontainers picks a new random port on
   every start, and the app's connection string would point at the old one.
+- **Parallel listeners reorder messages.** The first CI run caught `NoteUpdated` handled before
+  `NoteCreated` had started the saga, so a changed note still came due. The queue is now `.Sequential()`.
+- **Test apps sharing one database also share Wolverine's stored messages.** A second app started by a
+  test (solo mode, transports off) still ran the durability agent and handled the shared app's inbox,
+  starting sagas twice (a unique-key error). Secondary apps turn `DurabilityAgentEnabled` off.
 - **MailKit 5** replaced `SendAsync(MimeMessage)` with `SendAsync(SendRequest)`.
 - **A `const` leaves no assembly reference** (see section 6): an architecture violation that only uses
   constants is invisible to reference checks.

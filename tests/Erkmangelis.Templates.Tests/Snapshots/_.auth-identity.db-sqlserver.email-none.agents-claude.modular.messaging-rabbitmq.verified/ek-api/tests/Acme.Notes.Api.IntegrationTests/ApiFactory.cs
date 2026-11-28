@@ -74,8 +74,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.RunWolverineInSoloMode();
             if (_started)
             {
-                // Apps a test starts next to the shared one leave the broker's messages to it.
+                // Apps a test starts next to the shared one leave the broker's messages, and the inbox,
+                // outbox and scheduled messages in the shared database, to it. Otherwise both apps would
+                // recover and handle the same stored messages.
                 services.DisableAllExternalWolverineTransports();
+                services.ConfigureWolverine(options => options.Durability.DurabilityAgentEnabled = false);
             }
             services.AddSingleton<IEmailSender<AppUser>>(Emails);
         });

@@ -43,7 +43,11 @@ internal static class MessagingSetup
             options.PublishMessage<NoteCreated>().ToRabbitExchange(MessagingOptions.Exchange);
             options.PublishMessage<NoteUpdated>().ToRabbitExchange(MessagingOptions.Exchange);
             options.PublishMessage<NoteDeleted>().ToRabbitExchange(MessagingOptions.Exchange);
-            options.ListenToRabbitQueue(MessagingOptions.Queue, queue => queue.BindExchange(MessagingOptions.Exchange));
+            // One message at a time, in the order they arrived: a note's NoteUpdated is never handled
+            // before its NoteCreated, which the follow-up saga relies on. Raise it for throughput only
+            // with handlers that do not care about order.
+            options.ListenToRabbitQueue(MessagingOptions.Queue, queue => queue.BindExchange(MessagingOptions.Exchange))
+                .Sequential();
 
             options.Policies.UseDurableOutboxOnAllSendingEndpoints();
             options.Policies.UseDurableInboxOnAllListeners();
