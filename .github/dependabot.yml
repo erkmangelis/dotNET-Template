@@ -1,4 +1,8 @@
 version: 2
+# Version-update PRs are switched off (open-pull-requests-limit: 0): Dependabot bumps the
+# template files but not the Verify snapshots, so its PRs always fail the snapshot tests.
+# Packages are bumped by hand in each release instead. Security-update PRs are not affected
+# by this limit and still arrive.
 updates:
   # The template's own test tooling.
   - package-ecosystem: nuget
@@ -8,11 +12,13 @@ updates:
       - "tests/Erkmangelis.Templates.Tests/Snapshots/**"
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   # What generated projects get.
   - package-ecosystem: nuget
     directory: /templates/ek-api
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     # A new .NET major version (11 on top of 10) is a release of its own: Docker images,
     # target framework and snapshots change together, so Dependabot leaves it alone.
     ignore:
@@ -33,6 +39,7 @@ updates:
     directory: /templates/ek-api
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     ignore:
       - dependency-name: "*dotnet/*"
         update-types: ["version-update:semver-major"]
@@ -40,7 +47,9 @@ updates:
     directory: /templates/ek-api
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directories: ["/", "/templates/ek-api"]
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
