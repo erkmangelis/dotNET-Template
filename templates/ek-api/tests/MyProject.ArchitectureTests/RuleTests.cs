@@ -9,7 +9,7 @@ public sealed class RuleTests
         var rule = new Rule("test") { OnlyAllowed = ["~.Domain"] };
 
         Assert.Empty(rule.Violations(["System.Runtime", "~.Domain"]));
-        Assert.Equal(["~.Infrastructure", "Microsoft.EntityFrameworkCore"], rule.Violations(["System.Runtime", "~.Infrastructure", "Microsoft.EntityFrameworkCore"]));
+        Assert.Equal(["~.Infrastructure", "Some.Package"], rule.Violations(["System.Runtime", "~.Infrastructure", "Some.Package"]));
     }
 
     [Fact]
@@ -17,7 +17,7 @@ public sealed class RuleTests
     {
         var rule = new Rule("test") { Forbidden = ["~.Api", "Microsoft.AspNetCore"] };
 
-        Assert.Empty(rule.Violations(["System.Runtime", "Microsoft.EntityFrameworkCore", "~.Application"]));
+        Assert.Empty(rule.Violations(["System.Runtime", "Some.Package", "~.Application"]));
         Assert.Equal(["~.Api", "Microsoft.AspNetCore.Http.Abstractions"], rule.Violations(["~.Api", "Microsoft.AspNetCore.Http.Abstractions", "~.ApiClient.Contracts"]));
     }
 

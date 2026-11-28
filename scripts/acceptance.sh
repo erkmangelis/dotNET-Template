@@ -151,7 +151,8 @@ if [[ "$EFFECTIVE_DB" != sqlite ]]; then
   leftover 'Sqlite|app-data' "SQLite code or settings left with --db $EFFECTIVE_DB"
 fi
 if [[ "$AUTH" == none ]]; then
-  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none"
+  # The follow-up saga uses Wolverine's [SagaIdentityFrom], which has nothing to do with sign-in.
+  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none" ':!**/NoteFollowUp.cs'
   [[ ! -e src/$NAME.Api/Features/Auth && ! -e src/$NAME.Api/Features/ApiKeys ]] || fail "auth folders left with --auth none"
 fi
 if [[ "$ACCOUNTS" == false ]]; then

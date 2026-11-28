@@ -73,6 +73,9 @@
     <PackageReference Include="Hangfire.SqlServer" />
 <!--#elif (UseSqlite) -->
     <PackageReference Include="Hangfire.Storage.SQLite" />
+<!--#if (UseMessaging) -->
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" />
+<!--#endif -->
 <!--#endif -->
     <PackageReference Include="Newtonsoft.Json" />
 <!--#endif -->

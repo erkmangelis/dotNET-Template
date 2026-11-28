@@ -20,17 +20,23 @@ The platform pieces (sign-in, files, jobs, notifications and the rest) stay in t
 the host's concerns, and splitting them would only move code around. The layers are for your business
 features.
 
+<!--#if (UseDatabase) -->
 Storage reaches the layers through a small port: `INotesDbContext` in Infrastructure is what
 `EfNoteStore` needs (the `Notes` set and `SaveChangesAsync`), and the Api's `AppDbContext` implements it.
 So Infrastructure never references the Api, and there is still one database, one context and one set
 of migrations.
+<!--#endif -->
 
 ## Add a feature
 
 1. Entity and rules in `MyProject.Domain/<Feature>/`.
 2. Contracts and the store interface in `MyProject.Application/<Feature>/`.
+<!--#if (UseDatabase) -->
 3. The store and the table mapping in `MyProject.Infrastructure/<Feature>/`; add the set to a small
    context interface and implement it on `AppDbContext`, as `INotesDbContext` does.
+<!--#else -->
+3. The store in `MyProject.Infrastructure/<Feature>/`, as `InMemoryNoteStore` is.
+<!--#endif -->
 4. Endpoints in `MyProject.Api/Features/<Feature>/`, registered in `Program.cs`.
 <!--#elif (UseModular) -->
 This project is a **modular monolith**: one deployable app, with the business code split into modules
@@ -67,8 +73,12 @@ every module.
 1. Copy `src/Modules/Notes` to `src/Modules/<Module>` and rename the projects and namespaces.
 2. Add the projects to `MyProject.slnx`, reference them from the Api project, and add a
    `COPY` line for each `.csproj` to the `Dockerfile`.
+<!--#if (UseDatabase) -->
 3. Give the module its own small context interface (like `INotesDbContext`) and implement it on
    `AppDbContext`; its table mappings stay in the module.
+<!--#else -->
+3. Keep the module's store inside the module, as `InMemoryNoteStore` is.
+<!--#endif -->
 4. Put the module's endpoints in `MyProject.Api/Features/<Module>/` and register them in `Program.cs`.
 
 The architecture tests find modules by name (`MyProject.Modules.*`), so a new module is checked

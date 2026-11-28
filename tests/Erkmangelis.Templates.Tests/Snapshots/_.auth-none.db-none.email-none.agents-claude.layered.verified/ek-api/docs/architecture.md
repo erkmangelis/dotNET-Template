@@ -19,17 +19,12 @@ The platform pieces (sign-in, files, jobs, notifications and the rest) stay in t
 the host's concerns, and splitting them would only move code around. The layers are for your business
 features.
 
-Storage reaches the layers through a small port: `INotesDbContext` in Infrastructure is what
-`EfNoteStore` needs (the `Notes` set and `SaveChangesAsync`), and the Api's `AppDbContext` implements it.
-So Infrastructure never references the Api, and there is still one database, one context and one set
-of migrations.
 
 ## Add a feature
 
 1. Entity and rules in `Acme.Notes.Domain/<Feature>/`.
 2. Contracts and the store interface in `Acme.Notes.Application/<Feature>/`.
-3. The store and the table mapping in `Acme.Notes.Infrastructure/<Feature>/`; add the set to a small
-   context interface and implement it on `AppDbContext`, as `INotesDbContext` does.
+3. The store in `Acme.Notes.Infrastructure/<Feature>/`, as `InMemoryNoteStore` is.
 4. Endpoints in `Acme.Notes.Api/Features/<Feature>/`, registered in `Program.cs`.
 
 ## The tests that keep it that way

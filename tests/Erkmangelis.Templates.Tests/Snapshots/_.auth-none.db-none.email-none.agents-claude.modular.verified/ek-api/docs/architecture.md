@@ -31,8 +31,7 @@ every module.
 1. Copy `src/Modules/Notes` to `src/Modules/<Module>` and rename the projects and namespaces.
 2. Add the projects to `Acme.Notes.slnx`, reference them from the Api project, and add a
    `COPY` line for each `.csproj` to the `Dockerfile`.
-3. Give the module its own small context interface (like `INotesDbContext`) and implement it on
-   `AppDbContext`; its table mappings stay in the module.
+3. Keep the module's store inside the module, as `InMemoryNoteStore` is.
 4. Put the module's endpoints in `Acme.Notes.Api/Features/<Module>/` and register them in `Program.cs`.
 
 The architecture tests find modules by name (`Acme.Notes.Modules.*`), so a new module is checked

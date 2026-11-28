@@ -81,6 +81,11 @@
     <PackageVersion Include="Hangfire.SqlServer" Version="1.8.25" />
 <!--#elif (UseSqlite) -->
     <PackageVersion Include="Hangfire.Storage.SQLite" Version="0.4.3" />
+<!--#if (UseMessaging) -->
+    <!-- With Wolverine's SQLite package next to it, Hangfire's sqlite-net resolves SQLitePCLRaw.lib.e_sqlite3
+         2.1.11, which has a known vulnerability (GHSA-2m69-gcr7-jv3q). -->
+    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.13" />
+<!--#endif -->
 <!--#endif -->
     <!-- Hangfire.Core asks for 11.0.1, which has a known vulnerability. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
