@@ -1,10 +1,10 @@
-#if (UseStorage)
-using DotNet.Testcontainers.Builders;
-using DotNet.Testcontainers.Containers;
-#endif
 #if (UseMessaging)
 using System.Net;
 using System.Net.Sockets;
+#endif
+#if (UseStorage)
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 #endif
 #if (UseHangfire)
 using Hangfire;
