@@ -119,9 +119,9 @@ no database; an organization someone creates, typically a customer, gets its own
 
 Each organization's database has every migration the main one has, so a new tenant-owned table
 needs nothing special; the tables it does not use just stay empty. It is named after the main
-database and the organization's id (`<main database>_<id without dashes>`; for SQLite, a file next to the main one), on
-the server of `ConnectionStrings:Tenants` when you set it, or else of the main database. The
-database user needs the right to create databases.
+database and the organization's id (`<main database>_<id without dashes>`).
+It lives on the server of `ConnectionStrings:Tenants` when you set it, or else of the main database.
+The database user needs the right to create databases.
 
 **Routing.** No code picks a database. `TenantConnectionInterceptor` sends each `AppDbContext`
 connection to the database of the organization its scope works for: until `TenantContext.Enter`
