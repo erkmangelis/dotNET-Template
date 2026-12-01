@@ -2,6 +2,38 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - Unreleased
+
+R10a, organizations and tenant isolation: the first of four parts of R10 (Tenancy and SaaS).
+
+### Added
+
+- `--tenancy none|shared`. `shared` adds organizations in one shared database: `Organization`,
+  `Membership` (owner, admin, member) and `Invitation` in `AppDbContext`, and a personal organization
+  made for each user the first time a request needs one. Endpoints under `/v1/organizations`
+  (create, rename, members, roles, invitations), `/v1/invitations/accept` and, for platform admins
+  (new permission `organizations.read`), `/v1/admin/organizations`. Invitation tokens are shown once,
+  stored as a SHA-256 hash, expire after 7 days, work once and only for the account with the invited
+  email; with `--email smtp` they are emailed too. Means `--auth identity` when `--auth` is `none`.
+  [docs/tenancy.md](templates/ek-api/docs/tenancy.md) in generated projects.
+- Tenant isolation: requests pick their organization with the `X-Organization-Id` header (403 for
+  non-members, 400 when malformed) or work in the personal one; `TenantResolution` middleware covers
+  every endpoint marked with `RequireOrganization()`, resumable uploads included. Every
+  `ITenantOwned` entity (notes, file records) gets the named EF Core query filter `Tenant`, which
+  matches nothing when no organization is named, and `AuditableEntityInterceptor` stamps new rows and
+  refuses rows of another organization. Note cache keys, note import jobs and idempotency keys carry
+  the organization; the purge, the platform-admin note list and file cleanup cross tenants by name.
+  `TenantIsolationTests` checks it all with the same user in two organizations.
+- Twelve migration sets, `.migrations/<db>/{identity,oidc}{,-files}-tenancy`.
+- Catalog: option `tenancy`, rule `tenancy-needs-accounts`; the `saas-api` preset now has
+  `tenancy: shared`. The acceptance test checks tenancy leftovers, and CI runs the 0.9.0 to 0.10.0
+  update.
+- Learning doc [r10a-organizations-tenant-isolation.md](docs/learning/r10a-organizations-tenant-isolation.md).
+
+### Changed
+
+- Packages: AWSSDK.S3 4.1.3.1, Scalar.AspNetCore 2.21.0, WolverineFx 6.67.0, TemplateVerifier 10.0.404.
+
 ## [0.9.0] - Unreleased
 
 R09, architectures and messaging.

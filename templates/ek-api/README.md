@@ -57,6 +57,10 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/messaging.md](docs/messaging.md) covers integration events over RabbitMQ, the outbox and inbox,
 and the follow-up workflow.
 <!--#endif -->
+<!--#if (UseTenancy) -->
+[docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header and how
+each organization's data is kept apart.
+<!--#endif -->
 <!--#if (!UseCompact) -->
 [docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
 dependencies pointing the right way.
@@ -293,6 +297,9 @@ src/MyProject.Api/
 <!--#endif -->
 <!--#if (UseStorage) -->
   Features/Files/         uploads (API, signed links, tus), checks, thumbnails, downloads, cleanup
+<!--#endif -->
+<!--#if (UseTenancy) -->
+  Features/Tenancy/       organizations, memberships, invitations and the request's organization
 <!--#endif -->
 <!--#if (UseExternal) -->
   Features/Auth/          ASP.NET Core Identity setup, email senders, Google/Apple/Microsoft sign-in

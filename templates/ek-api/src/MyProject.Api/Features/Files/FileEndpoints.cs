@@ -45,7 +45,12 @@ internal static class FileEndpoints
 
     public static RouteGroupBuilder MapFileEndpoints(this IEndpointRouteBuilder routes)
     {
+#if (UseTenancy)
+        // Every file belongs to an organization, resumable uploads included: see TenantResolution.
+        var files = routes.MapGroup("/files").WithTags("Files").RequireOrganization();
+#else
         var files = routes.MapGroup("/files").WithTags("Files");
+#endif
 #if (UseAuth)
         // Signed-in users, and API keys with the matching scope.
         var read = files.MapGroup("").RequireAuthorization(FilePolicies.Read);

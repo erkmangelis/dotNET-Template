@@ -8,7 +8,11 @@ public sealed class JobIdempotencyTests(ApiFactory api)
     public async Task Running_an_import_again_has_no_effect_even_after_its_note_was_deleted()
     {
         var title = $"Once {Guid.NewGuid():N}";
-#if (UseAuth)
+#if (UseTenancy)
+        var ownerId = Guid.NewGuid().ToString();
+        var organizationId = Guid.NewGuid();
+        var import = new NoteImport(Guid.NewGuid(), organizationId, ownerId, [new CreateNoteRequest { Title = title }]);
+#elif (UseAuth)
         var ownerId = Guid.NewGuid().ToString();
         var import = new NoteImport(Guid.NewGuid(), ownerId, [new CreateNoteRequest { Title = title }]);
 #else
@@ -17,7 +21,11 @@ public sealed class JobIdempotencyTests(ApiFactory api)
         await RunImportAsync(import);
         await using (var scope = api.Services.CreateAsyncScope())
         {
+#if (UseTenancy)
+            var store = scope.ServiceProvider.ForOrganization(organizationId).GetRequiredService<INoteStore>();
+#else
             var store = scope.ServiceProvider.GetRequiredService<INoteStore>();
+#endif
             var created = Assert.Single(await FindAsync(store, title));
             Assert.Equal(NoteSaveResult.Saved, await store.TryDeleteAsync(created, TestContext.Current.CancellationToken));
         }
@@ -26,7 +34,11 @@ public sealed class JobIdempotencyTests(ApiFactory api)
         await RunImportAsync(import);
 
         await using var check = api.Services.CreateAsyncScope();
+#if (UseTenancy)
+        Assert.Empty(await FindAsync(check.ServiceProvider.ForOrganization(organizationId).GetRequiredService<INoteStore>(), title));
+#else
         Assert.Empty(await FindAsync(check.ServiceProvider.GetRequiredService<INoteStore>(), title));
+#endif
 #if (UseAuth)
 
         async Task<IReadOnlyList<Note>> FindAsync(INoteStore store, string search) =>

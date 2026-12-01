@@ -7,7 +7,9 @@ namespace MyProject.Api.Features.Notes;
 #endif
 
 /// <summary>The example feature: a short text note.</summary>
-#if (UseDatabase)
+#if (UseTenancy)
+internal sealed class Note : IRecordMetadata, ISoftDeletable, IAudited, ITenantOwned
+#elif (UseDatabase)
 internal sealed class Note : IRecordMetadata, ISoftDeletable, IAudited
 #else
 internal sealed class Note : IRecordMetadata, ISoftDeletable
@@ -18,12 +20,21 @@ internal sealed class Note : IRecordMetadata, ISoftDeletable
 
     public Guid Id { get; init; }
 
+#if (UseTenancy)
+    /// <summary>The organization the note belongs to. Filled in on save from the request's organization.</summary>
+    public Guid OrganizationId { get; set; }
+
+#endif
 #if (UseAuth)
     /// <summary>The signed-in user who created the note. Only they can read it.</summary>
     public required string OwnerId { get; init; }
 
 #endif
+#if (UseTenancy)
+    /// <summary>Unique per owner within an organization.</summary>
+#else
     /// <summary>Unique per owner.</summary>
+#endif
     public required string Title { get; set; }
 
     public string? Content { get; set; }

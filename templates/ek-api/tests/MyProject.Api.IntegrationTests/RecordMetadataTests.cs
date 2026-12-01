@@ -16,6 +16,10 @@ public sealed class RecordMetadataTests(ApiFactory api)
 
         await using var scope = api.Services.CreateAsyncScope();
         var stored = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Notes
+#if (UseTenancy)
+            // This scope names no organization, so the tenant filter goes.
+            .IgnoreQueryFilters([TenantFilter.Name])
+#endif
             .AsNoTracking()
             .SingleAsync(row => row.Id == note.Id, TestContext.Current.CancellationToken);
 

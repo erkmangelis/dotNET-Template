@@ -10,12 +10,20 @@ namespace MyProject.Api.Data;
 internal sealed partial class DevelopmentSeeder(
     AppDbContext db,
     UserManager<AppUser> users,
+#if (UseTenancy)
+    OrganizationDirectory organizations,
+    TenantContext tenant,
+#endif
     IConfiguration configuration,
     TimeProvider time,
     ILogger<DevelopmentSeeder> logger)
 #elif (UseOidc)
 internal sealed partial class DevelopmentSeeder(
     AppDbContext db,
+#if (UseTenancy)
+    OrganizationDirectory organizations,
+    TenantContext tenant,
+#endif
     IConfiguration configuration,
     TimeProvider time,
     ILogger<DevelopmentSeeder> logger)
@@ -29,7 +37,11 @@ internal sealed class DevelopmentSeeder(AppDbContext db, TimeProvider time)
 #endif
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
+#if (UseTenancy)
+        if (await db.Notes.IgnoreQueryFilters([SoftDelete.Filter, TenantFilter.Name]).AnyAsync(cancellationToken))
+#else
         if (await db.Notes.IgnoreQueryFilters([SoftDelete.Filter]).AnyAsync(cancellationToken))
+#endif
         {
             return;
         }
@@ -69,6 +81,10 @@ internal sealed class DevelopmentSeeder(AppDbContext db, TimeProvider time)
             return;
         }
 
+#endif
+#if (UseTenancy)
+        // The notes go to the user's personal organization, the one a request that names none uses.
+        tenant.Enter((await organizations.PersonalMembershipAsync(ownerId, cancellationToken)).OrganizationId);
 #endif
         var now = time.GetUtcNow();
         string[] titles = ["Welcome", "Try the API reference at /scalar", "Delete this seed data when you start"];

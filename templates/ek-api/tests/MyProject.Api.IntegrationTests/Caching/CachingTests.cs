@@ -33,7 +33,11 @@ public sealed class CachingTests(ApiFactory api) : IAsyncLifetime
         // Changed behind the endpoints' back, so nothing removes the cached copy.
         await using (var scope = api.Services.CreateAsyncScope())
         {
+#if (UseTenancy)
+            var store = scope.ServiceProvider.ForOrganization(await _client.PersonalOrganizationIdAsync()).GetRequiredService<INoteStore>();
+#else
             var store = scope.ServiceProvider.GetRequiredService<INoteStore>();
+#endif
             var stored = await store.FindAsync(note.Id, TestContext.Current.CancellationToken);
             stored!.Title = $"Changed {Guid.NewGuid():N}";
             Assert.Equal(NoteSaveResult.Saved, await store.TryUpdateAsync(stored, TestContext.Current.CancellationToken));

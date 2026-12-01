@@ -29,6 +29,9 @@ global using MyProject.Api.Features.Profiles;
 #if (UseRealtime)
 global using MyProject.Api.Features.Realtime;
 #endif
+#if (UseTenancy)
+global using MyProject.Api.Features.Tenancy;
+#endif
 #if (UseWebhooks)
 global using MyProject.Api.Features.Webhooks;
 #endif
@@ -43,8 +46,14 @@ global using MyProject.Api.Infrastructure.Jobs;
 #if (UseStorage)
 global using MyProject.Api.Infrastructure.Storage;
 #endif
+#if (UseStorage && UseTenancy)
+global using MyProject.Api.IntegrationTests.Files;
+#endif
 #if (UseMessaging)
 global using MyProject.Api.IntegrationTests.Messaging;
+#endif
+#if (UseTenancy)
+global using MyProject.Api.IntegrationTests.Tenancy;
 #endif
 #if (UseWebhooks)
 global using MyProject.Api.IntegrationTests.Webhooks;

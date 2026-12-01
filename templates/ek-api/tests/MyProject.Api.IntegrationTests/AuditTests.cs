@@ -59,7 +59,12 @@ public sealed class AuditTests(ApiFactory api) : IDisposable
         await using var scope = api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.False(await db.Notes.AnyAsync(row => row.Id == note.Id, TestContext.Current.CancellationToken));
+#if (UseTenancy)
+        // This scope names no organization, so the tenant filter goes too.
+        var stored = await db.Notes.IgnoreQueryFilters([SoftDelete.Filter, TenantFilter.Name])
+#else
         var stored = await db.Notes.IgnoreQueryFilters([SoftDelete.Filter])
+#endif
             .SingleAsync(row => row.Id == note.Id, TestContext.Current.CancellationToken);
         Assert.NotNull(stored.DeletedAt);
 #if (UseAuth)

@@ -5,7 +5,7 @@
   "identity": "Erkmangelis.Templates.Api",
   "groupIdentity": "Erkmangelis.Templates.Api",
   "name": "Hardened ASP.NET Core HTTP API (ek)",
-  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, .NET Aspire, code analyzers and AI agent guidance.",
+  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, .NET Aspire, code analyzers and AI agent guidance.",
   "shortName": "ek-api",
   "sourceName": "MyProject",
   "guids": [ "0f6a3c1e-7d4b-4a52-9c1e-5b8d2f7a9e30" ],
@@ -116,6 +116,16 @@
       ],
       "defaultValue": "none"
     },
+    "tenancy": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Multi-tenancy. 'shared' adds organizations, memberships and invitations, and keeps each organization's notes, files, jobs and cache entries apart in one shared database. Needs sign-in: turns Identity on when --auth is none.",
+      "choices": [
+        { "choice": "none", "description": "One tenant: every user's data sits side by side." },
+        { "choice": "shared", "description": "Organizations in one shared database: every tenant-owned row carries its organization, and a query filter keeps the others out." }
+      ],
+      "defaultValue": "none"
+    },
     "cache": {
       "type": "parameter",
       "datatype": "choice",
@@ -174,11 +184,11 @@
     },
     "UseAuth": {
       "type": "computed",
-      "value": "(auth != \"none\" || notifications)"
+      "value": "(auth != \"none\" || notifications || tenancy != \"none\")"
     },
     "UseIdentity": {
       "type": "computed",
-      "value": "(auth == \"identity\" || auth == \"external\" || (auth == \"none\" && notifications))"
+      "value": "(auth == \"identity\" || auth == \"external\" || (auth == \"none\" && notifications) || (auth == \"none\" && tenancy != \"none\"))"
     },
     "UseExternal": {
       "type": "computed",
@@ -190,7 +200,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -202,7 +212,7 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")"
     },
     "UseJobs": {
       "type": "computed",
@@ -247,6 +257,10 @@
     "UseAppEvents": {
       "type": "computed",
       "value": "(realtime || webhooks)"
+    },
+    "UseTenancy": {
+      "type": "computed",
+      "value": "(tenancy != \"none\")"
     },
     "UseCache": {
       "type": "computed",
@@ -447,6 +461,19 @@
         ]
       }
     },
+    "TenancyValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_TENANCY",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseTenancy)", "value": "shared" },
+          { "condition": "(true)", "value": "none" }
+        ]
+      }
+    },
     "CacheValue": {
       "type": "generated",
       "generator": "switch",
@@ -507,7 +534,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.9.0"
+        "value": "0.10.0"
       }
     }
   },
@@ -571,6 +598,7 @@
           "rename": {
             "src/MyProject.Api/Common/RecordMetadata.cs": "src/MyProject.Domain/Common/RecordMetadata.cs",
             "src/MyProject.Api/Common/SoftDelete.cs": "src/MyProject.Domain/Common/SoftDelete.cs",
+            "src/MyProject.Api/Common/TenantOwned.cs": "src/MyProject.Domain/Common/TenantOwned.cs",
             "src/MyProject.Api/Common/Paging.cs": "src/MyProject.Application/Common/Paging.cs",
             "src/MyProject.Api/Common/Sorting.cs": "src/MyProject.Application/Common/Sorting.cs",
             "src/MyProject.Api/Features/Notes/Note.cs": "src/MyProject.Domain/Notes/Note.cs",
@@ -588,6 +616,7 @@
           "rename": {
             "src/MyProject.Api/Common/RecordMetadata.cs": "src/MyProject.SharedKernel/RecordMetadata.cs",
             "src/MyProject.Api/Common/SoftDelete.cs": "src/MyProject.SharedKernel/SoftDelete.cs",
+            "src/MyProject.Api/Common/TenantOwned.cs": "src/MyProject.SharedKernel/TenantOwned.cs",
             "src/MyProject.Api/Common/Paging.cs": "src/MyProject.SharedKernel/Paging.cs",
             "src/MyProject.Api/Common/Sorting.cs": "src/MyProject.SharedKernel/Sorting.cs",
             "src/MyProject.Api/Features/Notes/Note.cs": "src/Modules/Notes/MyProject.Modules.Notes/Note.cs",
@@ -833,6 +862,17 @@
           ]
         },
         {
+          "condition": "(!UseTenancy)",
+          "exclude": [
+            "src/MyProject.Api/Common/TenantOwned.cs",
+            "src/MyProject.Api/Features/Tenancy/**",
+            "src/MyProject.Api/Data/OrganizationConfiguration.cs",
+            "tests/MyProject.Api.IntegrationTests/Tenancy/**",
+            "tests/MyProject.Api.UnitTests/Features/Tenancy/**",
+            "docs/tenancy.md"
+          ]
+        },
+        {
           "condition": "(!UseCache)",
           "exclude": [
             "src/MyProject.Api/Infrastructure/Caching/**",
@@ -888,23 +928,43 @@
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseIdentity && !UseStorage)",
+      "condition": "(UsePostgres && UseIdentity && !UseStorage && !UseTenancy)",
       "source": ".migrations/postgres/identity/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseIdentity && UseStorage)",
+      "condition": "(UsePostgres && UseIdentity && !UseStorage && UseTenancy)",
+      "source": ".migrations/postgres/identity-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseIdentity && UseStorage && !UseTenancy)",
       "source": ".migrations/postgres/identity-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseOidc && !UseStorage)",
+      "condition": "(UsePostgres && UseIdentity && UseStorage && UseTenancy)",
+      "source": ".migrations/postgres/identity-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseOidc && !UseStorage && !UseTenancy)",
       "source": ".migrations/postgres/oidc/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseOidc && UseStorage)",
+      "condition": "(UsePostgres && UseOidc && !UseStorage && UseTenancy)",
+      "source": ".migrations/postgres/oidc-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseOidc && UseStorage && !UseTenancy)",
       "source": ".migrations/postgres/oidc-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseOidc && UseStorage && UseTenancy)",
+      "source": ".migrations/postgres/oidc-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
@@ -918,23 +978,43 @@
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseIdentity && !UseStorage)",
+      "condition": "(UseSqlServer && UseIdentity && !UseStorage && !UseTenancy)",
       "source": ".migrations/sqlserver/identity/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseIdentity && UseStorage)",
+      "condition": "(UseSqlServer && UseIdentity && !UseStorage && UseTenancy)",
+      "source": ".migrations/sqlserver/identity-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseIdentity && UseStorage && !UseTenancy)",
       "source": ".migrations/sqlserver/identity-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseOidc && !UseStorage)",
+      "condition": "(UseSqlServer && UseIdentity && UseStorage && UseTenancy)",
+      "source": ".migrations/sqlserver/identity-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseOidc && !UseStorage && !UseTenancy)",
       "source": ".migrations/sqlserver/oidc/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseOidc && UseStorage)",
+      "condition": "(UseSqlServer && UseOidc && !UseStorage && UseTenancy)",
+      "source": ".migrations/sqlserver/oidc-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseOidc && UseStorage && !UseTenancy)",
       "source": ".migrations/sqlserver/oidc-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseOidc && UseStorage && UseTenancy)",
+      "source": ".migrations/sqlserver/oidc-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
@@ -948,23 +1028,43 @@
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseIdentity && !UseStorage)",
+      "condition": "(UseSqlite && UseIdentity && !UseStorage && !UseTenancy)",
       "source": ".migrations/sqlite/identity/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseIdentity && UseStorage)",
+      "condition": "(UseSqlite && UseIdentity && !UseStorage && UseTenancy)",
+      "source": ".migrations/sqlite/identity-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseIdentity && UseStorage && !UseTenancy)",
       "source": ".migrations/sqlite/identity-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseOidc && !UseStorage)",
+      "condition": "(UseSqlite && UseIdentity && UseStorage && UseTenancy)",
+      "source": ".migrations/sqlite/identity-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseOidc && !UseStorage && !UseTenancy)",
       "source": ".migrations/sqlite/oidc/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseOidc && UseStorage)",
+      "condition": "(UseSqlite && UseOidc && !UseStorage && UseTenancy)",
+      "source": ".migrations/sqlite/oidc-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseOidc && UseStorage && !UseTenancy)",
       "source": ".migrations/sqlite/oidc-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseOidc && UseStorage && UseTenancy)",
+      "source": ".migrations/sqlite/oidc-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {

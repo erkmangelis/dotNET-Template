@@ -27,6 +27,8 @@ internal sealed partial class FileJanitor(
         }
     }
 
+    private IQueryable<StoredFile> AllFiles => db.Files;
+
     /// <summary>Deletes files whose <see cref="StoredFile.ExpiresAt"/> has passed: the content first, then the record.</summary>
     public async Task<int> RemoveExpiredAsync(CancellationToken cancellationToken)
     {
@@ -34,7 +36,7 @@ internal sealed partial class FileJanitor(
         var removed = 0;
         while (true)
         {
-            var batch = await db.Files
+            var batch = await AllFiles
                 .Where(file => file.ExpiresAt != null && file.ExpiresAt < now)
                 .OrderBy(file => file.ExpiresAt)
                 .Take(BatchSize)
@@ -53,7 +55,7 @@ internal sealed partial class FileJanitor(
 
             // A bulk delete, so another instance cleaning up the same rows at the same time is no error.
             var ids = batch.Select(file => file.Id).ToList();
-            removed += await db.Files.Where(file => ids.Contains(file.Id)).ExecuteDeleteAsync(cancellationToken);
+            removed += await AllFiles.Where(file => ids.Contains(file.Id)).ExecuteDeleteAsync(cancellationToken);
         }
     }
 
@@ -87,7 +89,7 @@ internal sealed partial class FileJanitor(
     private async Task<int> RemoveUnknownAsync(List<(string Key, Guid? Id)> candidates, CancellationToken cancellationToken)
     {
         var ids = candidates.Where(candidate => candidate.Id is not null).Select(candidate => candidate.Id!.Value).ToList();
-        var known = (await db.Files.Where(file => ids.Contains(file.Id)).Select(file => file.Id).ToListAsync(cancellationToken)).ToHashSet();
+        var known = (await AllFiles.Where(file => ids.Contains(file.Id)).Select(file => file.Id).ToListAsync(cancellationToken)).ToHashSet();
         var removed = 0;
         foreach (var (key, id) in candidates)
         {

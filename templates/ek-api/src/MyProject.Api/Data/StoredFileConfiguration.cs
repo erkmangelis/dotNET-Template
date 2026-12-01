@@ -21,7 +21,11 @@ internal sealed class StoredFileConfiguration : IEntityTypeConfiguration<StoredF
         builder.Property(file => file.OwnerId).HasMaxLength(450);
         builder.Property(file => file.CreatedBy).HasMaxLength(450);
         builder.Property(file => file.UpdatedBy).HasMaxLength(450);
+#if (UseTenancy)
+        builder.HasIndex(file => new { file.OrganizationId, file.OwnerId, file.CreatedAt });
+#else
         builder.HasIndex(file => new { file.OwnerId, file.CreatedAt });
+#endif
 #else
         builder.HasIndex(file => file.CreatedAt);
 #endif

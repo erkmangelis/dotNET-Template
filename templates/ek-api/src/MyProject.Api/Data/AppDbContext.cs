@@ -1,3 +1,6 @@
+#if (UseTenancy)
+using System.Reflection;
+#endif
 #if (UseIdentity)
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -12,13 +15,23 @@ using Wolverine.EntityFrameworkCore;
 
 namespace MyProject.Api.Data;
 
-#if (UseIdentity)
+#if (UseIdentity && UseTenancy)
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
+    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, INotesDbContext
+#elif (UseIdentity)
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, INotesDbContext
+#elif (UseTenancy)
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options), INotesDbContext
 #else
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), INotesDbContext
 #endif
 {
+#if (UseTenancy)
+    private static readonly MethodInfo _applyTenantFilter =
+        typeof(AppDbContext).GetMethod(nameof(ApplyTenantFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+#endif
     public DbSet<Note> Notes => Set<Note>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -33,6 +46,20 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
+#endif
+#if (UseTenancy)
+
+    public DbSet<Organization> Organizations => Set<Organization>();
+
+    public DbSet<Membership> Memberships => Set<Membership>();
+
+    public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    /// <summary>
+    /// The organization this context reads and writes for, or null when none was named. The tenant
+    /// query filter compares rows with it, and EF Core reads it again for every query.
+    /// </summary>
+    internal Guid? OrganizationId => tenant.OrganizationId;
 #endif
 
 #if (UseIdentity)
@@ -59,6 +86,14 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
         // The notes table's configuration lives with the notes store, in its own project.
         modelBuilder.ApplyConfiguration(new NoteConfiguration());
 #endif
+#if (UseTenancy)
+
+        // Every tenant-owned entity gets the filter here, so a new one cannot be left without it.
+        foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(entity => typeof(ITenantOwned).IsAssignableFrom(entity.ClrType)).ToList())
+        {
+            _applyTenantFilter.MakeGenericMethod(entity.ClrType).Invoke(this, [modelBuilder]);
+        }
+#endif
 #if (UseMessaging)
 
         // Wolverine's outbox table, so an event saves in the same SaveChanges as the change it describes.
@@ -76,6 +111,13 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     }
 
     bool INotesDbContext.IsUniqueViolation(DbUpdateException exception) => DatabaseErrors.IsUniqueViolation(exception);
+#if (UseTenancy)
+
+    /// <summary>Hides rows of every organization but <see cref="OrganizationId"/>. With no organization named, it hides them all.</summary>
+    private void ApplyTenantFilter<TEntity>(ModelBuilder modelBuilder)
+        where TEntity : class, ITenantOwned =>
+        modelBuilder.Entity<TEntity>().HasQueryFilter(TenantFilter.Name, entity => entity.OrganizationId == OrganizationId);
+#endif
 }
 #if (UseSqlite)
 

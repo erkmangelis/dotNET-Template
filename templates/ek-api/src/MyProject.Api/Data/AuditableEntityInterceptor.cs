@@ -11,6 +11,10 @@ namespace MyProject.Api.Data;
 /// turns deletes of <see cref="ISoftDeletable"/> entities into updates, fills in
 /// <see cref="IRecordMetadata"/>, and writes an <see cref="AuditEntry"/> for each change to an
 /// <see cref="IAudited"/> entity.
+#if (UseTenancy)
+/// It also stamps new <see cref="ITenantOwned"/> rows with the current organization, and refuses to
+/// save a row of another organization.
+#endif
 /// </summary>
 #if (UseAuth)
 internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActor actor) : SaveChangesInterceptor
@@ -60,6 +64,13 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time) : SaveChange
         var softDeleted = new HashSet<EntityEntry>();
         foreach (var entry in context.ChangeTracker.Entries().ToList())
         {
+#if (UseTenancy)
+            if (entry.Entity is ITenantOwned owned && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            {
+                StampTenant(entry, owned, ((AppDbContext)context).OrganizationId);
+            }
+
+#endif
             if (entry is { State: EntityState.Deleted, Entity: ISoftDeletable deletable })
             {
                 entry.State = EntityState.Modified;
@@ -107,6 +118,33 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time) : SaveChange
         }
     }
 
+#if (UseTenancy)
+    /// <summary>
+    /// A new row belongs to the current organization unless the code saving it named one (a job for a
+    /// given tenant, for example). A row of another organization never saves: the query filter keeps
+    /// such rows out, so getting one means a bug.
+    /// </summary>
+    private static void StampTenant(EntityEntry entry, ITenantOwned owned, Guid? current)
+    {
+        if (entry.State == EntityState.Added && owned.OrganizationId == Guid.Empty)
+        {
+            owned.OrganizationId = current
+                ?? throw new InvalidOperationException($"A new {entry.Metadata.ClrType.Name} needs an organization, and none was named for this work.");
+        }
+
+        if (current is { } organizationId && owned.OrganizationId != organizationId)
+        {
+            throw new InvalidOperationException($"This {entry.Metadata.ClrType.Name} belongs to another organization than the one this work is for.");
+        }
+
+        var original = entry.Property(nameof(ITenantOwned.OrganizationId));
+        if (entry.State == EntityState.Modified && original.IsModified && !Equals(original.OriginalValue, original.CurrentValue))
+        {
+            throw new InvalidOperationException($"A {entry.Metadata.ClrType.Name} cannot move to another organization.");
+        }
+    }
+
+#endif
     /// <summary>Each changed property's value before and after. A deletion records nothing: the row keeps its last values.</summary>
     private static Dictionary<string, AuditChange> Changes(EntityEntry entry, AuditAction action)
     {

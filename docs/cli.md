@@ -44,7 +44,7 @@ Running that command gives the same files (CI checks this for every preset). Oth
 | Preset | For | Options |
 | --- | --- | --- |
 | `minimal` | The hardened API alone, notes in memory | everything `none`/`false` |
-| `saas-api` | A product with user accounts | `--auth identity --db postgres --email smtp --jobs hangfire --storage s3 --documents --notifications --webhooks --cache redis --monitoring --agents claude` |
+| `saas-api` | A product sold to organizations | `--auth identity --db postgres --email smtp --jobs hangfire --storage s3 --documents --notifications --webhooks --tenancy shared --cache redis --monitoring --agents claude` |
 | `api-worker` (alias `ek-worker`) | An API plus a worker that runs its jobs | `--db postgres --jobs hangfire --monitoring --worker --aspire` |
 | `sso-api` | Accounts in your identity provider | `--auth oidc --db postgres` |
 | `single-box` | One small machine such as a Raspberry Pi | `--auth identity --db sqlite --email smtp --jobs hosted --storage s3 --cache memory` |

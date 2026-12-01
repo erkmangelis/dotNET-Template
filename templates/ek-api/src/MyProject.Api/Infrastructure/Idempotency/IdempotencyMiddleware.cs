@@ -46,7 +46,12 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, IOptions<Idemp
         var now = time.GetUtcNow();
         var record = new IdempotencyRecord
         {
+#if (UseTenancy)
+            // A key is the caller's within one organization: the same key sent for another one is a new request.
+            Scope = ScopeOf(context),
+#else
             Scope = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? AnonymousScope,
+#endif
             Key = key,
             RequestHash = await HashRequestAsync(context.Request),
             CreatedAt = now,
@@ -123,6 +128,16 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, IOptions<Idemp
         }
     }
 
+#if (UseTenancy)
+    private static string ScopeOf(HttpContext context)
+    {
+        var caller = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? AnonymousScope;
+        return context.RequestServices.GetRequiredService<ITenantContext>().OrganizationId is { } organizationId
+            ? $"{caller}@{organizationId:N}"
+            : caller;
+    }
+
+#endif
     private static bool IsValidKey(string key) =>
         key.Length is > 0 and <= IdempotencyRecord.KeyMaxLength && key.All(character => character is > ' ' and <= '~');
 

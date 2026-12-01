@@ -178,6 +178,23 @@
       ]
     },
     {
+      "name": "tenancy",
+      "type": "choice",
+      "default": "none",
+      "question": "Serve several organizations (multi-tenancy)?",
+      "description": "Multi-tenancy. 'shared' adds organizations, memberships and invitations, and keeps each organization's notes, files, jobs and cache entries apart in one shared database. Needs sign-in: turns Identity on when --auth is none.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "One tenant: every user's data sits side by side."
+        },
+        {
+          "value": "shared",
+          "description": "Organizations in one shared database: every tenant-owned row carries its organization, and a query filter keeps the others out."
+        }
+      ]
+    },
+    {
       "name": "cache",
       "type": "choice",
       "default": "none",
@@ -319,6 +336,25 @@
         "auth": "identity"
       },
       "reason": "Notifications belong to a signed-in user."
+    },
+    {
+      "id": "tenancy-needs-accounts",
+      "when": {
+        "tenancy": [
+          "shared"
+        ]
+      },
+      "requires": {
+        "auth": [
+          "identity",
+          "external",
+          "oidc"
+        ]
+      },
+      "fallback": {
+        "auth": "identity"
+      },
+      "reason": "Organizations are made of signed-in users: membership and roles belong to an account."
     },
     {
       "id": "webhooks-need-database",

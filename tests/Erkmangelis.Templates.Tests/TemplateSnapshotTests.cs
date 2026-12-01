@@ -216,6 +216,34 @@ public sealed partial class TemplateSnapshotTests
                 + (architecture == "compact" ? "" : $".{architecture}") + (messaging == "none" ? "" : $".messaging-{messaging}"),
             auth, db, "none", "claude", "none", worker, architecture: architecture, messaging: messaging);
 
+    /// <summary><c>--tenancy shared</c>, on each database and architecture, with the options whose code it changes.</summary>
+    public static TheoryData<string, string, string, string, string, string> TenancyCombinations => new()
+    {
+        { "none", "none", "compact", "none", "none", "none" },
+        { "identity", "postgres", "compact", "none", "none", "none" },
+        { "identity", "postgres", "compact", "s3", "hosted", "memory" },
+        { "oidc", "sqlserver", "layered", "none", "hangfire", "none" },
+        { "identity", "sqlite", "modular", "s3", "none", "redis" },
+    };
+
+    [Theory]
+    [MemberData(nameof(TenancyCombinations))]
+    public Task Tenancy_matches_its_snapshots(string auth, string db, string architecture, string storage, string jobs, string cache) =>
+        VerifyAsync(
+            Scenario(auth, db, "none", "claude", jobs) + (architecture == "compact" ? "" : $".{architecture}")
+                + (storage == "none" ? "" : $".storage-{storage}") + (cache == "none" ? "" : $".cache-{cache}") + ".tenancy-shared",
+            auth, db, "none", "claude", jobs, architecture: architecture, storage: storage, cache: cache, tenancy: "shared");
+
+    [Fact]
+    public void Tenancy_without_accounts_generates_the_identity_output()
+    {
+        // Organizations are made of users, so --auth none --db none must give local accounts on PostgreSQL.
+        AssertSameFiles(
+            SnapshotFiles(Scenario("identity", "postgres", "none", "claude") + ".tenancy-shared"),
+            SnapshotFiles(Scenario("none", "none", "none", "claude") + ".tenancy-shared"),
+            "--tenancy shared --auth none --db none");
+    }
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -253,14 +281,15 @@ public sealed partial class TemplateSnapshotTests
         string cache = "none",
         bool monitoring = false,
         string architecture = "compact",
-        string messaging = "none")
+        string messaging = "none",
+        string tenancy = "none")
     {
         string[] templateArgs =
         [
             "--architecture", architecture, "--auth", auth, "--db", db, "--email", email, "--jobs", jobs,
             "--storage", storage, "--documents", documents ? "true" : "false",
             "--realtime", realtime ? "true" : "false", "--notifications", notifications ? "true" : "false", "--webhooks", webhooks ? "true" : "false",
-            "--messaging", messaging,
+            "--messaging", messaging, "--tenancy", tenancy,
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
             "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false", "--agents", agents,
         ];

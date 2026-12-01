@@ -25,6 +25,9 @@ builder.AddOidcAuth();
 #if (UseAuth)
 builder.Services.AddApiKeys();
 #endif
+#if (UseTenancy)
+builder.Services.AddTenancy();
+#endif
 #if (UseAppEvents)
 builder.Services.AddScoped<AppEvents>();
 #endif
@@ -78,10 +81,16 @@ v1.MapAuthEndpoints();
 #endif
 v1.MapApiKeyEndpoints();
 v1.MapProfileEndpoints();
+#if (UseTenancy)
+v1.MapOrganizationEndpoints();
+#endif
 
 var admin = v1.MapGroup("/admin").WithTags("Admin");
 admin.MapNoteAdminEndpoints();
 admin.MapAuditAdminEndpoints();
+#if (UseTenancy)
+admin.MapOrganizationAdminEndpoints();
+#endif
 #if (UseJobs)
 admin.MapJobAdminEndpoints();
 #endif

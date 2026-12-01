@@ -35,9 +35,16 @@ internal sealed class NoteConfiguration : IEntityTypeConfiguration<Note>
         builder.Property(note => note.CreatedBy).HasMaxLength(450);
         builder.Property(note => note.UpdatedBy).HasMaxLength(450);
         builder.Property(note => note.DeletedBy).HasMaxLength(450);
+#if (UseTenancy)
+        // The organization comes first in each index: every query filters by it.
+        // Unique among notes that are not deleted, so a deleted note's title can be used again.
+        builder.HasIndex(note => new { note.OrganizationId, note.OwnerId, note.Title }).IsUnique().HasFilter(NotDeleted);
+        builder.HasIndex(note => new { note.OrganizationId, note.OwnerId, note.CreatedAt });
+#else
         // Unique among notes that are not deleted, so a deleted note's title can be used again.
         builder.HasIndex(note => new { note.OwnerId, note.Title }).IsUnique().HasFilter(NotDeleted);
         builder.HasIndex(note => new { note.OwnerId, note.CreatedAt });
+#endif
 #else
         // Unique among notes that are not deleted, so a deleted note's title can be used again.
         builder.HasIndex(note => note.Title).IsUnique().HasFilter(NotDeleted);

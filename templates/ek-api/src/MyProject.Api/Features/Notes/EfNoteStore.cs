@@ -74,7 +74,12 @@ internal sealed class EfNoteStore(INotesDbContext db) : INoteStore
 #if (UseJobs)
     public Task<int> PurgeDeletedAsync(DateTimeOffset deletedBefore, CancellationToken cancellationToken) =>
         // A bulk delete skips AuditableEntityInterceptor, so it really removes the rows.
+#if (UseTenancy)
+        // Every organization's notes: the purge serves all tenants at once.
+        db.Notes.IgnoreQueryFilters([SoftDelete.Filter, TenantFilter.Name])
+#else
         db.Notes.IgnoreQueryFilters([SoftDelete.Filter])
+#endif
             .Where(note => note.DeletedAt < deletedBefore)
             .ExecuteDeleteAsync(cancellationToken);
 
@@ -123,7 +128,14 @@ internal sealed class EfNoteStore(INotesDbContext db) : INoteStore
 
     private IQueryable<Note> Matching(string? ownerId, NoteFilter filter)
     {
+#if (UseTenancy)
+        // Everyone's notes (ownerId null) means every organization's too: only platform admins ask for that.
+        var notes = ownerId is null
+            ? db.Notes.AsNoTracking().IgnoreQueryFilters([TenantFilter.Name])
+            : db.Notes.AsNoTracking().Where(note => note.OwnerId == ownerId);
+#else
         var notes = ownerId is null ? db.Notes.AsNoTracking() : db.Notes.AsNoTracking().Where(note => note.OwnerId == ownerId);
+#endif
 #else
     public IAsyncEnumerable<Note> StreamAsync(NoteFilter filter) =>
         filter.Order(Matching(filter)).AsAsyncEnumerable();

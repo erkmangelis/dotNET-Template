@@ -29,6 +29,15 @@ internal sealed class EmailTemplates(IOptions<EmailOptions> options)
         paragraphs: [$"Your password reset code is {code}.", "If you did not ask for it, ignore this email; your password stays the same."],
         action: null);
 
+#if (UseTenancy)
+    /// <summary>An invitation to an organization. The token is pasted into the app, which accepts it for the signed-in account.</summary>
+    public EmailMessage Invitation(string to, string organization, string token) => Render(
+        to,
+        subject: $"You are invited to join {organization} on {AppName}",
+        paragraphs: [$"You are invited to join {organization} on {AppName}. Sign in with this email address and use this invitation code to join: {token}", "The code works for 7 days. If you did not expect it, ignore this email."],
+        action: null);
+
+#endif
 #if (UseNotifications && UseIdentity)
     /// <summary>A notification sent by email: its title as the subject, and a link when it has one.</summary>
     public EmailMessage Notification(string to, string title, string body, string? link) => Render(
