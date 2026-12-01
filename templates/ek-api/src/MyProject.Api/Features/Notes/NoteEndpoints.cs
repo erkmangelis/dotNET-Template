@@ -492,12 +492,31 @@ internal static class NoteEndpoints
     }
 #if (UseAuth)
 
+#if (UseTenantDatabases)
+    /// <summary>
+    /// One database's notes: those of every organization in the main database, or with
+    /// <paramref name="organizationId"/>, those in that organization's own database. Paging across
+    /// databases would mean reading every one of them for each page.
+    /// </summary>
+    private static async Task<Ok<PagedResult<AdminNoteResponse>>> ListAllAsync(
+        [AsParameters] NoteListQuery query,
+        TenantContext tenant,
+        TenantDatabases databases,
+        IServiceProvider services,
+        CancellationToken cancellationToken,
+        Guid? organizationId = null)
+    {
+        // Before the store's context opens a connection, which then goes to that database.
+        tenant.UseDatabase(organizationId is { } id ? await databases.ForOrganizationAsync(id, cancellationToken) : TenantDatabase.Main);
+        var notes = await services.GetRequiredService<INoteStore>().ListAsync(ownerId: null, query, cancellationToken);
+#else
     private static async Task<Ok<PagedResult<AdminNoteResponse>>> ListAllAsync(
         [AsParameters] NoteListQuery query,
         INoteStore store,
         CancellationToken cancellationToken)
     {
         var notes = await store.ListAsync(ownerId: null, query, cancellationToken);
+#endif
         return TypedResults.Ok(notes.Map(AdminNoteResponse.From));
     }
 #endif

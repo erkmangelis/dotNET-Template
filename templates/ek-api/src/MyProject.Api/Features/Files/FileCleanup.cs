@@ -7,18 +7,35 @@ namespace MyProject.Api.Features.Files;
 /// Removes what no one should keep: files whose time is up (temporary files, uploads never completed,
 /// refused files), objects in storage that no record points to, and abandoned tus uploads.
 /// </summary>
+#if (UseTenantDatabases)
+internal sealed partial class FileJanitor(
+    AppDbContext db,
+    IObjectStorage storage,
+    TusUploadStore tus,
+    TenantDatabases databases,
+    TimeProvider time,
+    ILogger<FileJanitor> logger)
+#else
 internal sealed partial class FileJanitor(
     AppDbContext db,
     IObjectStorage storage,
     TusUploadStore tus,
     TimeProvider time,
     ILogger<FileJanitor> logger)
+#endif
 {
     private const int BatchSize = 100;
 
     public async Task RunAsync(TimeSpan orphanGrace, CancellationToken cancellationToken)
     {
+#if (UseTenantDatabases)
+        // Every database has file records: each one's expired files, by a janitor working in that database.
+        var expired = (await databases.ForEachDatabaseAsync(
+            (services, token) => services.GetRequiredService<FileJanitor>().RemoveExpiredAsync(token),
+            cancellationToken)).Sum();
+#else
         var expired = await RemoveExpiredAsync(cancellationToken);
+#endif
         var orphans = await RemoveOrphansAsync(time.GetUtcNow() - orphanGrace, cancellationToken);
         var uploads = await tus.RemoveExpiredAsync(cancellationToken);
         if (expired + orphans + uploads > 0)
@@ -37,7 +54,14 @@ internal sealed partial class FileJanitor(
     private IQueryable<StoredFile> AllFiles => db.Files;
 #endif
 
+#if (UseTenantDatabases)
+    /// <summary>
+    /// Deletes files whose <see cref="StoredFile.ExpiresAt"/> has passed, in this janitor's database:
+    /// the content first, then the record. <see cref="RunAsync"/> does it in every database.
+    /// </summary>
+#else
     /// <summary>Deletes files whose <see cref="StoredFile.ExpiresAt"/> has passed: the content first, then the record.</summary>
+#endif
     public async Task<int> RemoveExpiredAsync(CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
@@ -97,7 +121,15 @@ internal sealed partial class FileJanitor(
     private async Task<int> RemoveUnknownAsync(List<(string Key, Guid? Id)> candidates, CancellationToken cancellationToken)
     {
         var ids = candidates.Where(candidate => candidate.Id is not null).Select(candidate => candidate.Id!.Value).ToList();
+#if (UseTenantDatabases)
+        // An object is an orphan only when no database has its record.
+        var known = (await databases.ForEachDatabaseAsync(
+            (services, token) => services.GetRequiredService<AppDbContext>().Files.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(file => ids.Contains(file.Id)).Select(file => file.Id).ToListAsync(token),
+            cancellationToken)).SelectMany(found => found).ToHashSet();
+#else
         var known = (await AllFiles.Where(file => ids.Contains(file.Id)).Select(file => file.Id).ToListAsync(cancellationToken)).ToHashSet();
+#endif
         var removed = 0;
         foreach (var (key, id) in candidates)
         {

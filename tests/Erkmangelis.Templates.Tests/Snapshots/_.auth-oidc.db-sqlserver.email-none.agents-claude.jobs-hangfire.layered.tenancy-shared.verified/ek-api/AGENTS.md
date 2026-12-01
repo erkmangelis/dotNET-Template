@@ -60,6 +60,8 @@ Never edit a migration that has been merged.
   organization at once (cleanup, platform admin) may use `IgnoreQueryFilters([TenantFilter.Name])`.
   A job carries the organization id in its arguments and calls `TenantContext.Enter` first. Cache
   keys for tenant data include the organization. See `docs/tenancy.md`.
+- Per-organization settings live in `OrganizationSettings` and reach code as `ITenantContext.Settings`.
+  Add a setting to the entity, `TenantSettings` and the settings endpoints together.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

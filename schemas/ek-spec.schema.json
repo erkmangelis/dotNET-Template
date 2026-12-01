@@ -134,10 +134,11 @@
           "default": "none"
         },
         "tenancy": {
-          "description": "Multi-tenancy. \u0027shared\u0027 adds organizations, memberships and invitations, and keeps each organization\u0027s notes, files, jobs and cache entries apart in one shared database. Needs sign-in: turns Identity on when --auth is none.",
+          "description": "Multi-tenancy. \u0027shared\u0027 adds organizations, memberships, invitations and per-organization settings, and keeps each organization\u0027s notes, files, jobs and cache entries apart in one shared database. \u0027database\u0027 also gives each organization people create a database of its own. Needs sign-in: turns Identity on when --auth is none. With Identity, platform admins can sign in as a user for support.",
           "enum": [
             "none",
-            "shared"
+            "shared",
+            "database"
           ],
           "default": "none"
         },

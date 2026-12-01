@@ -11,6 +11,8 @@ The code is in `src/Acme.Notes.Api/Features/Tenancy`.
 | The request's organization | `TenantContext.cs` | `TenantResolution` picks it from the `X-Organization-Id` header, or the caller's personal organization |
 | The filter | `AppDbContext` | the `Tenant` query filter on every `ITenantOwned` entity |
 | Stamping | `AuditableEntityInterceptor` | fills `OrganizationId` on new rows and refuses rows of another organization |
+| Settings | `OrganizationSettings` | each organization's language, time zone and more, as `ITenantContext.Settings` |
+| Support sessions | `Features/Auth/Impersonation.cs` | platform admins act as a user, with a short-lived, audited token |
 | Endpoints | `OrganizationEndpoints.cs` | `/v1/organizations`, `/v1/invitations/accept`, `/v1/admin/organizations` |
 
 ## Working in an organization
@@ -38,6 +40,8 @@ caller's organizations with their role in each, so a client can offer a switcher
 | `DELETE /v1/organizations/{id}/members/{userId}` | owners and admins, or the member themselves to leave |
 | `POST /v1/organizations/{id}/invitations` | owners and admins |
 | `POST /v1/invitations/accept` | the account whose email the invitation was sent to |
+| `GET /v1/organizations/{id}/settings` | members |
+| `PUT /v1/organizations/{id}/settings` | owners and admins |
 
 An organization always keeps one owner: removing or demoting the last one answers 409. An
 invitation's token is returned once, and only its SHA-256 hash is stored. It works for 7 days, once,
@@ -73,7 +77,63 @@ checks alone would let that user through.
 4. Carry the organization id in job arguments and in cache keys.
 5. Add a test like those in `TenantIsolationTests`.
 
+## Settings
+
+Each organization has its own settings, in the `OrganizationSettings` table (one row, made the first
+time an owner or admin saves them; until then every setting has its default):
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `language` | the app's (`Localization:DefaultLanguage`) | the language of responses to requests that send no `Accept-Language`; one of `Localization:Languages`. A caller's own `Accept-Language` always wins |
+| `timeZone` | UTC | an IANA zone such as `Europe/Istanbul`, for clients and for dates you render for the organization (emails, exports) |
+| `allowSupportAccess` | `true` | whether a support session may work in the organization (see below) |
+
+`TenantResolution` reads them with the membership, once per request, and hands them to code as
+`ITenantContext.Settings`. A job has no request, so it gets the defaults: read them with
+`OrganizationDirectory.SettingsAsync` when a job needs them. To add a setting, add it to
+`OrganizationSettings`, `TenantSettings` and the settings request and response, then add a migration.
+
+Feature flags can also differ by organization without a setting: the request's organization is the
+targeting group `organization:<id>`, so a flag can be on for named organizations only:
+
+```json
+"FeatureManagement": {
+  "NoteExport": {
+    "EnabledFor": [
+      { "Name": "Microsoft.Targeting", "Parameters": { "Audience": { "Groups": [ { "Name": "organization:00000000-0000-0000-0000-000000000000", "RolloutPercentage": 100 } ] } } }
+    ]
+  }
+}
+```
+
+## Support sessions
+
+A platform admin (permission `users.impersonate`) can work as a user to see what they see:
+
+```http
+POST /v1/admin/impersonation
+Authorization: Bearer <admin token>
+
+{ "userId": "<the user's id>", "reason": "Ticket 4711", "minutes": 30 }
+```
+
+The answer holds a bearer token for the user, valid for the minutes asked (at most 60) and never
+refreshable. It carries the user's own roles and two extra claims, `impersonator` and
+`impersonation_session`. Then:
+
+- **Ended at once.** `DELETE /v1/admin/impersonation/{sessionId}` ends a session; every request made
+  with its token is checked against the session, so the next one gets 401. Expired sessions too.
+- **Audited.** The session is stored with its reason (`GET /v1/admin/impersonation`, for auditors
+  too), and every change made with the token records the user as the actor and the admin as
+  `impersonatorId` in the audit history.
+- **No credentials.** A session cannot use `/v1/auth` (passwords, MFA, passkeys, linked logins), make
+  API keys, accept invitations, change an organization's settings or start another session: those
+  answer 403. Mark your own endpoints that change credentials or contact channels with
+  `.NotWhileImpersonating()`.
+- **No staff.** Users with a platform role (admin, auditor) cannot be impersonated.
+- **The organization decides.** An organization whose owners turned `allowSupportAccess` off answers
+  403 to support sessions.
+
 ## Not here yet
 
-One shared database suits most products. A database per organization, per-tenant settings, support
-impersonation, billing and plans come in later template versions.
+Billing, plans and quotas, and per-organization data export and deletion come in later template versions.

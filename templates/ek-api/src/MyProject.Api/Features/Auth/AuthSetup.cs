@@ -75,7 +75,12 @@ internal static class AuthSetup
     /// <summary>Register, login, refresh, confirm email, reset password and manage the account, under <c>/v1/auth</c>.</summary>
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder routes)
     {
+#if (UseImpersonation)
+        // A support session never touches the account's credentials: passwords, MFA, passkeys, linked logins.
+        var auth = routes.MapGroup("/auth").WithTags("Auth").NotWhileImpersonating();
+#else
         var auth = routes.MapGroup("/auth").WithTags("Auth");
+#endif
         auth.MapIdentityApi<AppUser>();
         auth.MapBrowserSessionEndpoints();
         auth.MapPasskeyEndpoints();

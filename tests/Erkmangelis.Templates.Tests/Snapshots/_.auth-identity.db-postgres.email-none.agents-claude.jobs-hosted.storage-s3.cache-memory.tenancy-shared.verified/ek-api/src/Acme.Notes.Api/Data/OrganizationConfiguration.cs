@@ -11,10 +11,23 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         builder.Property(organization => organization.Id).ValueGeneratedNever();
         builder.Property(organization => organization.Name).HasMaxLength(Organization.NameMaxLength);
         builder.Property(organization => organization.PersonalOwnerId).HasMaxLength(450);
+        builder.Property(organization => organization.DatabaseName).HasMaxLength(128);
         builder.Property(organization => organization.CreatedBy).HasMaxLength(450);
         builder.Property(organization => organization.UpdatedBy).HasMaxLength(450);
         // One personal organization per user, even when two first requests race.
         builder.HasIndex(organization => organization.PersonalOwnerId).IsUnique();
+    }
+}
+
+internal sealed class OrganizationSettingsConfiguration : IEntityTypeConfiguration<OrganizationSettings>
+{
+    public void Configure(EntityTypeBuilder<OrganizationSettings> builder)
+    {
+        builder.HasKey(settings => settings.OrganizationId);
+        builder.Property(settings => settings.OrganizationId).ValueGeneratedNever();
+        builder.Property(settings => settings.Language).HasMaxLength(OrganizationSettings.LanguageMaxLength);
+        builder.Property(settings => settings.TimeZone).HasMaxLength(OrganizationSettings.TimeZoneMaxLength);
+        builder.HasOne<Organization>().WithOne().HasForeignKey<OrganizationSettings>(settings => settings.OrganizationId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

@@ -15,8 +15,8 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries, and
 [docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
 [docs/outbound-http.md](docs/outbound-http.md) covers calling other services safely.
-[docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header and how
-each organization's data is kept apart.
+[docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header, how
+each organization's data is kept apart and each organization's settings.
 [docs/analyzers.md](docs/analyzers.md) covers the project's own code rules (EK0001 and on).
 [docs/localization.md](docs/localization.md) covers answering in English, Turkish or another language,
 and [docs/feature-flags.md](docs/feature-flags.md) turning features on and off without a deploy.
@@ -123,7 +123,7 @@ src/Acme.Notes.Api/
   Common/                 shared types: paging, sorting, record metadata, soft delete
   Resources/              messages in English (Messages.resx) and Turkish (Messages.tr.resx)
   Features/Notes/         the example feature: contracts, endpoints, storage
-  Features/Tenancy/       organizations, memberships, invitations and the request's organization
+  Features/Tenancy/       organizations, memberships, invitations, settings and the request's organization
   Features/Auth/          ASP.NET Core Identity setup and email senders
   Data/                   AppDbContext, entity configuration, audit interceptor, migrations, development seed
   Features/Audit/         audit history endpoints

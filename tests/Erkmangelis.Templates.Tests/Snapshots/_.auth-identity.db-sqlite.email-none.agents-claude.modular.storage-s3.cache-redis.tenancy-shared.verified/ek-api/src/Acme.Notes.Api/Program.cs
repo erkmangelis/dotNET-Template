@@ -31,6 +31,7 @@ var admin = v1.MapGroup("/admin").WithTags("Admin");
 admin.MapNoteAdminEndpoints();
 admin.MapAuditAdminEndpoints();
 admin.MapOrganizationAdminEndpoints();
+admin.MapImpersonationAdminEndpoints();
 admin.MapUserAdminEndpoints();
 
 await app.PrepareDatabaseAsync();

@@ -373,6 +373,10 @@ namespace MyProject.Api.Data.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("DatabaseName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -396,6 +400,24 @@ namespace MyProject.Api.Data.Migrations
                         .HasFilter("[PersonalOwnerId] IS NOT NULL");
 
                     b.ToTable("Organizations");
+                });
+
+            modelBuilder.Entity("MyProject.Api.Features.Tenancy.OrganizationSettings", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("OrganizationId");
+
+                    b.ToTable("OrganizationSettings");
                 });
 
             modelBuilder.Entity("MyProject.Api.Infrastructure.Idempotency.IdempotencyRecord", b =>
@@ -451,6 +473,15 @@ namespace MyProject.Api.Data.Migrations
                     b.HasOne("MyProject.Api.Features.Tenancy.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MyProject.Api.Features.Tenancy.OrganizationSettings", b =>
+                {
+                    b.HasOne("MyProject.Api.Features.Tenancy.Organization", null)
+                        .WithOne()
+                        .HasForeignKey("MyProject.Api.Features.Tenancy.OrganizationSettings", "OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

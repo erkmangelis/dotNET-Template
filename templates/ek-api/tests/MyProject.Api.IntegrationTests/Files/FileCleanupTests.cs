@@ -36,6 +36,24 @@ public sealed class FileCleanupTests(ApiFactory api)
         Assert.NotNull(await storage.GetSizeAsync(ObjectKeys.Content(kept.Id), cancellationToken));
     }
 
+#if (UseTenantDatabases)
+    [Fact]
+    public async Task A_file_recorded_in_an_organizations_own_database_is_no_orphan()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = (await TestUsers.SignInNewUserAsync(api)).Client;
+        var organization = await client.CreateOrganizationAsync();
+        client.DefaultRequestHeaders.Add(TenantResolution.HeaderName, organization.Id.ToString());
+        var file = await TestFiles.UploadOkAsync(client, "own database"u8.ToArray(), "own.txt");
+
+        // Its record is not in the main database: the sweep must look in every database.
+        await using var scope = api.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<FileJanitor>().RunAsync(TimeSpan.FromMinutes(-1), cancellationToken);
+
+        Assert.NotNull(await scope.ServiceProvider.GetRequiredService<IObjectStorage>().GetSizeAsync(ObjectKeys.Content(file.Id), cancellationToken));
+    }
+
+#endif
     [Fact]
     public async Task An_expired_file_is_removed_with_its_content()
     {

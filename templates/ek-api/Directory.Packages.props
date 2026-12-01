@@ -130,7 +130,7 @@
     <PackageVersion Include="SkiaSharp" Version="4.158.0" />
     <!-- Skia's native library without fontconfig, so it runs in the chiseled container image. -->
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.0" />
-    <PackageVersion Include="tusdotnet" Version="2.12.0" />
+    <PackageVersion Include="tusdotnet" Version="2.13.0" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseOidc) -->

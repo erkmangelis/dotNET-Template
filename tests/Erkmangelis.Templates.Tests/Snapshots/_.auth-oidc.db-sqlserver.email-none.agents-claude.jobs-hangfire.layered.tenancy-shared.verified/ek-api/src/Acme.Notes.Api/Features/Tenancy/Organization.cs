@@ -15,6 +15,12 @@ internal sealed class Organization : IRecordMetadata, IAudited
     /// </summary>
     public string? PersonalOwnerId { get; init; }
 
+    /// <summary>
+    /// The database that holds this organization's data, or null for the app's main database.
+    /// Always null with one shared database; a template with <c>--tenancy database</c> sets it.
+    /// </summary>
+    public string? DatabaseName { get; init; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
@@ -22,6 +28,24 @@ internal sealed class Organization : IRecordMetadata, IAudited
     public string? CreatedBy { get; set; }
 
     public string? UpdatedBy { get; set; }
+}
+
+/// <summary>
+/// What an organization's owners and admins choose for it. An organization without a row has the
+/// defaults. Add a setting here, to <see cref="TenantSettings"/> and to the settings endpoints.
+/// </summary>
+internal sealed class OrganizationSettings : IAudited
+{
+    public const int LanguageMaxLength = 20;
+    public const int TimeZoneMaxLength = 64;
+
+    public Guid OrganizationId { get; init; }
+
+    /// <summary>The language of responses to requests that send no <c>Accept-Language</c>. Null for the app's default.</summary>
+    public string? Language { get; set; }
+
+    /// <summary>An IANA time zone such as <c>Europe/Istanbul</c>, for dates the organization reads. Null for UTC.</summary>
+    public string? TimeZone { get; set; }
 }
 
 /// <summary>A user's place in an organization, and what they may do there.</summary>

@@ -33,6 +33,9 @@ internal sealed class AuditEntry
     /// <summary>The signed-in user who made the change, or null for changes outside a request.</summary>
     public string? ActorId { get; init; }
 
+    /// <summary>The admin who made the change in a support session as <see cref="ActorId"/>, or null.</summary>
+    public string? ImpersonatorId { get; init; }
+
     public DateTimeOffset OccurredAt { get; init; }
 
     /// <summary>The request's trace id, to find its logs and spans.</summary>

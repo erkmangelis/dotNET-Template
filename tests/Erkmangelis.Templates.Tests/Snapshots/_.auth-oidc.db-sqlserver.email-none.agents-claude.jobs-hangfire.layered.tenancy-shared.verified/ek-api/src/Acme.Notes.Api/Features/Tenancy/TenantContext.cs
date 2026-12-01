@@ -1,4 +1,6 @@
-﻿using System.Security.Claims;
+﻿using System.Globalization;
+using System.Security.Claims;
+using Microsoft.Net.Http.Headers;
 
 namespace Acme.Notes.Api.Features.Tenancy;
 
@@ -13,6 +15,21 @@ internal interface ITenantContext
 
     /// <summary>The caller's role in the organization, or null in a job.</summary>
     string? Role { get; }
+
+    /// <summary>
+    /// The organization's settings, as a request found them. Work outside a request (a job) gets the
+    /// defaults: read them with <see cref="OrganizationDirectory.SettingsAsync"/> when a job needs them.
+    /// </summary>
+    TenantSettings Settings { get; }
+}
+
+/// <summary>An organization's settings, with the defaults filled in for those it never set.</summary>
+internal sealed record TenantSettings(string? Language, string? TimeZone)
+{
+    public static readonly TenantSettings Default = new(null, null);
+
+    public static TenantSettings From(OrganizationSettings? settings) =>
+        settings is null ? Default : new(settings.Language, settings.TimeZone);
 }
 
 /// <summary>One per scope: <see cref="TenantResolution"/> fills it for a request, a job fills it from its arguments.</summary>
@@ -22,8 +39,10 @@ internal sealed class TenantContext : ITenantContext
 
     public string? Role { get; private set; }
 
+    public TenantSettings Settings { get; private set; } = TenantSettings.Default;
+
     /// <summary>Names the organization this scope works for. A scope works for one organization only.</summary>
-    public void Enter(Guid organizationId, string? role = null)
+    public void Enter(Guid organizationId, string? role = null, TenantSettings? settings = null)
     {
         if (OrganizationId is { } current && current != organizationId)
         {
@@ -32,6 +51,7 @@ internal sealed class TenantContext : ITenantContext
 
         OrganizationId = organizationId;
         Role = role;
+        Settings = settings ?? Settings;
     }
 }
 
@@ -87,9 +107,28 @@ internal static class TenantResolution
             membership = await organizations.PersonalMembershipAsync(userId, context.RequestAborted);
         }
 
-        context.RequestServices.GetRequiredService<TenantContext>().Enter(membership.OrganizationId, membership.Role);
+        // Read before the organization is entered: with a database per organization, this scope's
+        // context talks to the organization's database from then on, and settings live in the main one.
+        var settings = await organizations.SettingsAsync(membership.OrganizationId, context.RequestAborted);
+        context.RequestServices.GetRequiredService<TenantContext>().Enter(membership.OrganizationId, membership.Role, settings);
+        UseLanguage(context, settings);
         await next(context);
     });
+
+    /// <summary>
+    /// Answers in the organization's language when the caller did not ask for one. A language the
+    /// caller asks for in <c>Accept-Language</c> always wins.
+    /// </summary>
+    private static void UseLanguage(HttpContext context, TenantSettings settings)
+    {
+        if (settings.Language is not { } language || context.Request.Headers.ContainsKey(HeaderNames.AcceptLanguage))
+        {
+            return;
+        }
+
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        context.Response.Headers.ContentLanguage = language;
+    }
 
     private static Task WriteProblemAsync(HttpContext context, int status, string title, string detail)
     {

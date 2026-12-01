@@ -2,6 +2,46 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - Unreleased
+
+R10b, tenant settings, a database per organization and support sessions: the second of four parts
+of R10 (Tenancy and SaaS).
+
+### Added
+
+- Organization settings: `GET` and `PUT /v1/organizations/{id}/settings` (members read, owners and
+  admins change) with `language` (answers requests that send no `Accept-Language` in the
+  organization's language), `timeZone` (IANA ids only) and, with Identity, `allowSupportAccess`. Read
+  once per request by `TenantResolution` and handed to code as `ITenantContext.Settings`. Feature
+  flag targeting also sees the request's organization as the group `organization:<id>`.
+- `--tenancy database`: every organization created through the API gets a database of its own, named
+  after the main database and the organization's id, on the server of `ConnectionStrings:Tenants` or
+  of the main database. The app creates and migrates it before saving the organization, migrates
+  every organization's database at startup with `Database:MigrateOnStartup`, and lists or migrates
+  them for platform admins at `/v1/admin/organizations/databases` (new permission
+  `organizations.databases.manage`). `TenantConnectionInterceptor` sends each `AppDbContext`
+  connection to the database of the organization its scope entered, so requests and jobs need no
+  change; personal organizations, accounts, organizations and settings stay in the main database. The
+  note purge and file cleanup run once per database, and the orphan sweep asks every database.
+  `GET /v1/admin/notes` takes `organizationId` to list one organization's database. Not with
+  `--messaging` (catalog rule `tenant-databases-without-messaging`).
+- Support sessions, with Identity and tenancy: `POST /v1/admin/impersonation` (new permission
+  `users.impersonate`, admins only) gives a platform admin a bearer token for a user, for at most an
+  hour, that cannot be refreshed and is checked against its session on every request;
+  `DELETE /v1/admin/impersonation/{id}` ends it at once and `GET /v1/admin/impersonation` lists
+  sessions with their reasons. A session cannot use `/v1/auth`, API keys, invitations, organization
+  settings or start another session (`NotWhileImpersonating()`), cannot target platform staff, and is
+  refused by organizations that turned `allowSupportAccess` off. Audit entries record the admin as
+  `impersonatorId`.
+- Migration `TenantSettingsAndSupport` in the twelve tenancy migration sets.
+- Snapshot scenarios for `--tenancy database` on each database; acceptance leftover checks for
+  database-per-organization and support code.
+- Learning doc [r10b-tenant-settings-databases-support.md](docs/learning/r10b-tenant-settings-databases-support.md).
+
+### Changed
+
+- Packages: tusdotnet 2.13.0.
+
 ## [0.10.0] - Unreleased
 
 R10a, organizations and tenant isolation: the first of four parts of R10 (Tenancy and SaaS).

@@ -58,8 +58,8 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 and the follow-up workflow.
 <!--#endif -->
 <!--#if (UseTenancy) -->
-[docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header and how
-each organization's data is kept apart.
+[docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header, how
+each organization's data is kept apart and each organization's settings.
 <!--#endif -->
 <!--#if (!UseCompact) -->
 [docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
@@ -299,7 +299,7 @@ src/MyProject.Api/
   Features/Files/         uploads (API, signed links, tus), checks, thumbnails, downloads, cleanup
 <!--#endif -->
 <!--#if (UseTenancy) -->
-  Features/Tenancy/       organizations, memberships, invitations and the request's organization
+  Features/Tenancy/       organizations, memberships, invitations, settings and the request's organization
 <!--#endif -->
 <!--#if (UseExternal) -->
   Features/Auth/          ASP.NET Core Identity setup, email senders, Google/Apple/Microsoft sign-in

@@ -23,7 +23,7 @@
 # Usage:
 #   scripts/acceptance.sh --auth none|identity|external|oidc --db none|postgres|sqlserver|sqlite \
 #       --email none|smtp --jobs none|hosted|hangfire --storage none|s3 --documents false|true \
-#       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared \
+#       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
 #       --agents none|shared|claude [--package path/to/Erkmangelis.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Erkmangelis.Templates.*.nupkg]
@@ -69,6 +69,8 @@ if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 if [[ "$NOTIFICATIONS" == true && "$AUTH" == none ]]; then AUTH=identity; fi
 # Organizations are made of users, so --tenancy shared means local accounts when --auth is none.
 if [[ "$TENANCY" != none && "$AUTH" == none ]]; then AUTH=identity; fi
+# Wolverine keeps one outbox, so --tenancy database means no messaging.
+if [[ "$TENANCY" == database ]]; then MESSAGING=none; fi
 # Every sign-in mode stores users' data, Hangfire stores jobs, file storage keeps file records and
 # notifications and webhooks keep their own tables and messaging keeps its outbox and inbox, so each of
 # them turns PostgreSQL on when --db is none.
@@ -222,6 +224,12 @@ fi
 if [[ "$TENANCY" == none ]]; then
   leftover 'ITenantOwned|TenantFilter|TenantContext|OrganizationDirectory|X-Organization-Id|/v1/organizations|OrganizationId' "tenancy code or settings left with --tenancy none"
   [[ ! -e src/$NAME.Api/Features/Tenancy && ! -e docs/tenancy.md ]] || fail "tenancy folders left with --tenancy none"
+fi
+if [[ "$TENANCY" != database ]]; then
+  leftover 'TenantDatabase|TenantConnectionInterceptor|ConnectionStrings(:|__)Tenants|UseDatabase\(' "database-per-organization code or settings left with --tenancy $TENANCY"
+fi
+if [[ "$TENANCY" == none || "$AUTH" == oidc ]]; then
+  leftover 'impersonat|AllowSupportAccess|SupportAccess' "support impersonation code left with --tenancy $TENANCY --auth $AUTH" ':!docs/tenancy.md'
 fi
 if [[ "$CACHE" == none ]]; then
   leftover 'HybridCache|NoteCache|OutputCach|CacheOutput|Caching:|Valkey|CACHE_PASSWORD' "caching code or settings left with --cache none"

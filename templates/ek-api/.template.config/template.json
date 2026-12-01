@@ -119,10 +119,11 @@
     "tenancy": {
       "type": "parameter",
       "datatype": "choice",
-      "description": "Multi-tenancy. 'shared' adds organizations, memberships and invitations, and keeps each organization's notes, files, jobs and cache entries apart in one shared database. Needs sign-in: turns Identity on when --auth is none.",
+      "description": "Multi-tenancy. 'shared' adds organizations, memberships, invitations and per-organization settings, and keeps each organization's notes, files, jobs and cache entries apart in one shared database. 'database' also gives each organization people create a database of its own. Needs sign-in: turns Identity on when --auth is none. With Identity, platform admins can sign in as a user for support.",
       "choices": [
         { "choice": "none", "description": "One tenant: every user's data sits side by side." },
-        { "choice": "shared", "description": "Organizations in one shared database: every tenant-owned row carries its organization, and a query filter keeps the others out." }
+        { "choice": "shared", "description": "Organizations in one shared database: every tenant-owned row carries its organization, and a query filter keeps the others out." },
+        { "choice": "database", "description": "Organizations people create get a database of their own, provisioned and migrated by the app; personal organizations share the main one. Not with --messaging." }
       ],
       "defaultValue": "none"
     },
@@ -180,7 +181,7 @@
     },
     "UseMessaging": {
       "type": "computed",
-      "value": "(messaging != \"none\")"
+      "value": "(messaging != \"none\" && tenancy != \"database\")"
     },
     "UseAuth": {
       "type": "computed",
@@ -261,6 +262,14 @@
     "UseTenancy": {
       "type": "computed",
       "value": "(tenancy != \"none\")"
+    },
+    "UseTenantDatabases": {
+      "type": "computed",
+      "value": "(tenancy == \"database\")"
+    },
+    "UseImpersonation": {
+      "type": "computed",
+      "value": "(tenancy != \"none\" && auth != \"oidc\")"
     },
     "UseCache": {
       "type": "computed",
@@ -469,6 +478,7 @@
         "evaluator": "C++",
         "datatype": "string",
         "cases": [
+          { "condition": "(UseTenantDatabases)", "value": "database" },
           { "condition": "(UseTenancy)", "value": "shared" },
           { "condition": "(true)", "value": "none" }
         ]
@@ -534,7 +544,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.10.0"
+        "value": "0.11.0"
       }
     }
   },
@@ -870,6 +880,20 @@
             "tests/MyProject.Api.IntegrationTests/Tenancy/**",
             "tests/MyProject.Api.UnitTests/Features/Tenancy/**",
             "docs/tenancy.md"
+          ]
+        },
+        {
+          "condition": "(!UseTenantDatabases)",
+          "exclude": [
+            "src/MyProject.Api/Features/Tenancy/TenantDatabases.cs",
+            "tests/MyProject.Api.IntegrationTests/Tenancy/TenantDatabaseTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseImpersonation)",
+          "exclude": [
+            "src/MyProject.Api/Features/Auth/Impersonation.cs",
+            "tests/MyProject.Api.IntegrationTests/Tenancy/ImpersonationTests.cs"
           ]
         },
         {

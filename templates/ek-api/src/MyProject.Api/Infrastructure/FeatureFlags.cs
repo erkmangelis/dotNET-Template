@@ -34,6 +34,29 @@ internal static class FeatureFlags
     }
 #if (UseAuth)
 
+#if (UseTenancy)
+    /// <summary>
+    /// Targeting by the signed-in user's id and roles, and the organization the request works in as
+    /// the group <c>organization:&lt;id&gt;</c>, so a flag can be on for named organizations.
+    /// Anonymous callers have no id or groups.
+    /// </summary>
+    private sealed class UserTargetingContextAccessor(IHttpContextAccessor http) : ITargetingContextAccessor
+    {
+        public const string OrganizationGroupPrefix = "organization:";
+
+        public ValueTask<TargetingContext> GetContextAsync()
+        {
+            var user = http.HttpContext?.User;
+            var organizationId = http.HttpContext?.RequestServices.GetService<ITenantContext>()?.OrganizationId;
+            string[] groups = [.. user?.FindAll(ClaimTypes.Role).Select(role => role.Value) ?? []];
+            return ValueTask.FromResult(new TargetingContext
+            {
+                UserId = user?.FindFirstValue(ClaimTypes.NameIdentifier),
+                Groups = organizationId is { } id ? [.. groups, $"{OrganizationGroupPrefix}{id}"] : groups,
+            });
+        }
+    }
+#else
     /// <summary>Targeting by the signed-in user's id and roles. Anonymous callers have no id or groups.</summary>
     private sealed class UserTargetingContextAccessor(IHttpContextAccessor http) : ITargetingContextAccessor
     {
@@ -47,5 +70,6 @@ internal static class FeatureFlags
             });
         }
     }
+#endif
 #endif
 }

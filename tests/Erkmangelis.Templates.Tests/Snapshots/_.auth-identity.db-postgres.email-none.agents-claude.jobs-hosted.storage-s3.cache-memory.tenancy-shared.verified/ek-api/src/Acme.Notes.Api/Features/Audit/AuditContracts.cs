@@ -16,6 +16,7 @@ public sealed record AuditEntryResponse(string Action, DateTimeOffset OccurredAt
 }
 
 /// <summary>An audit entry as an admin sees it, with the record it belongs to and the request's trace id.</summary>
+/// <remarks><c>ImpersonatorId</c> is the admin who made the change in a support session as <c>ActorId</c>.</remarks>
 public sealed record AdminAuditEntryResponse(
     Guid Id,
     string EntityType,
@@ -23,6 +24,7 @@ public sealed record AdminAuditEntryResponse(
     string Action,
     DateTimeOffset OccurredAt,
     string? ActorId,
+    string? ImpersonatorId,
     string? TraceId,
     JsonElement Changes)
 {
@@ -33,6 +35,7 @@ public sealed record AdminAuditEntryResponse(
         entry.Action.ToString(),
         entry.OccurredAt,
         entry.ActorId,
+        entry.ImpersonatorId,
         entry.TraceId,
         AuditEntryResponse.Parse(entry.Changes));
 }

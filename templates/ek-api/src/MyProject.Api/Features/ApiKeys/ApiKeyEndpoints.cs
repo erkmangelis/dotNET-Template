@@ -57,7 +57,12 @@ internal static class ApiKeyEndpoints
     /// </summary>
     public static RouteGroupBuilder MapApiKeyEndpoints(this IEndpointRouteBuilder routes)
     {
+#if (UseImpersonation)
+        // A key outlives a support session, so a session may not make one.
+        var keys = routes.MapGroup("/api-keys").WithTags("API keys").RequireAuthorization().NotWhileImpersonating();
+#else
         var keys = routes.MapGroup("/api-keys").WithTags("API keys").RequireAuthorization();
+#endif
 
         keys.MapPost("/", CreateAsync).WithSummary("Create an API key; the key is in this response only");
         keys.MapGet("/", ListAsync).WithSummary("List your API keys");

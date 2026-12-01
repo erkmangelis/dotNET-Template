@@ -45,7 +45,11 @@ template with these options:
 <!--#elif (UseCache) -->
 - Cache: HybridCache and output caching, in memory (`src/MyProject.Api/Infrastructure/Caching`).
 <!--#endif -->
-<!--#if (UseTenancy) -->
+<!--#if (UseTenantDatabases) -->
+- Tenancy: organizations, each one people create with a database of its own; accounts, organizations,
+  settings and personal organizations stay in the main database (`src/MyProject.Api/Features/Tenancy`).
+  Requests name their organization in the `X-Organization-Id` header, or work in the caller's personal one.
+<!--#elif (UseTenancy) -->
 - Tenancy: organizations in one shared database (`src/MyProject.Api/Features/Tenancy`). Requests
   name their organization in the `X-Organization-Id` header, or work in the caller's personal one.
 <!--#endif -->
@@ -132,6 +136,15 @@ Never edit a migration that has been merged.
   organization at once (cleanup, platform admin) may use `IgnoreQueryFilters([TenantFilter.Name])`.
   A job carries the organization id in its arguments and calls `TenantContext.Enter` first. Cache
   keys for tenant data include the organization. See `docs/tenancy.md`.
+- Per-organization settings live in `OrganizationSettings` and reach code as `ITenantContext.Settings`.
+  Add a setting to the entity, `TenantSettings` and the settings endpoints together.
+<!--#if (UseTenantDatabases) -->
+- Never pick a database by hand. A scope's `AppDbContext` talks to the main database until the
+  organization is named (`TenantContext.Enter`), and to that organization's database from then on, so
+  read accounts, organizations and settings before entering. Work that serves every organization
+  runs in `TenantDatabases.ForEachDatabaseAsync`, once per database. A new tenant-owned table needs
+  nothing more: every organization's database gets every migration.
+<!--#endif -->
 <!--#endif -->
 <!--#if (UseStorage) -->
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
@@ -204,6 +217,11 @@ Never edit a migration that has been merged.
 - Add an integration test proving one organization cannot read or change another's data, with the
   same user in both (`TenantIsolationTests` is the example). Another organization's organization
   endpoints answer 404.
+<!--#endif -->
+<!--#if (UseImpersonation) -->
+- Support sessions (`Features/Auth/Impersonation.cs`) act as a user. Mark every endpoint that changes
+  credentials, contact channels or who may get in with `.NotWhileImpersonating()`, and never let a
+  session start another one or change `AllowSupportAccess`.
 <!--#endif -->
 <!--#if (UseExternal) -->
 - Link a provider's login to an existing account only when the provider verified the email

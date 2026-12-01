@@ -91,6 +91,7 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActo
                     Action = action,
                     Changes = JsonSerializer.Serialize(changes, JsonSerializerOptions.Web),
                     ActorId = actorId,
+                    ImpersonatorId = actor.ImpersonatorId,
                     OccurredAt = now,
                     TraceId = Activity.Current?.TraceId.ToString(),
                 });

@@ -77,7 +77,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly MsSqlContainer _database = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU21-ubuntu-22.04").Build();
 
 #elif (UseSqlite)
+#if (UseTenantDatabases)
+    // Organizations' databases are files next to the main one, so the run gets a folder of its own.
+    private readonly string _databasePath = Path.Combine(
+        Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"MyProject-tests-{Guid.NewGuid():N}")).FullName,
+        "app.db");
+#else
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"MyProject-tests-{Guid.NewGuid():N}.db");
+#endif
 
 #endif
 #if (UseRedis)
@@ -235,7 +242,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 #endif
         SqliteConnection.ClearAllPools();
-#if (UseJobs)
+#if (UseTenantDatabases)
+        Directory.Delete(Path.GetDirectoryName(_databasePath)!, recursive: true);
+#elif (UseJobs)
         // The database, its journal files and the files jobs keep next to it (job storage, lock files).
         foreach (var file in Directory.EnumerateFiles(Path.GetTempPath(), $"{Path.GetFileNameWithoutExtension(_databasePath)}*"))
         {

@@ -151,6 +151,10 @@ internal static class ApiDefaults
         app.UseBrowserSessionAntiforgery();
 #endif
         app.UseAuthorization();
+#if (UseImpersonation)
+        // After authorization, whose policies may authenticate again: ended support sessions get 401 whatever the endpoint.
+        app.UseImpersonationChecks();
+#endif
 #endif
         app.UseRateLimiter();
 #if (UseCache)
