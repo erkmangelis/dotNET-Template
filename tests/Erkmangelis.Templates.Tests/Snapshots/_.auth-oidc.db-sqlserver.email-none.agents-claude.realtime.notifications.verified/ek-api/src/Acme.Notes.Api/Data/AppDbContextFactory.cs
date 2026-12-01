@@ -18,6 +18,8 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
     {
         var connectionString = ConnectionString;
 
-        return new(new DbContextOptionsBuilder<AppDbContext>().UseAppDatabase(connectionString).Options);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseAppDatabase(connectionString).Options;
+
+        return new(options);
     }
 }

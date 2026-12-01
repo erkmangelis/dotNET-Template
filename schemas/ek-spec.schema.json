@@ -133,6 +133,14 @@
           ],
           "default": "none"
         },
+        "tenancy": {
+          "description": "Multi-tenancy. \u0027shared\u0027 adds organizations, memberships and invitations, and keeps each organization\u0027s notes, files, jobs and cache entries apart in one shared database. Needs sign-in: turns Identity on when --auth is none.",
+          "enum": [
+            "none",
+            "shared"
+          ],
+          "default": "none"
+        },
         "cache": {
           "description": "Caching. \u0027memory\u0027 adds HybridCache in the process and output caching; \u0027redis\u0027 adds Redis (Valkey in compose) behind HybridCache as a cache shared by every instance.",
           "enum": [

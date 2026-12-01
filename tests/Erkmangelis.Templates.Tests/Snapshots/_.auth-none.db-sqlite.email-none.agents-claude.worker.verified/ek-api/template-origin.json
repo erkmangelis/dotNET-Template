@@ -2,7 +2,7 @@
   "specVersion": 1,
   "template": "Erkmangelis.Templates.Api",
   "package": "Erkmangelis.Templates",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "name": "Acme.Notes",
   "options": {
     "architecture": "compact",
@@ -16,6 +16,7 @@
     "notifications": false,
     "webhooks": false,
     "messaging": "none",
+    "tenancy": "none",
     "cache": "none",
     "monitoring": false,
     "worker": true,

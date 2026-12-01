@@ -16,6 +16,7 @@
     "notifications": "EK_NOTIFICATIONS",
     "webhooks": "EK_WEBHOOKS",
     "messaging": "EK_MESSAGING",
+    "tenancy": "EK_TENANCY",
     "cache": "EK_CACHE",
     "monitoring": "EK_MONITORING",
     "worker": "EK_WORKER",

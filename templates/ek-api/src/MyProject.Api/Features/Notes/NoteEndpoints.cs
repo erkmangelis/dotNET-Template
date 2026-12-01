@@ -23,7 +23,10 @@ internal static class NoteEndpoints
 #else
         services.AddSingleton<INoteStore, InMemoryNoteStore>();
 #endif
-#if (UseCache)
+#if (UseCache && UseTenancy)
+        // Scoped, because its keys carry the request's organization.
+        services.AddScoped<NoteCache>();
+#elif (UseCache)
         services.AddSingleton<NoteCache>();
 #endif
 #if (UseAuth)
@@ -44,7 +47,12 @@ internal static class NoteEndpoints
 
     public static RouteGroupBuilder MapNoteEndpoints(this IEndpointRouteBuilder routes)
     {
+#if (UseTenancy)
+        // Every note belongs to an organization: the one the request names, or the caller's personal one.
+        var notes = routes.MapGroup("/notes").WithTags("Notes").RequireOrganization();
+#else
         var notes = routes.MapGroup("/notes").WithTags("Notes");
+#endif
 
 #if (UseAuth)
         // Signed-in users, and API keys with the matching scope.
@@ -161,9 +169,15 @@ internal static class NoteEndpoints
 #if (UseAuth)
         ClaimsPrincipal user,
 #endif
+#if (UseTenancy)
+        ITenantContext tenant,
+#endif
         CancellationToken cancellationToken)
     {
-#if (UseAuth)
+#if (UseTenancy)
+        // The job runs outside this request, so it carries the organization along.
+        var import = new NoteImport(Guid.CreateVersion7(time.GetUtcNow()), tenant.OrganizationId!.Value, user.GetUserId(), [.. request.Notes]);
+#elif (UseAuth)
         var import = new NoteImport(Guid.CreateVersion7(time.GetUtcNow()), user.GetUserId(), [.. request.Notes]);
 #else
         var import = new NoteImport(Guid.CreateVersion7(time.GetUtcNow()), [.. request.Notes]);

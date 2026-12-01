@@ -21,7 +21,9 @@ public sealed record ImportNotesResponse(Guid ImportId, string JobId);
 /// What <see cref="ImportNotesJob"/> needs, as plain values: a durable queue stores it as JSON. Use
 /// arrays rather than interfaces such as IReadOnlyList, so the stored JSON names no concrete list type.
 /// </summary>
-#if (UseAuth)
+#if (UseTenancy)
+internal sealed record NoteImport(Guid ImportId, Guid OrganizationId, string OwnerId, CreateNoteRequest[] Notes);
+#elif (UseAuth)
 internal sealed record NoteImport(Guid ImportId, string OwnerId, CreateNoteRequest[] Notes);
 #else
 internal sealed record NoteImport(Guid ImportId, CreateNoteRequest[] Notes);
@@ -34,12 +36,19 @@ internal sealed record NoteImport(Guid ImportId, CreateNoteRequest[] Notes);
 /// </summary>
 internal sealed partial class ImportNotesJob(
     INoteStore store,
+#if (UseTenancy)
+    TenantContext tenant,
+#endif
     JobIdempotency idempotency,
     TimeProvider time,
     ILogger<ImportNotesJob> logger) : IJob<NoteImport>
 {
     public async Task RunAsync(NoteImport import, CancellationToken cancellationToken)
     {
+#if (UseTenancy)
+        // A job has no request to name its organization, so it names the one it was queued for.
+        tenant.Enter(import.OrganizationId);
+#endif
         if (!await idempotency.RunOnceAsync(nameof(ImportNotesJob), import.ImportId.ToString(), token => ImportAsync(import, token), cancellationToken))
         {
             LogAlreadyDone(logger, import.ImportId);

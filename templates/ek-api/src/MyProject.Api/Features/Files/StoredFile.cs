@@ -16,12 +16,21 @@ internal enum FileStatus
 /// A file's record: who owns it, what it is and where its content lives. The content itself is in
 /// object storage under <see cref="ObjectKey"/>; this row is what the API checks before handing it out.
 /// </summary>
+#if (UseTenancy)
+internal sealed class StoredFile : IRecordMetadata, IAudited, ITenantOwned
+#else
 internal sealed class StoredFile : IRecordMetadata, IAudited
+#endif
 {
     public const int FileNameMaxLength = 255;
 
     public Guid Id { get; init; }
 
+#if (UseTenancy)
+    /// <summary>The organization the file belongs to. Filled in on save from the request's organization.</summary>
+    public Guid OrganizationId { get; set; }
+
+#endif
 #if (UseAuth)
     /// <summary>The signed-in user who uploaded the file. Only they can read it.</summary>
     public required string OwnerId { get; init; }

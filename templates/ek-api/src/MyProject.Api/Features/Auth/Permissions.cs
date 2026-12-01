@@ -27,6 +27,9 @@ internal static class Permissions
 
     public const string NotesReadAll = "notes.read.all";
     public const string AuditRead = "audit.read";
+#if (UseTenancy)
+    public const string OrganizationsRead = "organizations.read";
+#endif
 #if (UseIdentity)
     public const string UsersRead = "users.read";
     public const string UsersManageRoles = "users.roles.manage";
@@ -47,6 +50,9 @@ internal static class Permissions
         [
             NotesReadAll,
             AuditRead,
+#if (UseTenancy)
+            OrganizationsRead,
+#endif
 #if (UseIdentity)
             UsersRead,
             UsersManageRoles,
@@ -61,8 +67,12 @@ internal static class Permissions
             NotificationsSend,
 #endif
         ],
-#if (UseIdentity)
+#if (UseIdentity && UseTenancy)
+        [Roles.Auditor] = [NotesReadAll, AuditRead, OrganizationsRead, UsersRead],
+#elif (UseIdentity)
         [Roles.Auditor] = [NotesReadAll, AuditRead, UsersRead],
+#elif (UseTenancy)
+        [Roles.Auditor] = [NotesReadAll, AuditRead, OrganizationsRead],
 #else
         [Roles.Auditor] = [NotesReadAll, AuditRead],
 #endif

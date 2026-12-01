@@ -10,7 +10,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MyProject.Api.IntegrationTests;
 
 #if (UseOidc)
+#if (UseTenancy)
+internal sealed record TestUser(string Id, string Email, string AccessToken, HttpClient Client);
+#else
 internal sealed record TestUser(string Id, string AccessToken, HttpClient Client);
+#endif
 
 internal static class TestUsers
 {
@@ -18,11 +22,20 @@ internal static class TestUsers
     public static Task<TestUser> SignInNewUserAsync(ApiFactory api, params string[] roles)
     {
         var id = Guid.NewGuid().ToString();
+#if (UseTenancy)
+        var email = $"user-{Guid.NewGuid():N}@example.com";
+        var token = TestTokens.Create(TestTokens.Issuer, TestTokens.Audience, new() { ["sub"] = id, ["email"] = email, ["roles"] = roles });
+#else
         var token = TestTokens.Create(TestTokens.Issuer, TestTokens.Audience, new() { ["sub"] = id, ["roles"] = roles });
+#endif
         var client = api.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
+#if (UseTenancy)
+        return Task.FromResult(new TestUser(id, email, token, client));
+#else
         return Task.FromResult(new TestUser(id, token, client));
+#endif
     }
 }
 #else

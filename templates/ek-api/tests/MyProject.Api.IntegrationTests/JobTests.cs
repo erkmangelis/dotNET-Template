@@ -67,7 +67,12 @@ public sealed class JobTests(ApiFactory api) : IAsyncLifetime
         (await _client.DeleteAsync($"/v1/notes/{deleted.Id}", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
         await using var scope = api.Services.CreateAsyncScope();
+#if (UseTenancy)
+        // The notes are in the user's personal organization: read them there.
+        var store = scope.ServiceProvider.ForOrganization(await _client.PersonalOrganizationIdAsync()).GetRequiredService<INoteStore>();
+#else
         var store = scope.ServiceProvider.GetRequiredService<INoteStore>();
+#endif
 #if (UseDatabase)
         // Other tests share this database, so only this note is made old enough to purge.
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

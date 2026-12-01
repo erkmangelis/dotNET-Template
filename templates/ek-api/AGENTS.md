@@ -45,6 +45,10 @@ template with these options:
 <!--#elif (UseCache) -->
 - Cache: HybridCache and output caching, in memory (`src/MyProject.Api/Infrastructure/Caching`).
 <!--#endif -->
+<!--#if (UseTenancy) -->
+- Tenancy: organizations in one shared database (`src/MyProject.Api/Features/Tenancy`). Requests
+  name their organization in the `X-Organization-Id` header, or work in the caller's personal one.
+<!--#endif -->
 <!--#if (UseMonitoring) -->
 - Monitoring: Prometheus scrapes `/metrics` on port 9464; the `monitoring` compose profile adds
   Grafana, Tempo, Loki and alert rules (`monitoring/`).
@@ -121,6 +125,14 @@ Never edit a migration that has been merged.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
 <!--#endif -->
+<!--#if (UseTenancy) -->
+- Every entity an organization owns implements `ITenantOwned`, and its endpoints' group calls
+  `RequireOrganization()`. Never filter by organization by hand and never set `OrganizationId`:
+  the `Tenant` query filter and `AuditableEntityInterceptor` do both. Only work that serves every
+  organization at once (cleanup, platform admin) may use `IgnoreQueryFilters([TenantFilter.Name])`.
+  A job carries the organization id in its arguments and calls `TenantContext.Enter` first. Cache
+  keys for tenant data include the organization. See `docs/tenancy.md`.
+<!--#endif -->
 <!--#if (UseStorage) -->
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
   built from the file id. Never build a storage key from client input, never trust a client's
@@ -188,6 +200,11 @@ Never edit a migration that has been merged.
 - Check ownership with the resource policy (`NotePolicies.Owner` is the example) and answer 404,
   not 403, for another user's resource.
 - Add an integration test proving one user cannot read or change another user's data.
+<!--#if (UseTenancy) -->
+- Add an integration test proving one organization cannot read or change another's data, with the
+  same user in both (`TenantIsolationTests` is the example). Another organization's organization
+  endpoints answer 404.
+<!--#endif -->
 <!--#if (UseExternal) -->
 - Link a provider's login to an existing account only when the provider verified the email
   (`ExternalAuthEndpoints`). Never relax this rule; `ExternalSignInTests` guards it.

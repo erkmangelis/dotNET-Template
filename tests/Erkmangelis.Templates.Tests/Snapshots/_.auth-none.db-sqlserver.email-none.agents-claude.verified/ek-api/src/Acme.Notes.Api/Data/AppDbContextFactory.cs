@@ -15,6 +15,8 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Default")
             ?? "Server=localhost;Database=design_time;TrustServerCertificate=True";
 
-        return new(new DbContextOptionsBuilder<AppDbContext>().UseAppDatabase(connectionString).Options);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseAppDatabase(connectionString).Options;
+
+        return new(options);
     }
 }

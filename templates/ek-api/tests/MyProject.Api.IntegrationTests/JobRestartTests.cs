@@ -12,7 +12,11 @@ public sealed class JobRestartTests(ApiFactory api)
         // A queue of its own, so the shared test app's server leaves this job alone.
         var queue = $"restart_{Guid.NewGuid():N}";
         var title = $"Restart {Guid.NewGuid():N}";
-#if (UseAuth)
+#if (UseTenancy)
+        var ownerId = Guid.NewGuid().ToString();
+        var organizationId = Guid.NewGuid();
+        var import = new NoteImport(Guid.NewGuid(), organizationId, ownerId, [new CreateNoteRequest { Title = title }]);
+#elif (UseAuth)
         var ownerId = Guid.NewGuid().ToString();
         var import = new NoteImport(Guid.NewGuid(), ownerId, [new CreateNoteRequest { Title = title }]);
 #else
@@ -33,7 +37,11 @@ public sealed class JobRestartTests(ApiFactory api)
         await Eventually.HoldsAsync(() => Task.FromResult(monitoring.JobDetails(jobId).History[0].StateName), state => state == "Succeeded");
 
         await using var scope = after.Services.CreateAsyncScope();
+#if (UseTenancy)
+        var store = scope.ServiceProvider.ForOrganization(organizationId).GetRequiredService<INoteStore>();
+#else
         var store = scope.ServiceProvider.GetRequiredService<INoteStore>();
+#endif
 #if (UseAuth)
         var notes = await store.ListAsync(ownerId, new NoteListQuery { Search = title }, TestContext.Current.CancellationToken);
 #else

@@ -28,6 +28,9 @@ global using MyProject.Api.Features.Profiles;
 #if (UseRealtime)
 global using MyProject.Api.Features.Realtime;
 #endif
+#if (UseTenancy)
+global using MyProject.Api.Features.Tenancy;
+#endif
 #if (UseWebhooks)
 global using MyProject.Api.Features.Webhooks;
 #endif

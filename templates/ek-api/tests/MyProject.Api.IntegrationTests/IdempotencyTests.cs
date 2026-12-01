@@ -104,8 +104,30 @@ public sealed class IdempotencyTests(ApiFactory api) : IAsyncLifetime
         Assert.False(response.Headers.Contains(IdempotencyMiddleware.ReplayedHeaderName));
     }
 
+#if (UseTenancy)
+    [Fact]
+    public async Task Keys_belong_to_one_organization()
+    {
+        var key = Guid.NewGuid().ToString();
+        var organization = await _client.CreateOrganizationAsync();
+        await PostAsync(key, new { title = UniqueTitle() });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/notes") { Content = JsonContent.Create(new { title = UniqueTitle() }) };
+        request.Headers.Add(IdempotencyMiddleware.HeaderName, key);
+        request.Headers.Add(TenantResolution.HeaderName, organization.Id.ToString());
+        var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.False(response.Headers.Contains(IdempotencyMiddleware.ReplayedHeaderName));
+    }
+
+    // Requests that name no organization work in the personal one.
+    private async Task<string> ScopeAsync() =>
+        $"{(await _client.GetFromJsonAsync<MeResponse>("/v1/me", TestContext.Current.CancellationToken))!.Id}@{await _client.PersonalOrganizationIdAsync():N}";
+#else
     private async Task<string> ScopeAsync() =>
         (await _client.GetFromJsonAsync<MeResponse>("/v1/me", TestContext.Current.CancellationToken))!.Id;
+#endif
 #else
 
     private static Task<string> ScopeAsync() => Task.FromResult(IdempotencyMiddleware.AnonymousScope);

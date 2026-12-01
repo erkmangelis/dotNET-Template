@@ -4,7 +4,7 @@
     <PackageVersion Include="Asp.Versioning.Http" Version="10.2.3" />
     <PackageVersion Include="Asp.Versioning.OpenApi" Version="10.2.3" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="2.18.5" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
@@ -53,17 +53,17 @@
 <!--#if (UseMessaging) -->
   <ItemGroup Label="Messaging">
     <!-- Wolverine is MIT. Not MassTransit: from v9 it needs a paid licence. -->
-    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.66.0" />
+    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.67.0" />
 <!--#if (UsePostgres) -->
-    <PackageVersion Include="WolverineFx.Postgresql" Version="6.66.0" />
+    <PackageVersion Include="WolverineFx.Postgresql" Version="6.67.0" />
 <!--#elif (UseSqlServer) -->
-    <PackageVersion Include="WolverineFx.SqlServer" Version="6.66.0" />
+    <PackageVersion Include="WolverineFx.SqlServer" Version="6.67.0" />
 <!--#elif (UseSqlite) -->
-    <PackageVersion Include="WolverineFx.Sqlite" Version="6.66.0" />
+    <PackageVersion Include="WolverineFx.Sqlite" Version="6.67.0" />
 <!--#endif -->
-    <PackageVersion Include="WolverineFx.RabbitMQ" Version="6.66.0" />
+    <PackageVersion Include="WolverineFx.RabbitMQ" Version="6.67.0" />
     <!-- Compiles the handler code Wolverine generates at startup. -->
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.66.0" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.67.0" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseHostedJobs) -->
@@ -126,7 +126,7 @@
 <!--#if (UseStorage) -->
   <ItemGroup Label="Files">
     <!-- All Apache-2.0 or MIT. Not ImageSharp: its licence needs a paid licence above a revenue limit. -->
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.2.1" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.3.1" />
     <PackageVersion Include="SkiaSharp" Version="4.158.0" />
     <!-- Skia's native library without fontconfig, so it runs in the chiseled container image. -->
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.0" />

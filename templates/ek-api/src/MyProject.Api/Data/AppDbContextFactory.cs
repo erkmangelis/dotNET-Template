@@ -46,12 +46,20 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
             .Configure<IdentityOptions>(options => options.Stores.SchemaVersion = AuthSetup.SchemaVersion)
             .BuildServiceProvider();
 
-        return new(new DbContextOptionsBuilder<AppDbContext>()
+        var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseAppDatabase(connectionString)
             .UseApplicationServiceProvider(identityOptions)
-            .Options);
+            .Options;
 #else
-        return new(new DbContextOptionsBuilder<AppDbContext>().UseAppDatabase(connectionString).Options);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseAppDatabase(connectionString).Options;
+#endif
+#if (UseTenancy)
+
+        // No organization: migrations and bundles read no tenant's rows.
+        return new(options, new TenantContext());
+#else
+
+        return new(options);
 #endif
     }
 }

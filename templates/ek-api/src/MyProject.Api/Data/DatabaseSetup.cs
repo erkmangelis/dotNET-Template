@@ -15,6 +15,11 @@ internal static class DatabaseSetup
             .ValidateOnStart();
 
         builder.Services.AddSingleton<AuditableEntityInterceptor>();
+#if (UseTenancy)
+        // Here rather than with the organization endpoints, so the worker's contexts get it too.
+        builder.Services.AddScoped<TenantContext>();
+        builder.Services.AddScoped<ITenantContext>(services => services.GetRequiredService<TenantContext>());
+#endif
         builder.Services.AddDbContext<AppDbContext>((services, options) => options
             .UseAppDatabase(services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString)
             .AddInterceptors(services.GetRequiredService<AuditableEntityInterceptor>()));

@@ -49,13 +49,22 @@ public sealed class FileCleanupTests(ApiFactory api)
         await using var scope = api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         // Only this test's file is moved into the past, so other tests' files are left alone.
+#if (UseTenancy)
+        // This scope names no organization, so the tenant filter goes too.
+        var row = await db.Files.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(stored => stored.Id == file.Id, cancellationToken);
+#else
         var row = await db.Files.SingleAsync(stored => stored.Id == file.Id, cancellationToken);
+#endif
         row.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
         await db.SaveChangesAsync(cancellationToken);
 
         await scope.ServiceProvider.GetRequiredService<FileJanitor>().RemoveExpiredAsync(cancellationToken);
 
+#if (UseTenancy)
+        Assert.False(await db.Files.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(stored => stored.Id == file.Id, cancellationToken));
+#else
         Assert.False(await db.Files.AnyAsync(stored => stored.Id == file.Id, cancellationToken));
+#endif
         var storage = scope.ServiceProvider.GetRequiredService<IObjectStorage>();
         Assert.Null(await storage.GetSizeAsync(ObjectKeys.Content(file.Id), cancellationToken));
         Assert.Null(await storage.GetSizeAsync(ObjectKeys.Thumbnail(file.Id), cancellationToken));

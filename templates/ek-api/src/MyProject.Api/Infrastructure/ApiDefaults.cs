@@ -157,6 +157,10 @@ internal static class ApiDefaults
         // After authentication: the default rules never serve a cached response to a request with credentials.
         app.UseOutputCache();
 #endif
+#if (UseTenancy)
+        // After authorization and rate limiting, so only callers who may use the endpoint cost a lookup.
+        app.UseTenantResolution();
+#endif
         // After authentication and rate limiting, so keys belong to a caller and rejected requests store nothing.
         app.UseMiddleware<IdempotencyMiddleware>();
 

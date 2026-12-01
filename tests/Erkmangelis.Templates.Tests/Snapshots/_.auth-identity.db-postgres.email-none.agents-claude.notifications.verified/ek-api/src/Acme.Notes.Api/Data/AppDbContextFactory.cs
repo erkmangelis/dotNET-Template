@@ -24,9 +24,11 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
             .Configure<IdentityOptions>(options => options.Stores.SchemaVersion = AuthSetup.SchemaVersion)
             .BuildServiceProvider();
 
-        return new(new DbContextOptionsBuilder<AppDbContext>()
+        var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseAppDatabase(connectionString)
             .UseApplicationServiceProvider(identityOptions)
-            .Options);
+            .Options;
+
+        return new(options);
     }
 }

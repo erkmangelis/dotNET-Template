@@ -25,6 +25,9 @@ for db in postgres sqlserver sqlite; do
   SETS+=("$db/notes|--auth none --db $db|$APP" "$db/identity|--auth identity --db $db|$APP" "$db/oidc|--auth oidc --db $db|$APP")
   # --storage s3 adds the file records.
   SETS+=("$db/notes-files|--auth none --db $db --storage s3|$APP" "$db/identity-files|--auth identity --db $db --storage s3|$APP" "$db/oidc-files|--auth oidc --db $db --storage s3|$APP")
+  # --tenancy shared adds organizations and an organization column on notes and files.
+  SETS+=("$db/identity-tenancy|--auth identity --db $db --tenancy shared|$APP" "$db/oidc-tenancy|--auth oidc --db $db --tenancy shared|$APP")
+  SETS+=("$db/identity-files-tenancy|--auth identity --db $db --storage s3 --tenancy shared|$APP" "$db/oidc-files-tenancy|--auth oidc --db $db --storage s3 --tenancy shared|$APP")
   # Notifications and webhooks have contexts of their own, whatever the other options are.
   SETS+=("$db/notifications|--auth identity --db $db --notifications true|NotificationsDbContext|Data/Migrations/Notifications")
   SETS+=("$db/webhooks|--auth none --db $db --webhooks true|WebhooksDbContext|Data/Migrations/Webhooks")
