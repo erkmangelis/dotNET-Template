@@ -182,7 +182,7 @@
       "type": "choice",
       "default": "none",
       "question": "Serve several organizations (multi-tenancy)?",
-      "description": "Multi-tenancy. 'shared' adds organizations, memberships and invitations, and keeps each organization's notes, files, jobs and cache entries apart in one shared database. Needs sign-in: turns Identity on when --auth is none.",
+      "description": "Multi-tenancy. 'shared' adds organizations, memberships, invitations and per-organization settings, and keeps each organization's notes, files, jobs and cache entries apart in one shared database. 'database' also gives each organization people create a database of its own. Needs sign-in: turns Identity on when --auth is none. With Identity, platform admins can sign in as a user for support.",
       "choices": [
         {
           "value": "none",
@@ -191,6 +191,10 @@
         {
           "value": "shared",
           "description": "Organizations in one shared database: every tenant-owned row carries its organization, and a query filter keeps the others out."
+        },
+        {
+          "value": "database",
+          "description": "Organizations people create get a database of their own, provisioned and migrated by the app; personal organizations share the main one. Not with --messaging."
         }
       ]
     },
@@ -341,7 +345,8 @@
       "id": "tenancy-needs-accounts",
       "when": {
         "tenancy": [
-          "shared"
+          "shared",
+          "database"
         ]
       },
       "requires": {
@@ -410,6 +415,23 @@
         "db": "postgres"
       },
       "reason": "The outbox, the inbox, scheduled messages and saga state live in the database."
+    },
+    {
+      "id": "tenant-databases-without-messaging",
+      "when": {
+        "tenancy": [
+          "database"
+        ]
+      },
+      "requires": {
+        "messaging": [
+          "none"
+        ]
+      },
+      "fallback": {
+        "messaging": "none"
+      },
+      "reason": "Wolverine keeps its outbox and inbox in one database, and with a database per organization the changes it must commit with live in many."
     }
   ]
 }

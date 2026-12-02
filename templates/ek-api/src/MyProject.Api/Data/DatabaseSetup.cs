@@ -20,9 +20,20 @@ internal static class DatabaseSetup
         builder.Services.AddScoped<TenantContext>();
         builder.Services.AddScoped<ITenantContext>(services => services.GetRequiredService<TenantContext>());
 #endif
+#if (UseTenantDatabases)
+        builder.Services.AddSingleton<TenantDatabases>();
+        builder.Services.AddSingleton<TenantConnectionInterceptor>();
+        builder.Services.AddDbContext<AppDbContext>((services, options) => options
+            .UseAppDatabase(services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString)
+            .AddInterceptors(
+                services.GetRequiredService<AuditableEntityInterceptor>(),
+                // Sends the context to the database of the organization its scope works for.
+                services.GetRequiredService<TenantConnectionInterceptor>()));
+#else
         builder.Services.AddDbContext<AppDbContext>((services, options) => options
             .UseAppDatabase(services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString)
             .AddInterceptors(services.GetRequiredService<AuditableEntityInterceptor>()));
+#endif
 
         builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>(tags: [Observability.ReadyTag]);
         builder.Services.AddScoped<AuditLog>();
@@ -81,6 +92,11 @@ internal static class DatabaseSetup
             {
                 await ((DbContext)scope.ServiceProvider.GetRequiredService(module.ContextType)).Database.MigrateAsync();
             }
+#endif
+#if (UseTenantDatabases)
+
+            // Then every organization's own database, which has the app's migrations only.
+            await scope.ServiceProvider.GetRequiredService<TenantDatabases>().MigrateAllAsync(CancellationToken.None);
 #endif
         }
 

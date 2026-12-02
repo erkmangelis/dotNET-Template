@@ -14,6 +14,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(entry => entry.Action).HasConversion<string>().HasMaxLength(20);
         builder.Property(entry => entry.ActorId).HasMaxLength(450);
         builder.HasIndex(entry => new { entry.ActorId, entry.OccurredAt });
+        builder.Property(entry => entry.ImpersonatorId).HasMaxLength(450);
         builder.Property(entry => entry.TraceId).HasMaxLength(32);
         builder.HasIndex(entry => new { entry.EntityType, entry.EntityId, entry.OccurredAt });
     }

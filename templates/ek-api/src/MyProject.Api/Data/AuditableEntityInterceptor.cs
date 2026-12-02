@@ -111,6 +111,9 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time) : SaveChange
 #if (UseAuth)
                     ActorId = actorId,
 #endif
+#if (UseImpersonation)
+                    ImpersonatorId = actor.ImpersonatorId,
+#endif
                     OccurredAt = now,
                     TraceId = Activity.Current?.TraceId.ToString(),
                 });

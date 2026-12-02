@@ -6,9 +6,14 @@ namespace Acme.Notes.Api.Common;
 internal interface ICurrentActor
 {
     string? Id { get; }
+
+    /// <summary>The admin behind a support session acting as <see cref="Id"/>, or null.</summary>
+    string? ImpersonatorId { get; }
 }
 
 internal sealed class HttpCurrentActor(IHttpContextAccessor accessor) : ICurrentActor
 {
     public string? Id => accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    public string? ImpersonatorId => accessor.HttpContext?.User.FindFirstValue(Impersonation.ImpersonatorClaim);
 }

@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Acme.Notes.Api.Features.Tenancy;
 
@@ -34,6 +35,27 @@ public sealed record InviteRequest : IValidatableObject
         OrganizationRoles.IsValid(Role) ? [] : [new ValidationResult($"Role must be one of: {string.Join(", ", OrganizationRoles.All)}.", [nameof(Role)])];
 }
 
+/// <summary>An organization's settings. Leave a value out (null) for the default.</summary>
+public sealed record OrganizationSettingsRequest : IValidatableObject
+{
+    /// <summary>The language of responses to requests that send no Accept-Language, such as "tr". One the API speaks.</summary>
+    [StringLength(OrganizationSettings.LanguageMaxLength)]
+    public string? Language { get; init; }
+
+    /// <summary>An IANA time zone such as "Europe/Istanbul".</summary>
+    [StringLength(OrganizationSettings.TimeZoneMaxLength)]
+    public string? TimeZone { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        // The language is checked against the configured ones in the endpoint. IANA names only: Windows names such as "Turkey Standard Time" also resolve on Windows, but mean nothing to clients.
+        if (TimeZone is not null && (!TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) || !zone.HasIanaId))
+        {
+            yield return new ValidationResult("TimeZone must be an IANA time zone such as Europe/Istanbul.", [nameof(TimeZone)]);
+        }
+    }
+}
+
 public sealed record AcceptInvitationRequest
 {
     [Required]
@@ -55,6 +77,10 @@ public sealed record InvitationResponse(Guid Id, string Email, string Role, Date
 
 /// <summary>The new invitation, with its token shown this once. Pass the token to the person invited.</summary>
 public sealed record CreatedInvitationResponse(string Token, InvitationResponse Invitation);
+
+/// <param name="Language">The language of responses to requests that send no Accept-Language; null for the app's default.</param>
+/// <param name="TimeZone">The organization's IANA time zone; null for UTC.</param>
+public sealed record OrganizationSettingsResponse(string? Language, string? TimeZone);
 
 /// <summary>Any organization, for platform admins: who owns it and how big it is.</summary>
 public sealed record OrganizationSummary(Guid Id, string Name, bool Personal, int Members, DateTimeOffset CreatedAt);
@@ -82,6 +108,8 @@ internal static class OrganizationEndpoints
         organizations.MapPost("/", CreateAsync).WithName("CreateOrganization").WithSummary("Create an organization; you become its owner");
         organizations.MapGet("/{id:guid}", GetAsync).WithName("GetOrganization").WithSummary("Get an organization you belong to");
         organizations.MapPut("/{id:guid}", RenameAsync).WithName("RenameOrganization").WithSummary("Rename an organization (owners and admins)");
+        organizations.MapGet("/{id:guid}/settings", GetSettingsAsync).WithName("GetOrganizationSettings").WithSummary("Get an organization's settings");
+        organizations.MapPut("/{id:guid}/settings", UpdateSettingsAsync).WithName("UpdateOrganizationSettings").WithSummary("Change an organization's settings (owners and admins)");
         organizations.MapGet("/{id:guid}/members", ListMembersAsync).WithName("ListMembers").WithSummary("List an organization's members");
         organizations.MapPut("/{id:guid}/members/{userId}", ChangeRoleAsync).WithName("ChangeMemberRole").WithSummary("Change a member's role (owners and admins)");
         organizations.MapDelete("/{id:guid}/members/{userId}", RemoveMemberAsync).WithName("RemoveMember").WithSummary("Remove a member, or leave the organization yourself");
@@ -178,6 +206,71 @@ internal static class OrganizationEndpoints
         organization.Name = request.Name.Trim();
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(Response(organization, membership.Role, userId));
+    }
+
+    private static async Task<Results<Ok<OrganizationSettingsResponse>, NotFound>> GetSettingsAsync(
+        Guid id,
+        ClaimsPrincipal user,
+        OrganizationDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        if (await directory.FindMembershipAsync(id, user.GetUserId(), cancellationToken) is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.Ok(SettingsResponse(await directory.SettingsAsync(id, cancellationToken)));
+    }
+
+    private static async Task<Results<Ok<OrganizationSettingsResponse>, NotFound, ProblemHttpResult, ValidationProblem>> UpdateSettingsAsync(
+        Guid id,
+        OrganizationSettingsRequest request,
+        ClaimsPrincipal user,
+        AppDbContext db,
+        OrganizationDirectory directory,
+        IOptions<LocalizationSettings> localization,
+        CancellationToken cancellationToken)
+    {
+        var languages = localization.Value.Languages;
+        if (request.Language is not null && !languages.Contains(request.Language, StringComparer.OrdinalIgnoreCase))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                [nameof(request.Language)] = [$"Language must be one of: {string.Join(", ", languages)}."],
+            });
+        }
+
+        var membership = await directory.FindMembershipAsync(id, user.GetUserId(), cancellationToken);
+        if (membership is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!OrganizationRoles.CanManage(membership.Role))
+        {
+            return OwnersAndAdminsOnly();
+        }
+
+        var settings = await db.OrganizationSettings.FirstOrDefaultAsync(settings => settings.OrganizationId == id, cancellationToken);
+        if (settings is null)
+        {
+            settings = new OrganizationSettings { OrganizationId = id };
+            db.OrganizationSettings.Add(settings);
+        }
+
+        settings.Language = request.Language?.ToLowerInvariant();
+        settings.TimeZone = request.TimeZone;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception))
+        {
+            // Two first saves at once: the other one made the row. Saving again would overwrite it, so ask.
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Settings changed", detail: "Someone changed these settings at the same time. Read them and try again.");
+        }
+
+        return TypedResults.Ok(SettingsResponse(TenantSettings.From(settings)));
     }
 
     private static async Task<Results<Ok<MemberResponse[]>, NotFound>> ListMembersAsync(
@@ -464,6 +557,9 @@ internal static class OrganizationEndpoints
 
     private static OrganizationResponse Response(Organization organization, string role, string userId) =>
         new(organization.Id, organization.Name, role, string.Equals(organization.PersonalOwnerId, userId, StringComparison.Ordinal), organization.CreatedAt);
+
+    private static OrganizationSettingsResponse SettingsResponse(TenantSettings settings) =>
+        new(settings.Language, settings.TimeZone);
 
     private static InvitationResponse InvitationResponseFrom(Invitation invitation) =>
         new(invitation.Id, invitation.Email, invitation.Role, invitation.CreatedAt, invitation.ExpiresAt);

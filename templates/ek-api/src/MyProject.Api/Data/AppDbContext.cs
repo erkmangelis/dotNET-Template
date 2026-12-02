@@ -51,15 +51,26 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
 
     public DbSet<Organization> Organizations => Set<Organization>();
 
+    public DbSet<OrganizationSettings> OrganizationSettings => Set<OrganizationSettings>();
+
     public DbSet<Membership> Memberships => Set<Membership>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
+#if (UseImpersonation)
+
+    public DbSet<ImpersonationSession> ImpersonationSessions => Set<ImpersonationSession>();
+#endif
 
     /// <summary>
     /// The organization this context reads and writes for, or null when none was named. The tenant
     /// query filter compares rows with it, and EF Core reads it again for every query.
     /// </summary>
     internal Guid? OrganizationId => tenant.OrganizationId;
+#if (UseTenantDatabases)
+
+    /// <summary>Who this context works for, which decides its database (see <see cref="TenantConnectionInterceptor"/>).</summary>
+    internal ITenantContext Tenant => tenant;
+#endif
 #endif
 
 #if (UseIdentity)

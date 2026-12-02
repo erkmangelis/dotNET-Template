@@ -1,0 +1,125 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MyProject.Api.IntegrationTests.Tenancy;
+
+/// <summary>
+/// Organizations people create keep their data in a database of their own; personal organizations,
+/// accounts and organizations themselves stay in the main one. Every path that reaches data must
+/// find the right database: requests, jobs, cleanup and platform admins.
+/// </summary>
+public sealed class TenantDatabaseTests(ApiFactory api)
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_new_organization_gets_a_migrated_database_of_its_own()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var database = await scope.ServiceProvider.GetRequiredService<TenantDatabases>().ForOrganizationAsync(organization.Id, Token);
+        var db = scope.ServiceProvider.ForOrganization(organization.Id).GetRequiredService<AppDbContext>();
+
+        Assert.NotNull(database.Name);
+        Assert.Contains(organization.Id.ToString("N"), database.Name, StringComparison.Ordinal);
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync(Token));
+        alice.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task An_organizations_notes_live_in_its_database_and_not_in_the_main_one()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        var note = (await (await alice.Client.PostInAsync(organization.Id, "/v1/notes", new { title = "Own database" })).Content.ReadFromJsonAsync<NoteResponse>(Token))!;
+
+        await using var main = api.Services.CreateAsyncScope();
+        var inMain = await main.ServiceProvider.GetRequiredService<AppDbContext>().Notes.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(stored => stored.Id == note.Id, Token);
+        await using var own = api.Services.CreateAsyncScope();
+        var inOwn = await own.ServiceProvider.ForOrganization(organization.Id).GetRequiredService<AppDbContext>().Notes.AnyAsync(stored => stored.Id == note.Id, Token);
+
+        Assert.False(inMain);
+        Assert.True(inOwn);
+        Assert.Equal(HttpStatusCode.OK, (await alice.Client.GetInAsync(organization.Id, $"/v1/notes/{note.Id}")).StatusCode);
+        alice.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task A_personal_organization_stays_in_the_main_database()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var note = (await (await alice.Client.PostAsJsonAsync("/v1/notes", new { title = "Personal" }, Token)).Content.ReadFromJsonAsync<NoteResponse>(Token))!;
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var inMain = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Notes.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(stored => stored.Id == note.Id, Token);
+
+        Assert.True(inMain);
+        alice.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Two_organizations_with_their_own_databases_never_see_each_others_notes()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var first = await alice.Client.CreateOrganizationAsync();
+        var second = await alice.Client.CreateOrganizationAsync();
+        var note = (await (await alice.Client.PostInAsync(first.Id, "/v1/notes", new { title = "First's" })).Content.ReadFromJsonAsync<NoteResponse>(Token))!;
+
+        var fromSecond = await alice.Client.GetInAsync(second.Id, $"/v1/notes/{note.Id}");
+
+        Assert.Equal(HttpStatusCode.NotFound, fromSecond.StatusCode);
+        alice.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Platform_admins_see_each_database_and_its_migrations()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        var admin = await TestUsers.SignInNewUserAsync(api, Roles.Admin);
+
+        var databases = await admin.Client.GetFromJsonAsync<TenantDatabaseStatus[]>("/v1/admin/organizations/databases", Token);
+        var migrated = await admin.Client.PostAsync("/v1/admin/organizations/databases/migrate", null, Token);
+        var notes = await admin.Client.GetFromJsonAsync<PagedResult<AdminNoteResponse>>($"/v1/admin/notes?organizationId={organization.Id}", Token);
+
+        var own = Assert.Single(databases!, status => status.OrganizationId == organization.Id);
+        Assert.True(own.Applied > 0);
+        Assert.Empty(own.Pending);
+        Assert.Null(own.Error);
+        Assert.Equal(HttpStatusCode.OK, migrated.StatusCode);
+        Assert.NotNull(notes);
+        Assert.Equal(HttpStatusCode.Forbidden, (await alice.Client.GetAsync("/v1/admin/organizations/databases", Token)).StatusCode);
+        alice.Client.Dispose();
+        admin.Client.Dispose();
+    }
+#if (UseJobs)
+
+    [Fact]
+    public async Task Purging_reaches_every_organizations_database()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        var note = (await (await alice.Client.PostInAsync(organization.Id, "/v1/notes", new { title = "Old news" })).Content.ReadFromJsonAsync<NoteResponse>(Token))!;
+        (await alice.Client.SendInAsync(organization.Id, HttpMethod.Delete, $"/v1/notes/{note.Id}")).EnsureSuccessStatusCode();
+        await using (var own = api.Services.CreateAsyncScope())
+        {
+            await own.ServiceProvider.ForOrganization(organization.Id).GetRequiredService<AppDbContext>().Notes
+                .IgnoreQueryFilters([SoftDelete.Filter])
+                .Where(stored => stored.Id == note.Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(stored => stored.DeletedAt, DateTimeOffset.UtcNow.AddDays(-60)), Token);
+        }
+
+        await using var scope = api.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<PurgeDeletedNotesJob>().RunAsync(Token);
+
+        await using var check = api.Services.CreateAsyncScope();
+        Assert.False(await check.ServiceProvider.ForOrganization(organization.Id).GetRequiredService<AppDbContext>().Notes
+            .IgnoreQueryFilters([SoftDelete.Filter]).AnyAsync(stored => stored.Id == note.Id, Token));
+        alice.Client.Dispose();
+    }
+#endif
+}

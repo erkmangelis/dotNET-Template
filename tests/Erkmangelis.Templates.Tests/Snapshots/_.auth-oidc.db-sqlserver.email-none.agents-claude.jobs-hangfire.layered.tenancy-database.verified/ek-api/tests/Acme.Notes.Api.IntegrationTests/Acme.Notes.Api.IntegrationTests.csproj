@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Acme.Notes.Api/Acme.Notes.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The layers' namespaces. MSBuild Using items rather than GlobalUsings.cs: which of them the tests
+      need depends on the options, and generated usings are never reported as unused.
+    -->
+    <Using Include="Acme.Notes.Api.Common" />
+    <Using Include="Acme.Notes.Api.Features.Notes" />
+    <Using Include="Acme.Notes.Application.Common" />
+    <Using Include="Acme.Notes.Application.Notes" />
+    <Using Include="Acme.Notes.Domain.Common" />
+    <Using Include="Acme.Notes.Domain.Notes" />
+    <Using Include="Acme.Notes.Infrastructure.Notes" />
+  </ItemGroup>
+
+</Project>

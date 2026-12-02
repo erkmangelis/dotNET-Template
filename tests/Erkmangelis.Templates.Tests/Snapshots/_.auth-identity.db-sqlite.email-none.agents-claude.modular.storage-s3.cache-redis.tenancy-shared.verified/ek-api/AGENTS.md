@@ -56,6 +56,8 @@ Never edit a migration that has been merged.
   organization at once (cleanup, platform admin) may use `IgnoreQueryFilters([TenantFilter.Name])`.
   A job carries the organization id in its arguments and calls `TenantContext.Enter` first. Cache
   keys for tenant data include the organization. See `docs/tenancy.md`.
+- Per-organization settings live in `OrganizationSettings` and reach code as `ITenantContext.Settings`.
+  Add a setting to the entity, `TenantSettings` and the settings endpoints together.
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
   built from the file id. Never build a storage key from client input, never trust a client's
   content type (`FileSignatures` decides) and serve files as attachments only. See `docs/files.md`.
@@ -95,6 +97,9 @@ Never edit a migration that has been merged.
 - Add an integration test proving one organization cannot read or change another's data, with the
   same user in both (`TenantIsolationTests` is the example). Another organization's organization
   endpoints answer 404.
+- Support sessions (`Features/Auth/Impersonation.cs`) act as a user. Mark every endpoint that changes
+  credentials, contact channels or who may get in with `.NotWhileImpersonating()`, and never let a
+  session start another one or change `AllowSupportAccess`.
 
 ## Tests
 

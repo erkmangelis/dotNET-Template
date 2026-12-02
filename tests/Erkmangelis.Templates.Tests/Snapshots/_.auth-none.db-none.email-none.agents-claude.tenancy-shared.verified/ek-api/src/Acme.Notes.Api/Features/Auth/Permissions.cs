@@ -25,6 +25,9 @@ internal static class Permissions
     public const string NotesReadAll = "notes.read.all";
     public const string AuditRead = "audit.read";
     public const string OrganizationsRead = "organizations.read";
+
+    /// <summary>Sign in as another user for support. Admins only: an auditor reads, and never acts as someone.</summary>
+    public const string UsersImpersonate = "users.impersonate";
     public const string UsersRead = "users.read";
     public const string UsersManageRoles = "users.roles.manage";
 
@@ -35,6 +38,7 @@ internal static class Permissions
             NotesReadAll,
             AuditRead,
             OrganizationsRead,
+            UsersImpersonate,
             UsersRead,
             UsersManageRoles,
         ],

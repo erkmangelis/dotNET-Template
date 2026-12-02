@@ -20,6 +20,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
 
     public DbSet<Organization> Organizations => Set<Organization>();
 
+    public DbSet<OrganizationSettings> OrganizationSettings => Set<OrganizationSettings>();
+
     public DbSet<Membership> Memberships => Set<Membership>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();

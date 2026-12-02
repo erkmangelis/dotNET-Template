@@ -92,7 +92,11 @@ internal sealed partial class ImportNotesJob(
 #else
 /// <summary>Removes notes for good <see cref="RetentionPeriod"/> after they were deleted.</summary>
 #endif
+#if (UseTenantDatabases)
+internal sealed partial class PurgeDeletedNotesJob(TenantDatabases databases, TimeProvider time, ILogger<PurgeDeletedNotesJob> logger) : IRecurringJob
+#else
 internal sealed partial class PurgeDeletedNotesJob(INoteStore store, TimeProvider time, ILogger<PurgeDeletedNotesJob> logger) : IRecurringJob
+#endif
 {
     public const string Name = "purge-deleted-notes";
 
@@ -103,7 +107,15 @@ internal sealed partial class PurgeDeletedNotesJob(INoteStore store, TimeProvide
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+#if (UseTenantDatabases)
+        // The main database and every organization's own, each with a store of its own.
+        var deletedBefore = time.GetUtcNow() - RetentionPeriod;
+        var purged = (await databases.ForEachDatabaseAsync(
+            (services, token) => services.GetRequiredService<INoteStore>().PurgeDeletedAsync(deletedBefore, token),
+            cancellationToken)).Sum();
+#else
         var purged = await store.PurgeDeletedAsync(time.GetUtcNow() - RetentionPeriod, cancellationToken);
+#endif
         LogPurged(logger, purged);
     }
 

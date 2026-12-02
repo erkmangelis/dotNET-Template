@@ -146,6 +146,8 @@ internal static class ApiDefaults
         // Before authorization: a policy with several schemes replaces the result this check reads.
         app.UseBrowserSessionAntiforgery();
         app.UseAuthorization();
+        // After authorization, whose policies may authenticate again: ended support sessions get 401 whatever the endpoint.
+        app.UseImpersonationChecks();
         app.UseRateLimiter();
         // After authentication: the default rules never serve a cached response to a request with credentials.
         app.UseOutputCache();

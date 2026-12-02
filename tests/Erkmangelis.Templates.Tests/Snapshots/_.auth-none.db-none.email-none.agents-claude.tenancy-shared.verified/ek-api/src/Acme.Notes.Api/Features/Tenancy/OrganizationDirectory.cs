@@ -41,6 +41,11 @@ internal sealed class OrganizationDirectory(AppDbContext db, TimeProvider time)
         }
     }
 
+    /// <summary>The organization's settings, with defaults for those it never set.</summary>
+    public async Task<TenantSettings> SettingsAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        TenantSettings.From(await db.OrganizationSettings.AsNoTracking()
+            .FirstOrDefaultAsync(settings => settings.OrganizationId == organizationId, cancellationToken));
+
     private Task<Membership?> FindPersonalAsync(string userId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking()
             .Where(membership => membership.UserId == userId

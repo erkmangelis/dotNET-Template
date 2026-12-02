@@ -234,6 +234,22 @@ public sealed partial class TemplateSnapshotTests
                 + (storage == "none" ? "" : $".storage-{storage}") + (cache == "none" ? "" : $".cache-{cache}") + ".tenancy-shared",
             auth, db, "none", "claude", jobs, architecture: architecture, storage: storage, cache: cache, tenancy: "shared");
 
+    /// <summary><c>--tenancy database</c>, on each database, with the options whose code it changes (jobs, files).</summary>
+    public static TheoryData<string, string, string, string, string, string> TenantDatabaseCombinations => new()
+    {
+        { "identity", "postgres", "compact", "s3", "hangfire", "memory" },
+        { "oidc", "sqlserver", "layered", "none", "hangfire", "none" },
+        { "identity", "sqlite", "modular", "s3", "hosted", "none" },
+    };
+
+    [Theory]
+    [MemberData(nameof(TenantDatabaseCombinations))]
+    public Task Tenant_databases_match_their_snapshots(string auth, string db, string architecture, string storage, string jobs, string cache) =>
+        VerifyAsync(
+            Scenario(auth, db, "none", "claude", jobs) + (architecture == "compact" ? "" : $".{architecture}")
+                + (storage == "none" ? "" : $".storage-{storage}") + (cache == "none" ? "" : $".cache-{cache}") + ".tenancy-database",
+            auth, db, "none", "claude", jobs, architecture: architecture, storage: storage, cache: cache, tenancy: "database");
+
     [Fact]
     public void Tenancy_without_accounts_generates_the_identity_output()
     {

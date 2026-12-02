@@ -15,8 +15,8 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries, and
 [docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
 [docs/outbound-http.md](docs/outbound-http.md) covers calling other services safely.
-[docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header and how
-each organization's data is kept apart.
+[docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header, how
+each organization's data is kept apart and each organization's settings.
 [docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
 dependencies pointing the right way.
 [docs/analyzers.md](docs/analyzers.md) covers the project's own code rules (EK0001 and on).
@@ -97,7 +97,7 @@ src/Acme.Notes.Api/
   Infrastructure/Jobs/    background work: the scoped background loop and Hangfire jobs
   Resources/              messages in English (Messages.resx) and Turkish (Messages.tr.resx)
   Features/Notes/         the example feature's HTTP endpoints; its code lives in the projects below
-  Features/Tenancy/       organizations, memberships, invitations and the request's organization
+  Features/Tenancy/       organizations, memberships, invitations, settings and the request's organization
   Features/Auth/          access-token validation for the OpenID Connect provider
   Data/                   AppDbContext, entity configuration, audit interceptor, migrations, development seed
   Features/Audit/         audit history endpoints

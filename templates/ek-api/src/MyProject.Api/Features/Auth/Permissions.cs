@@ -30,6 +30,14 @@ internal static class Permissions
 #if (UseTenancy)
     public const string OrganizationsRead = "organizations.read";
 #endif
+#if (UseTenantDatabases)
+    public const string OrganizationDatabasesManage = "organizations.databases.manage";
+#endif
+#if (UseImpersonation)
+
+    /// <summary>Sign in as another user for support. Admins only: an auditor reads, and never acts as someone.</summary>
+    public const string UsersImpersonate = "users.impersonate";
+#endif
 #if (UseIdentity)
     public const string UsersRead = "users.read";
     public const string UsersManageRoles = "users.roles.manage";
@@ -52,6 +60,12 @@ internal static class Permissions
             AuditRead,
 #if (UseTenancy)
             OrganizationsRead,
+#endif
+#if (UseTenantDatabases)
+            OrganizationDatabasesManage,
+#endif
+#if (UseImpersonation)
+            UsersImpersonate,
 #endif
 #if (UseIdentity)
             UsersRead,

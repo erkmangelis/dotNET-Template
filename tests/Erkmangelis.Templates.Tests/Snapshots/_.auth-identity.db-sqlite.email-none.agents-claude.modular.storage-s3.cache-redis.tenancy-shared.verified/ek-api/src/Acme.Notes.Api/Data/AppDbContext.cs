@@ -26,9 +26,13 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
 
     public DbSet<Organization> Organizations => Set<Organization>();
 
+    public DbSet<OrganizationSettings> OrganizationSettings => Set<OrganizationSettings>();
+
     public DbSet<Membership> Memberships => Set<Membership>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    public DbSet<ImpersonationSession> ImpersonationSessions => Set<ImpersonationSession>();
 
     /// <summary>
     /// The organization this context reads and writes for, or null when none was named. The tenant

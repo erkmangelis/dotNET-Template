@@ -91,6 +91,9 @@ admin.MapAuditAdminEndpoints();
 #if (UseTenancy)
 admin.MapOrganizationAdminEndpoints();
 #endif
+#if (UseImpersonation)
+admin.MapImpersonationAdminEndpoints();
+#endif
 #if (UseJobs)
 admin.MapJobAdminEndpoints();
 #endif

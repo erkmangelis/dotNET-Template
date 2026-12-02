@@ -302,6 +302,10 @@ namespace Acme.Notes.Api.Data.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("DatabaseName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -325,6 +329,24 @@ namespace Acme.Notes.Api.Data.Migrations
                         .HasFilter("[PersonalOwnerId] IS NOT NULL");
 
                     b.ToTable("Organizations");
+                });
+
+            modelBuilder.Entity("Acme.Notes.Api.Features.Tenancy.OrganizationSettings", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("OrganizationId");
+
+                    b.ToTable("OrganizationSettings");
                 });
 
             modelBuilder.Entity("Acme.Notes.Api.Infrastructure.Idempotency.IdempotencyRecord", b =>
@@ -380,6 +402,15 @@ namespace Acme.Notes.Api.Data.Migrations
                     b.HasOne("Acme.Notes.Api.Features.Tenancy.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Acme.Notes.Api.Features.Tenancy.OrganizationSettings", b =>
+                {
+                    b.HasOne("Acme.Notes.Api.Features.Tenancy.Organization", null)
+                        .WithOne()
+                        .HasForeignKey("Acme.Notes.Api.Features.Tenancy.OrganizationSettings", "OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
