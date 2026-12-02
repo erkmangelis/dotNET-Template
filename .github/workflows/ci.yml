@@ -16,7 +16,7 @@ jobs:
   pack:
     name: Pack, tool tests and snapshot tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     outputs:
       matrix: ${{ steps.matrix.outputs.include }}
     steps:
@@ -40,7 +40,7 @@ jobs:
         run: dotnet run --project src/Erkmangelis.Ek -c Release --no-build -- matrix --github >> "$GITHUB_OUTPUT"
       - name: Pack released versions for the update tests
         run: |
-          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0; do
+          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0; do
             git worktree add "$RUNNER_TEMP/v$version" "v$version"
             dotnet pack "$RUNNER_TEMP/v$version/Erkmangelis.Templates.csproj" -c Release -o released
           done
@@ -104,6 +104,7 @@ jobs:
           - { from: 0.7.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hangfire, storage: none, documents: false, realtime: true, notifications: true, webhooks: true, messaging: none, tenancy: none, cache: none, monitoring: false, worker: false, aspire: false, agents: claude }
           - { from: 0.8.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hangfire, storage: s3, documents: true, realtime: false, notifications: true, webhooks: true, messaging: none, tenancy: none, cache: redis, monitoring: true, worker: false, aspire: false, agents: claude }
           - { from: 0.9.0, architecture: layered, auth: oidc, db: postgres, email: none, jobs: none, storage: none, documents: false, realtime: false, notifications: false, webhooks: false, messaging: rabbitmq, tenancy: none, cache: redis, monitoring: true, worker: false, aspire: true, agents: shared }
+          - { from: 0.10.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: s3, documents: false, realtime: false, notifications: true, webhooks: false, messaging: none, tenancy: shared, cache: none, monitoring: false, worker: false, aspire: false, agents: claude }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
