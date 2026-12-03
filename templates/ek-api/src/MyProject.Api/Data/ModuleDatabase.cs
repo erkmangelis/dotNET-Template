@@ -32,6 +32,7 @@ internal abstract class ModuleDbContextFactory<TContext>(string historyTable, Fu
         create(new DbContextOptionsBuilder<TContext>().UseAppDatabase(AppDbContextFactory.ConnectionString, historyTable).Options);
 }
 
+#if (UseNotifications || UseWebhooks)
 internal enum OutboxStatus
 {
     /// <summary>Waiting for its next attempt at <see cref="IOutboxItem.NextAttemptAt"/>.</summary>
@@ -138,3 +139,4 @@ internal static class Outbox
         item.LockedUntil = null;
     }
 }
+#endif
