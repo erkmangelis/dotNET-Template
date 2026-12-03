@@ -203,7 +203,7 @@
       "type": "choice",
       "default": "none",
       "question": "Charge organizations for plans (billing)?",
-      "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. 'stripe' and 'iyzico' add checkout, cancelling and signed webhooks that keep each organization's subscription in step. Needs --tenancy; ignored without it.",
+      "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. 'stripe' and 'iyzico' add checkout, cancelling and signed webhooks that keep each organization's subscription in step. Means --tenancy shared when --tenancy is none.",
       "choices": [
         {
           "value": "none",

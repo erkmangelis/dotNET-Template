@@ -51,14 +51,14 @@ limits by name.
 
 ## 1. One option with four values, and only with tenancy
 
-**The choice.** One option, `--billing none|plans|stripe|iyzico`. Billing needs `--tenancy`: the
-template ignores it without tenancy, and the catalog rule `billing-needs-tenancy` turns
-`--tenancy shared` on for `ek new`.
+**The choice.** One option, `--billing none|plans|stripe|iyzico`. Billing needs organizations, so
+`--billing` with `--tenancy none` means `--tenancy shared`, in `dotnet new` (computed symbols) and in
+`ek` (the catalog rule `billing-needs-tenancy`) alike.
 
 ```json
 // .template.config/template.json (computed symbols)
-"UseBilling": { "type": "computed", "value": "(billing != \"none\" && tenancy != \"none\")" },
-"UseBillingProvider": { "type": "computed", "value": "((billing == \"stripe\" && tenancy != \"none\") || (billing == \"iyzico\" && tenancy != \"none\"))" }
+"UseTenancy": { "type": "computed", "value": "(tenancy != \"none\" || billing != \"none\")" },
+"UseBilling": { "type": "computed", "value": "(billing != \"none\")" }
 ```
 
 **Why.** Plans and payment are not independent choices: a provider without plans makes no sense, and
@@ -80,8 +80,11 @@ who pays for themselves has a personal organization (R10a), so "per user" plans 
 | Both providers in one project | one template output | two webhook paths, two sets of tests, for a rare need |
 | Billing per user | simpler for B2C | B2B is the template's target; personal organizations already cover B2C |
 
-**Trade-offs.** Like `--messaging` with tenant databases (R10b), the option is silently ignored
-without tenancy in `dotnet new`. `ek` explains it through the rule; the README says it too.
+**Trade-offs.** Every symbol that asks "is tenancy on?" must also ask about billing, as the ones
+that ask "is sign-in on?" already ask about notifications and tenancy. The first build ignored
+`--billing` without tenancy instead; `ek`'s test that the CLI rules and the template agree on the
+effective options caught the mismatch, because the rule's fallback turns tenancy on. Turning on
+what an option needs is also kinder than silently dropping what was asked for.
 
 ## 2. Plans live in configuration, not the database
 

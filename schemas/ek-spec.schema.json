@@ -143,7 +143,7 @@
           "default": "none"
         },
         "billing": {
-          "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. \u0027stripe\u0027 and \u0027iyzico\u0027 add checkout, cancelling and signed webhooks that keep each organization\u0027s subscription in step. Needs --tenancy; ignored without it.",
+          "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. \u0027stripe\u0027 and \u0027iyzico\u0027 add checkout, cancelling and signed webhooks that keep each organization\u0027s subscription in step. Means --tenancy shared when --tenancy is none.",
           "enum": [
             "none",
             "plans",

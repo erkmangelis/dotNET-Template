@@ -8,8 +8,8 @@ R10c, plans, entitlements and billing: the third of four parts of R10 (Tenancy a
 
 ### Added
 
-- `--billing none|plans|stripe|iyzico` (needs `--tenancy`; ignored without it, and the catalog rule
-  `billing-needs-tenancy` turns on `--tenancy shared` in `ek`). Plans come from `Billing:Plans` in
+- `--billing none|plans|stripe|iyzico` (means `--tenancy shared`, and so local accounts and
+  PostgreSQL, when those are `none`; catalog rule `billing-needs-tenancy`). Plans come from `Billing:Plans` in
   configuration, each with a name, the features it includes (`PlanFeatures`) and limits per meter
   (`Meters`); unknown names stop the app at startup. Organizations without a subscription are on
   `Billing:DefaultPlan`. `GET /v1/billing/plans` lists them anonymously; `GET
@@ -40,7 +40,8 @@ R10c, plans, entitlements and billing: the third of four parts of R10 (Tenancy a
 - `STRIPE_*` and `IYZICO_*` settings in `compose.yaml` and `.env.example`;
   [docs/billing.md](templates/ek-api/docs/billing.md) in generated projects, with sandbox steps.
 - The `saas-api` preset now includes `--billing stripe`.
-- Snapshot scenarios for each billing mode and for billing without tenancy; acceptance leftover checks
+- Snapshot scenarios for each billing mode, and one proving `--billing` alone gives the
+  tenancy-shared output; acceptance leftover checks
   for billing, Stripe and iyzico code; a CI update test from 0.11.0.
 - Learning doc [r10c-plans-entitlements-billing.md](docs/learning/r10c-plans-entitlements-billing.md).
 

@@ -130,7 +130,7 @@
     "billing": {
       "type": "parameter",
       "datatype": "choice",
-      "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. 'stripe' and 'iyzico' add checkout, cancelling and signed webhooks that keep each organization's subscription in step. Needs --tenancy; ignored without it.",
+      "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. 'stripe' and 'iyzico' add checkout, cancelling and signed webhooks that keep each organization's subscription in step. Means --tenancy shared when --tenancy is none.",
       "choices": [
         { "choice": "none", "description": "No plans: every organization may do everything." },
         { "choice": "plans", "description": "Plans, entitlements, quotas and usage metering; platform admins assign plans (invoiced customers, no payment provider)." },
@@ -197,11 +197,11 @@
     },
     "UseAuth": {
       "type": "computed",
-      "value": "(auth != \"none\" || notifications || tenancy != \"none\")"
+      "value": "(auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\")"
     },
     "UseIdentity": {
       "type": "computed",
-      "value": "(auth == \"identity\" || auth == \"external\" || (auth == \"none\" && notifications) || (auth == \"none\" && tenancy != \"none\"))"
+      "value": "(auth == \"identity\" || auth == \"external\" || (auth == \"none\" && notifications) || (auth == \"none\" && tenancy != \"none\") || (auth == \"none\" && billing != \"none\"))"
     },
     "UseExternal": {
       "type": "computed",
@@ -213,7 +213,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -225,7 +225,7 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")"
     },
     "UseJobs": {
       "type": "computed",
@@ -273,7 +273,7 @@
     },
     "UseTenancy": {
       "type": "computed",
-      "value": "(tenancy != \"none\")"
+      "value": "(tenancy != \"none\" || billing != \"none\")"
     },
     "UseTenantDatabases": {
       "type": "computed",
@@ -281,23 +281,23 @@
     },
     "UseImpersonation": {
       "type": "computed",
-      "value": "(tenancy != \"none\" && auth != \"oidc\")"
+      "value": "((tenancy != \"none\" && auth != \"oidc\") || (billing != \"none\" && auth != \"oidc\"))"
     },
     "UseBilling": {
       "type": "computed",
-      "value": "(billing != \"none\" && tenancy != \"none\")"
+      "value": "(billing != \"none\")"
     },
     "UseStripe": {
       "type": "computed",
-      "value": "(billing == \"stripe\" && tenancy != \"none\")"
+      "value": "(billing == \"stripe\")"
     },
     "UseIyzico": {
       "type": "computed",
-      "value": "(billing == \"iyzico\" && tenancy != \"none\")"
+      "value": "(billing == \"iyzico\")"
     },
     "UseBillingProvider": {
       "type": "computed",
-      "value": "((billing == \"stripe\" && tenancy != \"none\") || (billing == \"iyzico\" && tenancy != \"none\"))"
+      "value": "(billing == \"stripe\" || billing == \"iyzico\")"
     },
     "UseCache": {
       "type": "computed",

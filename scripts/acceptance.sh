@@ -68,12 +68,12 @@ OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --job
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Notifications belong to users, so --notifications true means local accounts when --auth is none.
 if [[ "$NOTIFICATIONS" == true && "$AUTH" == none ]]; then AUTH=identity; fi
+# Plans belong to organizations, so --billing means --tenancy shared when --tenancy is none.
+if [[ "$BILLING" != none && "$TENANCY" == none ]]; then TENANCY=shared; fi
 # Organizations are made of users, so --tenancy shared means local accounts when --auth is none.
 if [[ "$TENANCY" != none && "$AUTH" == none ]]; then AUTH=identity; fi
 # Wolverine keeps one outbox, so --tenancy database means no messaging.
 if [[ "$TENANCY" == database ]]; then MESSAGING=none; fi
-# Plans belong to organizations, so billing needs tenancy.
-if [[ "$TENANCY" == none ]]; then BILLING=none; fi
 # Every sign-in mode stores users' data, Hangfire stores jobs, file storage keeps file records and
 # notifications and webhooks keep their own tables and messaging keeps its outbox and inbox, so each of
 # them turns PostgreSQL on when --db is none.
