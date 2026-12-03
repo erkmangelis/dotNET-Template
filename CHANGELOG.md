@@ -49,9 +49,6 @@ R10c, plans, entitlements and billing: the third of four parts of R10 (Tenancy a
 
 - `docs/tenancy.md` points at billing when it is on; `docs/database.md` describes module bundles
   without naming each feature.
-
-### Changed
-
 - `ek matrix` skips whole branches of combinations a rule already rules out and counts pairs with
   arrays, so it takes seconds, not many minutes, now that `--billing` makes 16 million combinations.
   The matrix it picks is the same.
