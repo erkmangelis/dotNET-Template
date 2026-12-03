@@ -200,7 +200,13 @@ if [[ "$NOTIFICATIONS" == false ]]; then
   [[ ! -e src/$NAME.Api/Features/Notifications && ! -e docs/notifications.md ]] || fail "notification folders left with --notifications false"
 fi
 if [[ "$WEBHOOKS" == false ]]; then
-  leftover 'WebhooksDbContext|StandardWebhooks|webhook-signature|whsec_|/v1/webhooks' "webhook code or settings left with --webhooks false"
+  if [[ "$BILLING" == stripe ]]; then
+    # Stripe's signing secrets start with whsec_ too; the other names still catch webhook leftovers there.
+    leftover 'WebhooksDbContext|StandardWebhooks|webhook-signature|/v1/webhooks' "webhook code or settings left with --webhooks false"
+    leftover 'whsec_' "webhook code or settings left with --webhooks false" ':!.env.example' ':!docs/billing.md' ':!**/*Stripe*'
+  else
+    leftover 'WebhooksDbContext|StandardWebhooks|webhook-signature|whsec_|/v1/webhooks' "webhook code or settings left with --webhooks false"
+  fi
   [[ ! -e src/$NAME.Api/Features/Webhooks && ! -e docs/webhooks.md ]] || fail "webhook folders left with --webhooks false"
 fi
 if [[ "$REALTIME" == false && "$WEBHOOKS" == false ]]; then

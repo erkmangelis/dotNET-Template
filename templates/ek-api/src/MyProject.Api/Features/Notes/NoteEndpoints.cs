@@ -159,6 +159,10 @@ internal static class NoteEndpoints
         if (!await store.TryAddAsync(note, cancellationToken))
         {
 #if (UseBilling)
+#if (UseMessaging)
+            // End the transaction first: on SQLite it holds the only write lock the release needs.
+            await transaction.RollbackAsync(cancellationToken);
+#endif
             await entitlements.ReleaseAsync(Meters.Notes, 1, cancellationToken);
 #endif
             return DuplicateTitle();
