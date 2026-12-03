@@ -16,7 +16,8 @@ jobs:
   pack:
     name: Pack, tool tests and snapshot tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The tool tests generate a project per option value and preset; each new option adds minutes.
+    timeout-minutes: 75
     outputs:
       matrix: ${{ steps.matrix.outputs.include }}
     steps:
