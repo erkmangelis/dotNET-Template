@@ -12,6 +12,9 @@ global using MyProject.Api.Features.Audit;
 #if (UseAuth)
 global using MyProject.Api.Features.Auth;
 #endif
+#if (UseBilling)
+global using MyProject.Api.Features.Billing;
+#endif
 #if (UseStorage)
 global using MyProject.Api.Features.Files;
 #endif
@@ -44,7 +47,7 @@ global using MyProject.Api.Infrastructure.Documents;
 #if (UseSmtp)
 global using MyProject.Api.Infrastructure.Email;
 #endif
-#if (UseNotifications || UseWebhooks)
+#if (UseNotifications || UseWebhooks || UseBillingProvider)
 global using MyProject.Api.Infrastructure.Http;
 #endif
 global using MyProject.Api.Infrastructure.Idempotency;

@@ -13,7 +13,7 @@ namespace MyProject.Api.Data;
 /// </summary>
 internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
-#if (UseNotifications || UseWebhooks)
+#if (UseNotifications || UseWebhooks || UseBilling)
     /// <summary>The connection string design-time contexts use; feature contexts share it.</summary>
     public static string ConnectionString => Environment.GetEnvironmentVariable("ConnectionStrings__Default")
 #if (UsePostgres)

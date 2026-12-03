@@ -32,7 +32,8 @@ COPY --from=bundle /app/efbundle* /app/
 # The database file lives on the app-data volume; the volume takes this folder's owner.
 RUN mkdir /data && chown $APP_UID /data
 USER $APP_UID
-ENTRYPOINT ["/bin/sh", "-c", "/app/efbundle && /app/efbundle-webhooks"]
+# The app's bundle first, then each feature's; the first that fails stops the rest.
+ENTRYPOINT ["/bin/sh", "-c", "for bundle in /app/efbundle /app/efbundle-*; do \"$bundle\" || exit 1; done"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app

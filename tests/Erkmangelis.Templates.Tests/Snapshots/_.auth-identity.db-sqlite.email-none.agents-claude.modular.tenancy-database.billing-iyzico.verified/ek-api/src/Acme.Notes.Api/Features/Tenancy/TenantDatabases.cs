@@ -1,0 +1,268 @@
+﻿using System.Collections.Concurrent;
+using System.Data.Common;
+using System.Text;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Options;
+
+namespace Acme.Notes.Api.Features.Tenancy;
+
+/// <summary>One of the app's databases: the main one, or an organization's own.</summary>
+/// <param name="Name">The organization's database name, or null for the main database.</param>
+internal sealed record TenantDatabase(string? Name)
+{
+    /// <summary>The app's database: accounts, organizations, settings, and the data of organizations without one of their own.</summary>
+    public static readonly TenantDatabase Main = new((string?)null);
+}
+
+/// <summary>A database of one organization and how far its migrations are.</summary>
+/// <param name="OrganizationId">The organization.</param>
+/// <param name="Database">Its database's name.</param>
+/// <param name="Applied">Migrations applied to it.</param>
+/// <param name="Pending">Migrations it still needs, oldest first.</param>
+/// <param name="Error">Why it could not be read or migrated, or null.</param>
+public sealed record TenantDatabaseStatus(Guid OrganizationId, string Database, int Applied, string[] Pending, string? Error);
+
+/// <summary>
+/// The databases of organizations that have their own. The main database (<c>ConnectionStrings:Default</c>)
+/// keeps accounts, organizations, memberships and settings, which decide where everything else goes;
+/// an organization's notes, files, audit history and idempotency records live in its database. Each
+/// one sits on the server of <c>ConnectionStrings:Tenants</c>, or of the main database when that is
+/// not set, and has every migration the main one has. See docs/tenancy.md.
+/// </summary>
+internal sealed partial class TenantDatabases(
+    IOptions<DatabaseOptions> options,
+    IConfiguration configuration,
+    IServiceScopeFactory scopes,
+    ILogger<TenantDatabases> logger)
+{
+    /// <summary>The connection string of the server that holds organizations' databases.</summary>
+    public const string ConnectionStringName = "Tenants";
+
+    // An organization's database never changes, so a lookup stays right for the life of the process.
+    private readonly ConcurrentDictionary<Guid, TenantDatabase> _byOrganization = new();
+
+    private string MainConnectionString => options.Value.ConnectionString!;
+
+    private string ServerConnectionString => configuration.GetConnectionString(ConnectionStringName) is { Length: > 0 } server ? server : MainConnectionString;
+
+    /// <summary>The name of a new organization's database: the main database's name and the organization's id.</summary>
+    public string NameFor(Guid organizationId) => $"{Prefix()}_{organizationId:N}";
+
+    /// <summary>The connection string of <paramref name="database"/>.</summary>
+    public string ConnectionStringFor(TenantDatabase database)
+    {
+        if (database.Name is not { } name)
+        {
+            return MainConnectionString;
+        }
+
+        // A file next to the server's (or main) database file.
+        var server = new SqliteConnectionStringBuilder(ServerConnectionString);
+        var directory = Path.GetDirectoryName(Path.GetFullPath(server.DataSource)) ?? ".";
+        return new SqliteConnectionStringBuilder(ServerConnectionString) { DataSource = Path.Combine(directory, $"{name}.db") }.ConnectionString;
+    }
+
+    /// <summary>The database of <paramref name="organizationId"/>. An organization that does not exist has none of its own.</summary>
+    public async ValueTask<TenantDatabase> ForOrganizationAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        if (_byOrganization.TryGetValue(organizationId, out var known))
+        {
+            return known;
+        }
+
+        // A scope of its own, with no organization, so the lookup reads the main database.
+        await using var scope = scopes.CreateAsyncScope();
+        var found = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.AsNoTracking()
+            .Where(organization => organization.Id == organizationId)
+            .Select(organization => new { organization.DatabaseName })
+            .FirstOrDefaultAsync(cancellationToken);
+        return Remember(organizationId, found?.DatabaseName, found is not null);
+    }
+
+    /// <summary>The same as <see cref="ForOrganizationAsync"/>, for code that opens a connection synchronously.</summary>
+    public TenantDatabase ForOrganization(Guid organizationId)
+    {
+        if (_byOrganization.TryGetValue(organizationId, out var known))
+        {
+            return known;
+        }
+
+        using var scope = scopes.CreateScope();
+        var found = scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.AsNoTracking()
+            .Where(organization => organization.Id == organizationId)
+            .Select(organization => new { organization.DatabaseName })
+            .FirstOrDefault();
+        return Remember(organizationId, found?.DatabaseName, found is not null);
+    }
+
+    /// <summary>
+    /// Creates an organization's database if it does not exist, and applies every migration it lacks.
+    /// Safe to repeat: the app does it for each organization at startup when <c>Database:MigrateOnStartup</c> is on.
+    /// </summary>
+    public async Task MigrateAsync(TenantDatabase database, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await Open(scope.ServiceProvider, database).Database.MigrateAsync(cancellationToken);
+    }
+
+    /// <summary>Migrates every organization's database, one after another. One that fails does not stop the others.</summary>
+    public async Task<IReadOnlyList<TenantDatabaseStatus>> MigrateAllAsync(CancellationToken cancellationToken)
+    {
+        foreach (var (organizationId, name) in await DedicatedAsync(cancellationToken))
+        {
+            try
+            {
+                await MigrateAsync(new TenantDatabase(name), cancellationToken);
+            }
+            catch (DbException exception)
+            {
+                LogMigrationFailed(logger, organizationId, exception);
+            }
+        }
+
+        return await StatusAsync(cancellationToken);
+    }
+
+    /// <summary>Every organization's database and its migrations.</summary>
+    public async Task<IReadOnlyList<TenantDatabaseStatus>> StatusAsync(CancellationToken cancellationToken)
+    {
+        var statuses = new List<TenantDatabaseStatus>();
+        foreach (var (organizationId, name) in await DedicatedAsync(cancellationToken))
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = Open(scope.ServiceProvider, new TenantDatabase(name));
+            try
+            {
+                var applied = await db.Database.GetAppliedMigrationsAsync(cancellationToken);
+                var pending = await db.Database.GetPendingMigrationsAsync(cancellationToken);
+                statuses.Add(new TenantDatabaseStatus(organizationId, name, applied.Count(), [.. pending], null));
+            }
+            catch (DbException exception)
+            {
+                LogUnreachable(logger, organizationId, exception);
+                statuses.Add(new TenantDatabaseStatus(organizationId, name, 0, [], "The database could not be reached. See the logs."));
+            }
+        }
+
+        return statuses;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> once for each database, the main one first, each in a scope of its
+    /// own whose <see cref="AppDbContext"/> talks to that database. For work that serves every
+    /// organization at once, such as cleanup: inside, turn the tenant filter off by name as usual.
+    /// </summary>
+    public async Task<List<T>> ForEachDatabaseAsync<T>(Func<IServiceProvider, CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+    {
+        List<TenantDatabase> databases = [TenantDatabase.Main, .. (await DedicatedAsync(cancellationToken)).Select(row => new TenantDatabase(row.Name))];
+        var results = new List<T>(databases.Count);
+        foreach (var database in databases)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            Open(scope.ServiceProvider, database);
+            results.Add(await work(scope.ServiceProvider, cancellationToken));
+        }
+
+        return results;
+    }
+
+    /// <summary>Points the scope, and its <see cref="AppDbContext"/>, at <paramref name="database"/>.</summary>
+    private AppDbContext Open(IServiceProvider services, TenantDatabase database)
+    {
+        services.GetRequiredService<TenantContext>().UseDatabase(database);
+        var db = services.GetRequiredService<AppDbContext>();
+        db.Database.SetConnectionString(ConnectionStringFor(database));
+        return db;
+    }
+
+    private async Task<List<(Guid OrganizationId, string Name)>> DedicatedAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var rows = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.AsNoTracking()
+            .Where(organization => organization.DatabaseName != null)
+            .OrderBy(organization => organization.CreatedAt).ThenBy(organization => organization.Id)
+            .Select(organization => new { organization.Id, organization.DatabaseName })
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(row => (row.Id, row.DatabaseName!))];
+    }
+
+    private TenantDatabase Remember(Guid organizationId, string? name, bool exists)
+    {
+        var database = name is null ? TenantDatabase.Main : new TenantDatabase(name);
+        // An id no organization has yet is not remembered: it may be one that is being made.
+        return exists ? _byOrganization.GetOrAdd(organizationId, database) : database;
+    }
+
+    /// <summary>The main database's name, cut to letters, digits and underscores, short enough for every server's name limit.</summary>
+    private string Prefix()
+    {
+        var main = Path.GetFileNameWithoutExtension(new SqliteConnectionStringBuilder(MainConnectionString).DataSource);
+        var prefix = new StringBuilder();
+        foreach (var character in (main ?? "app").ToLowerInvariant())
+        {
+            if (prefix.Length == 24)
+            {
+                break;
+            }
+
+            prefix.Append(char.IsAsciiLetterOrDigit(character) ? character : '_');
+        }
+
+        return prefix.Length == 0 ? "app" : prefix.ToString();
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not migrate the database of organization {OrganizationId}")]
+    private static partial void LogMigrationFailed(ILogger logger, Guid organizationId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the migrations of organization {OrganizationId}'s database")]
+    private static partial void LogUnreachable(ILogger logger, Guid organizationId, Exception exception);
+}
+
+/// <summary>
+/// Sends an <see cref="AppDbContext"/> to the database of the organization its scope works for, as
+/// each connection opens. Code never picks a database: naming the organization
+/// (<see cref="TenantContext.Enter"/>) is enough, in a request or a job. Until a scope names one, its
+/// context talks to the main database, which is where the organization is looked up.
+/// </summary>
+internal sealed class TenantConnectionInterceptor(TenantDatabases databases) : DbConnectionInterceptor
+{
+    public override InterceptionResult ConnectionOpening(DbConnection connection, ConnectionEventData eventData, InterceptionResult result)
+    {
+        if (eventData.Context is AppDbContext { Tenant: var tenant } context)
+        {
+            Route(context, tenant.Database ?? (tenant.OrganizationId is { } organizationId ? databases.ForOrganization(organizationId) : null));
+        }
+
+        return result;
+    }
+
+    public override async ValueTask<InterceptionResult> ConnectionOpeningAsync(
+        DbConnection connection,
+        ConnectionEventData eventData,
+        InterceptionResult result,
+        CancellationToken cancellationToken = default)
+    {
+        if (eventData.Context is AppDbContext { Tenant: var tenant } context)
+        {
+            Route(context, tenant.Database ?? (tenant.OrganizationId is { } organizationId ? await databases.ForOrganizationAsync(organizationId, cancellationToken) : null));
+        }
+
+        return result;
+    }
+
+    private void Route(AppDbContext context, TenantDatabase? database)
+    {
+        if (database is null)
+        {
+            return;
+        }
+
+        var target = databases.ConnectionStringFor(database);
+        if (!string.Equals(context.Database.GetConnectionString(), target, StringComparison.Ordinal))
+        {
+            context.Database.SetConnectionString(target);
+        }
+    }
+}

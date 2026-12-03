@@ -260,6 +260,36 @@ public sealed partial class TemplateSnapshotTests
             "--tenancy shared --auth none --db none");
     }
 
+    /// <summary><c>--billing</c>, each mode, with the tenancy, database and jobs code it changes.</summary>
+    public static TheoryData<string, string, string, string, string> BillingCombinations => new()
+    {
+        { "stripe", "postgres", "compact", "hosted", "shared" },
+        { "iyzico", "sqlite", "modular", "none", "database" },
+        { "plans", "sqlserver", "layered", "hangfire", "shared" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BillingCombinations))]
+    public Task Billing_matches_its_snapshots(string billing, string db, string architecture, string jobs, string tenancy) =>
+        VerifyAsync(
+            Scenario("identity", db, "none", "claude", jobs) + (architecture == "compact" ? "" : $".{architecture}")
+                + $".tenancy-{tenancy}.billing-{billing}",
+            "identity", db, "none", "claude", jobs, architecture: architecture, tenancy: tenancy, billing: billing);
+
+    [Fact]
+    public void Billing_without_tenancy_generates_the_same_output()
+    {
+        // A plan belongs to an organization, so the template ignores --billing without --tenancy.
+        AssertSameFiles(
+            SnapshotFiles(Scenario("identity", "postgres", "none", "claude")),
+            SnapshotFiles(Scenario("identity", "postgres", "none", "claude") + ".billing-stripe-without-tenancy"),
+            "--billing stripe --tenancy none");
+    }
+
+    [Fact]
+    public Task Billing_without_tenancy_matches_its_snapshot() =>
+        VerifyAsync(Scenario("identity", "postgres", "none", "claude") + ".billing-stripe-without-tenancy", "identity", "postgres", "none", "claude", billing: "stripe");
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -298,14 +328,15 @@ public sealed partial class TemplateSnapshotTests
         bool monitoring = false,
         string architecture = "compact",
         string messaging = "none",
-        string tenancy = "none")
+        string tenancy = "none",
+        string billing = "none")
     {
         string[] templateArgs =
         [
             "--architecture", architecture, "--auth", auth, "--db", db, "--email", email, "--jobs", jobs,
             "--storage", storage, "--documents", documents ? "true" : "false",
             "--realtime", realtime ? "true" : "false", "--notifications", notifications ? "true" : "false", "--webhooks", webhooks ? "true" : "false",
-            "--messaging", messaging, "--tenancy", tenancy,
+            "--messaging", messaging, "--tenancy", tenancy, "--billing", billing,
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
             "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false", "--agents", agents,
         ];

@@ -99,4 +99,18 @@
   <data name="NoteDuplicateTitleDetail" xml:space="preserve">
     <value>Bu başlıkla bir not zaten var.</value>
   </data>
+  <!--#if (UseBilling) -->
+  <data name="PlanFeatureTitle" xml:space="preserve">
+    <value>Planınızda yok</value>
+  </data>
+  <data name="PlanFeatureDetail" xml:space="preserve">
+    <value>Bu organizasyonun planı {0} özelliğini içermiyor. Kullanmak için planı yükseltin.</value>
+  </data>
+  <data name="PlanLimitTitle" xml:space="preserve">
+    <value>Plan sınırına ulaşıldı</value>
+  </data>
+  <data name="PlanLimitDetail" xml:space="preserve">
+    <value>Bu organizasyon planının {0} {1} sınırına ulaştı. Daha fazlası için planı yükseltin.</value>
+  </data>
+  <!--#endif -->
 </root>

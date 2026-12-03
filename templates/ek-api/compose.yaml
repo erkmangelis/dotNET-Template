@@ -53,6 +53,20 @@ services:
       Files__Scanning__Enabled: ${FILES_SCANNING:-false}
       Files__Scanning__Host: clamav
 #endif
+#if (UseStripe)
+      Billing__Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Billing__Stripe__WebhookSecrets__0: ${STRIPE_WEBHOOK_SECRET:-}
+      Billing__Stripe__SuccessUrl: ${STRIPE_SUCCESS_URL:-https://localhost/billing/success?session={CHECKOUT_SESSION_ID}}
+      Billing__Stripe__CancelUrl: ${STRIPE_CANCEL_URL:-https://localhost/billing}
+      Billing__Stripe__PortalReturnUrl: ${STRIPE_PORTAL_RETURN_URL:-https://localhost/billing}
+#elif (UseIyzico)
+      Billing__Iyzico__ApiKey: ${IYZICO_API_KEY:-}
+      Billing__Iyzico__SecretKey: ${IYZICO_SECRET_KEY:-}
+      Billing__Iyzico__MerchantId: ${IYZICO_MERCHANT_ID:-}
+      Billing__Iyzico__BaseUrl: ${IYZICO_BASE_URL:-https://api.iyzipay.com}
+      Billing__Iyzico__CallbackUrl: ${IYZICO_CALLBACK_URL:-https://localhost/v1/billing/iyzico/callback}
+      Billing__Iyzico__ReturnUrl: ${IYZICO_RETURN_URL:-https://localhost/billing}
+#endif
 #if (UseRedis)
       ConnectionStrings__Cache: cache:6379,password=${CACHE_PASSWORD:?set CACHE_PASSWORD in .env}
 #endif

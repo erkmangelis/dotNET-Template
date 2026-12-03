@@ -108,4 +108,18 @@
   <data name="NoteDuplicateTitleDetail" xml:space="preserve">
     <value>A note with this title already exists.</value>
   </data>
+  <!--#if (UseBilling) -->
+  <data name="PlanFeatureTitle" xml:space="preserve">
+    <value>Not in your plan</value>
+  </data>
+  <data name="PlanFeatureDetail" xml:space="preserve">
+    <value>This organization's plan does not include {0}. Upgrade the plan to use it.</value>
+  </data>
+  <data name="PlanLimitTitle" xml:space="preserve">
+    <value>Plan limit reached</value>
+  </data>
+  <data name="PlanLimitDetail" xml:space="preserve">
+    <value>This organization reached its plan's limit of {0} {1}. Upgrade the plan for more.</value>
+  </data>
+  <!--#endif -->
 </root>

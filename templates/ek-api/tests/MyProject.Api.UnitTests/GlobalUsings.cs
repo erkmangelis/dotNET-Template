@@ -9,6 +9,9 @@ global using MyProject.Api.Data;
 global using MyProject.Api.Features.ApiKeys;
 global using MyProject.Api.Features.Auth;
 #endif
+#if (UseBilling)
+global using MyProject.Api.Features.Billing;
+#endif
 #if (UseStorage)
 global using MyProject.Api.Features.Files;
 #endif

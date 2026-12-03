@@ -199,6 +199,31 @@
       ]
     },
     {
+      "name": "billing",
+      "type": "choice",
+      "default": "none",
+      "question": "Charge organizations for plans (billing)?",
+      "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. 'stripe' and 'iyzico' add checkout, cancelling and signed webhooks that keep each organization's subscription in step. Needs --tenancy; ignored without it.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "No plans: every organization may do everything."
+        },
+        {
+          "value": "plans",
+          "description": "Plans, entitlements, quotas and usage metering; platform admins assign plans (invoiced customers, no payment provider)."
+        },
+        {
+          "value": "stripe",
+          "description": "Everything in 'plans', with Stripe Checkout, the Stripe customer portal and Stripe webhooks."
+        },
+        {
+          "value": "iyzico",
+          "description": "Everything in 'plans', with iyzico subscriptions: the hosted checkout form, cancelling and subscription notifications."
+        }
+      ]
+    },
+    {
       "name": "cache",
       "type": "choice",
       "default": "none",
@@ -432,6 +457,26 @@
         "messaging": "none"
       },
       "reason": "Wolverine keeps its outbox and inbox in one database, and with a database per organization the changes it must commit with live in many."
+    },
+    {
+      "id": "billing-needs-tenancy",
+      "when": {
+        "billing": [
+          "plans",
+          "stripe",
+          "iyzico"
+        ]
+      },
+      "requires": {
+        "tenancy": [
+          "shared",
+          "database"
+        ]
+      },
+      "fallback": {
+        "tenancy": "shared"
+      },
+      "reason": "A plan belongs to an organization: billing charges the organization, and its limits count the organization's usage."
     }
   ]
 }

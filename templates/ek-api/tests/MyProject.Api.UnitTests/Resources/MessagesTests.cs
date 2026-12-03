@@ -52,6 +52,16 @@ public sealed class MessagesTests
         Assert.Equal("Page alanı 1 ile 100 arasında olmalıdır.", translated);
     }
 
+#if (UseBilling)
+    [Fact]
+    public void A_plan_limit_is_translated_with_its_values()
+    {
+        var translated = InCulture("tr", () => Messages.Translate(PlanProblems.LimitReached(Meters.Notes, 2).ProblemDetails.Detail!));
+
+        Assert.Equal("Bu organizasyon planının 2 notes sınırına ulaştı. Daha fazlası için planı yükseltin.", translated);
+    }
+
+#endif
     [Theory]
     [InlineData("en")]
     [InlineData("tr")]

@@ -28,6 +28,9 @@ builder.Services.AddApiKeys();
 #if (UseTenancy)
 builder.Services.AddTenancy();
 #endif
+#if (UseBilling)
+builder.AddBilling();
+#endif
 #if (UseAppEvents)
 builder.Services.AddScoped<AppEvents>();
 #endif
@@ -84,12 +87,18 @@ v1.MapProfileEndpoints();
 #if (UseTenancy)
 v1.MapOrganizationEndpoints();
 #endif
+#if (UseBilling)
+v1.MapBillingEndpoints();
+#endif
 
 var admin = v1.MapGroup("/admin").WithTags("Admin");
 admin.MapNoteAdminEndpoints();
 admin.MapAuditAdminEndpoints();
 #if (UseTenancy)
 admin.MapOrganizationAdminEndpoints();
+#endif
+#if (UseBilling)
+admin.MapBillingAdminEndpoints();
 #endif
 #if (UseImpersonation)
 admin.MapImpersonationAdminEndpoints();

@@ -24,12 +24,12 @@
 #   scripts/acceptance.sh --auth none|identity|external|oidc --db none|postgres|sqlserver|sqlite \
 #       --email none|smtp --jobs none|hosted|hangfire --storage none|s3 --documents false|true \
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
-#       --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
+#       --billing none|plans|stripe|iyzico --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
 #       --agents none|shared|claude [--package path/to/Erkmangelis.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Erkmangelis.Templates.*.nupkg]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -44,6 +44,7 @@ while [[ $# -gt 0 ]]; do
     --webhooks) WEBHOOKS="$2"; shift 2 ;;
     --messaging) MESSAGING="$2"; shift 2 ;;
     --tenancy) TENANCY="$2"; shift 2 ;;
+    --billing) BILLING="$2"; shift 2 ;;
     --cache) CACHE="$2"; shift 2 ;;
     --monitoring) MONITORING="$2"; shift 2 ;;
     --worker) WORKER="$2"; shift 2 ;;
@@ -63,7 +64,7 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Notifications belong to users, so --notifications true means local accounts when --auth is none.
 if [[ "$NOTIFICATIONS" == true && "$AUTH" == none ]]; then AUTH=identity; fi
@@ -71,6 +72,8 @@ if [[ "$NOTIFICATIONS" == true && "$AUTH" == none ]]; then AUTH=identity; fi
 if [[ "$TENANCY" != none && "$AUTH" == none ]]; then AUTH=identity; fi
 # Wolverine keeps one outbox, so --tenancy database means no messaging.
 if [[ "$TENANCY" == database ]]; then MESSAGING=none; fi
+# Plans belong to organizations, so billing needs tenancy.
+if [[ "$TENANCY" == none ]]; then BILLING=none; fi
 # Every sign-in mode stores users' data, Hangfire stores jobs, file storage keeps file records and
 # notifications and webhooks keep their own tables and messaging keeps its outbox and inbox, so each of
 # them turns PostgreSQL on when --db is none.
@@ -109,7 +112,7 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
     if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
@@ -204,7 +207,10 @@ if [[ "$REALTIME" == false && "$WEBHOOKS" == false ]]; then
   leftover 'IAppEventSink|AppEvents' "app event code left without real-time or webhooks"
 fi
 if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false ]]; then
-  leftover 'ModuleDatabase|IOutboxItem' "module database code left without notifications or webhooks"
+  leftover 'IOutboxItem' "outbox code left without notifications or webhooks"
+fi
+if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$BILLING" == none ]]; then
+  leftover 'ModuleDatabase|efbundle-' "module database code left without notifications, webhooks or billing"
 fi
 case "$ARCHITECTURE" in
   compact)
@@ -230,6 +236,17 @@ if [[ "$TENANCY" != database ]]; then
 fi
 if [[ "$TENANCY" == none || "$AUTH" == oidc ]]; then
   leftover 'impersonat|AllowSupportAccess|SupportAccess' "support impersonation code left with --tenancy $TENANCY --auth $AUTH" ':!docs/tenancy.md'
+fi
+if [[ "$BILLING" == none ]]; then
+  # The tenancy guide mentions plans as a template option; the webhooks guide uses billing as an example.
+  leftover 'BillingDbContext|Entitlements|PlanCatalog|RequireEntitlement|/v1/billing|Billing:|Billing__|billing\.manage|PlanGroupPrefix' "billing code or settings left with --billing none" ':!docs/tenancy.md' ':!docs/webhooks.md'
+  [[ ! -e src/$NAME.Api/Features/Billing && ! -e docs/billing.md ]] || fail "billing folders left with --billing none"
+fi
+if [[ "$BILLING" != stripe ]]; then
+  leftover 'StripeBilling|Billing:Stripe|Billing__Stripe|STRIPE_|api\.stripe\.com' "Stripe code or settings left with --billing $BILLING"
+fi
+if [[ "$BILLING" != iyzico ]]; then
+  leftover 'IyzicoBilling|Billing:Iyzico|Billing__Iyzico|IYZICO_|iyzipay' "iyzico code or settings left with --billing $BILLING"
 fi
 if [[ "$CACHE" == none ]]; then
   leftover 'HybridCache|NoteCache|OutputCach|CacheOutput|Caching:|Valkey|CACHE_PASSWORD' "caching code or settings left with --cache none"
@@ -261,6 +278,7 @@ grep -q "\"architecture\": \"$ARCHITECTURE\"" template-origin.json && grep -q "\
   && grep -q "\"storage\": \"$STORAGE\"" template-origin.json && grep -q "\"documents\": $DOCUMENTS" template-origin.json \
   && grep -q "\"realtime\": $REALTIME" template-origin.json && grep -q "\"notifications\": $NOTIFICATIONS" template-origin.json \
   && grep -q "\"webhooks\": $WEBHOOKS" template-origin.json && grep -q "\"messaging\": \"$MESSAGING\"" template-origin.json && grep -q "\"tenancy\": \"$TENANCY\"" template-origin.json \
+  && grep -q "\"billing\": \"$BILLING\"" template-origin.json \
   && grep -q "\"cache\": \"$CACHE\"" template-origin.json && grep -q "\"monitoring\": $MONITORING" template-origin.json \
   && grep -q "\"worker\": $WORKER" template-origin.json && grep -q "\"aspire\": $ASPIRE" template-origin.json \
   || fail "template-origin.json does not record the options"

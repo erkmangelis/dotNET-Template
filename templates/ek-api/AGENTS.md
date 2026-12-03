@@ -53,6 +53,16 @@ template with these options:
 - Tenancy: organizations in one shared database (`src/MyProject.Api/Features/Tenancy`). Requests
   name their organization in the `X-Organization-Id` header, or work in the caller's personal one.
 <!--#endif -->
+<!--#if (UseStripe) -->
+- Billing: plans with features and limits from `Billing:Plans`, paid through Stripe Checkout
+  (`src/MyProject.Api/Features/Billing`).
+<!--#elif (UseIyzico) -->
+- Billing: plans with features and limits from `Billing:Plans`, paid through iyzico subscriptions
+  (`src/MyProject.Api/Features/Billing`).
+<!--#elif (UseBilling) -->
+- Billing: plans with features and limits from `Billing:Plans`, assigned by platform admins
+  (`src/MyProject.Api/Features/Billing`).
+<!--#endif -->
 <!--#if (UseMonitoring) -->
 - Monitoring: Prometheus scrapes `/metrics` on port 9464; the `monitoring` compose profile adds
   Grafana, Tempo, Loki and alert rules (`monitoring/`).
@@ -145,6 +155,13 @@ Never edit a migration that has been merged.
   runs in `TenantDatabases.ForEachDatabaseAsync`, once per database. A new tenant-owned table needs
   nothing more: every organization's database gets every migration.
 <!--#endif -->
+<!--#endif -->
+<!--#if (UseBilling) -->
+- What a plan allows is checked in code, never by plan id: gate a feature with
+  `.RequireEntitlement(PlanFeatures.X)` and take a monthly quota with `Entitlements.TryUseAsync`
+  before the work (give it back with `ReleaseAsync` if the work does not happen). Add new names to
+  `PlanFeatures` or `Meters` first. Never write a subscription's plan or status from a client request:
+  only the provider's verified webhook or a platform admin changes them. See `docs/billing.md`.
 <!--#endif -->
 <!--#if (UseStorage) -->
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`

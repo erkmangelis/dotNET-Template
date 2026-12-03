@@ -2,6 +2,53 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - Unreleased
+
+R10c, plans, entitlements and billing: the third of four parts of R10 (Tenancy and SaaS).
+
+### Added
+
+- `--billing none|plans|stripe|iyzico` (needs `--tenancy`; ignored without it, and the catalog rule
+  `billing-needs-tenancy` turns on `--tenancy shared` in `ek`). Plans come from `Billing:Plans` in
+  configuration, each with a name, the features it includes (`PlanFeatures`) and limits per meter
+  (`Meters`); unknown names stop the app at startup. Organizations without a subscription are on
+  `Billing:DefaultPlan`. `GET /v1/billing/plans` lists them anonymously; `GET
+  /v1/organizations/{id}/billing` shows members the plan, status and this month's usage.
+- Entitlements: `.RequireEntitlement(PlanFeatures.X)` gates an endpoint by plan (note export is the
+  example), and `Entitlements.TryUseAsync` takes a monthly quota with one conditional update, so
+  requests at the same moment cannot pass the limit (`notes` per month is the example; usage is given
+  back when a note is not created). The `members` limit is checked on invitation (members plus open
+  invitations) and on accept. Both answer 402 Payment Required with `feature`, or `meter` and `limit`,
+  as extensions; the titles are translated into Turkish.
+- Platform admins see any organization's billing (`organizations.read`) and put organizations on a
+  plan with `PUT /v1/admin/organizations/{id}/plan` (new permission `billing.manage`), unless a
+  payment provider bills them.
+- `--billing stripe`: Stripe Checkout (`POST .../billing/checkout`), the customer portal
+  (`POST .../billing/portal`) and cancelling at the period's end (`POST .../billing/cancel`), owners
+  only and not in support sessions. Webhooks at `/v1/billing/webhooks/stripe` are checked
+  (`Stripe-Signature`, five-minute tolerance, several secrets for rotation), dropped when seen before,
+  and answered by reading the subscription from Stripe again, so their order does not matter.
+- `--billing iyzico`: iyzico's subscription checkout form, its callback at
+  `/v1/billing/iyzico/callback` (only for tokens the API issued), cancelling, and notifications at
+  `/v1/billing/webhooks/iyzico` checked with `X-IYZ-SIGNATURE-V3`. Requests to iyzico are signed
+  `IYZWSv2`; Development points at iyzico's sandbox.
+- Both providers are called over plain HTTP through `AddOutboundClient`, without SDKs. The plan
+  applies while a subscription is active, trialing or past due (the provider is retrying a card).
+- `BillingDbContext` (subscriptions, usage counters, handled events, checkout sessions) with its own
+  migrations and history table, always in the main database; the Docker `migrate` stage runs every
+  module bundle in a loop. Feature flag targeting sees the plan as the group `plan:<id>`.
+- `STRIPE_*` and `IYZICO_*` settings in `compose.yaml` and `.env.example`;
+  [docs/billing.md](templates/ek-api/docs/billing.md) in generated projects, with sandbox steps.
+- The `saas-api` preset now includes `--billing stripe`.
+- Snapshot scenarios for each billing mode and for billing without tenancy; acceptance leftover checks
+  for billing, Stripe and iyzico code; a CI update test from 0.11.0.
+- Learning doc [r10c-plans-entitlements-billing.md](docs/learning/r10c-plans-entitlements-billing.md).
+
+### Changed
+
+- `docs/tenancy.md` points at billing when it is on; `docs/database.md` describes module bundles
+  without naming each feature.
+
 ## [0.11.0] - Unreleased
 
 R10b, tenant settings, a database per organization and support sessions: the second of four parts

@@ -31,6 +31,8 @@ for db in postgres sqlserver sqlite; do
   # Notifications and webhooks have contexts of their own, whatever the other options are.
   SETS+=("$db/notifications|--auth identity --db $db --notifications true|NotificationsDbContext|Data/Migrations/Notifications")
   SETS+=("$db/webhooks|--auth none --db $db --webhooks true|WebhooksDbContext|Data/Migrations/Webhooks")
+  # Billing too; its model is the same whichever provider bills.
+  SETS+=("$db/billing|--auth identity --db $db --tenancy shared --billing plans|BillingDbContext|Data/Migrations/Billing")
 done
 
 # Every source folder must exist, or the template does not load.

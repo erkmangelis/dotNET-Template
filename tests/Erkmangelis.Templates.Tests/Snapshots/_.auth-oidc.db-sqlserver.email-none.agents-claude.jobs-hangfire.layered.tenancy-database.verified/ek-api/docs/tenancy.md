@@ -154,4 +154,4 @@ support session endpoints of its own.
 
 ## Not here yet
 
-Billing, plans and quotas, and per-organization data export and deletion come in later template versions.
+Per-organization data export and deletion come in a later template version.
