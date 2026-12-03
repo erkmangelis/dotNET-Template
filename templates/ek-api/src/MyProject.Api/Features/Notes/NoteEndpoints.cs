@@ -160,7 +160,7 @@ internal static class NoteEndpoints
         {
 #if (UseBilling)
 #if (UseMessaging)
-            // End the transaction first: on SQLite it holds the only write lock the release needs.
+            // End the transaction first: where the database allows one writer at a time, the release would wait for it.
             await transaction.RollbackAsync(cancellationToken);
 #endif
             await entitlements.ReleaseAsync(Meters.Notes, 1, cancellationToken);
