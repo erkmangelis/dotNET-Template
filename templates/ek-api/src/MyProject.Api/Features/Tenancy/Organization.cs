@@ -4,6 +4,7 @@ namespace MyProject.Api.Features.Tenancy;
 internal sealed class Organization : IRecordMetadata, IAudited
 {
     public const int NameMaxLength = 200;
+    public const int SuspendedReasonMaxLength = 500;
 
     public Guid Id { get; init; }
 
@@ -25,6 +26,24 @@ internal sealed class Organization : IRecordMetadata, IAudited
 #endif
     /// </summary>
     public string? DatabaseName { get; init; }
+
+    /// <summary>
+    /// When a platform admin suspended the organization, or null. Its members still see it, export
+    /// its data and manage it, but its data endpoints answer 403 until an admin lifts the suspension.
+    /// </summary>
+    public DateTimeOffset? SuspendedAt { get; set; }
+
+    /// <summary>Why it was suspended, for the members and the admins who read it.</summary>
+    public string? SuspendedReason { get; set; }
+
+    /// <summary>
+    /// When the organization and all its data are erased, or null when no deletion is pending. Until
+    /// then an owner can cancel it, and its data endpoints answer 409. See <see cref="DataDeletion"/>.
+    /// </summary>
+    public DateTimeOffset? DeletionScheduledFor { get; set; }
+
+    /// <summary>Who asked for the pending deletion: an owner, or the admin whose request another admin approved.</summary>
+    public string? DeletionRequestedBy { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

@@ -8,6 +8,7 @@ builder.AddStorage();
 builder.AddIdentityAuth();
 builder.Services.AddApiKeys();
 builder.Services.AddTenancy();
+builder.Services.AddCompliance();
 builder.Services.AddNotes();
 builder.Services.AddFiles();
 
@@ -26,11 +27,13 @@ v1.MapAuthEndpoints();
 v1.MapApiKeyEndpoints();
 v1.MapProfileEndpoints();
 v1.MapOrganizationEndpoints();
+v1.MapComplianceEndpoints();
 
 var admin = v1.MapGroup("/admin").WithTags("Admin");
 admin.MapNoteAdminEndpoints();
 admin.MapAuditAdminEndpoints();
 admin.MapOrganizationAdminEndpoints();
+admin.MapApprovalAdminEndpoints();
 admin.MapImpersonationAdminEndpoints();
 admin.MapJobAdminEndpoints();
 admin.MapUserAdminEndpoints();

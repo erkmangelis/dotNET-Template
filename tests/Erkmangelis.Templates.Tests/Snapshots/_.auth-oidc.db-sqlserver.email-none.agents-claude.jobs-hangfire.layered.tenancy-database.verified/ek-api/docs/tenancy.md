@@ -152,6 +152,8 @@ Accounts live in your OpenID Connect provider, so acting as a user is the provid
 and Entra ID both offer impersonation or token exchange with an `act` claim. This API has no
 support session endpoints of its own.
 
-## Not here yet
+## Running organizations
 
-Per-organization data export and deletion come in a later template version.
+Owners and admins read their organization's audit history, owners export or delete it, and platform
+admins suspend organizations or ask for their deletion, which a second admin approves. All of it is
+in [compliance.md](compliance.md).

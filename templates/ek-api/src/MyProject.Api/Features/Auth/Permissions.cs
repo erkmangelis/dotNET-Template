@@ -29,6 +29,15 @@ internal static class Permissions
     public const string AuditRead = "audit.read";
 #if (UseTenancy)
     public const string OrganizationsRead = "organizations.read";
+
+    /// <summary>Suspend organizations, lift suspensions and ask for an organization's deletion. Admins only.</summary>
+    public const string OrganizationsManage = "organizations.manage";
+
+    /// <summary>
+    /// Approve or reject what another admin asked for (see <see cref="ApprovalWorkflow"/>). Admins only, and
+    /// never their own request.
+    /// </summary>
+    public const string ApprovalsDecide = "approvals.decide";
 #endif
 #if (UseTenantDatabases)
     public const string OrganizationDatabasesManage = "organizations.databases.manage";
@@ -65,6 +74,8 @@ internal static class Permissions
             AuditRead,
 #if (UseTenancy)
             OrganizationsRead,
+            OrganizationsManage,
+            ApprovalsDecide,
 #endif
 #if (UseTenantDatabases)
             OrganizationDatabasesManage,

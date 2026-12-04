@@ -63,6 +63,13 @@ Never edit a migration that has been merged.
   keys for tenant data include the organization. See `docs/tenancy.md`.
 - Per-organization settings live in `OrganizationSettings` and reach code as `ITenantContext.Settings`.
   Add a setting to the entity, `TenantSettings` and the settings endpoints together.
+- Organization and account data leave through `DataExport` and go through `DataDeletion`, never by
+  hand. Tenant-owned tables are exported and erased by themselves; data kept anywhere else (object
+  storage, another context, rows keyed by user id) gets an `IOrganizationData` or `IAccountData`
+  that exports it and erases it safely twice. Deletion is scheduled with a grace period; never
+  erase in the request. See `docs/compliance.md`.
+- An admin action that cannot be undone goes through `ApprovalWorkflow` with an `IApprovalAction`,
+  so a second admin approves it; the requester never decides their own request.
 - What a plan allows is checked in code, never by plan id: gate a feature with
   `.RequireEntitlement(PlanFeatures.X)` and take a monthly quota with `Entitlements.TryUseAsync`
   before the work (give it back with `ReleaseAsync` if the work does not happen). Add new names to
@@ -102,8 +109,8 @@ Never edit a migration that has been merged.
   same user in both (`TenantIsolationTests` is the example). Another organization's organization
   endpoints answer 404.
 - Support sessions (`Features/Auth/Impersonation.cs`) act as a user. Mark every endpoint that changes
-  credentials, contact channels or who may get in with `.NotWhileImpersonating()`, and never let a
-  session start another one or change `AllowSupportAccess`.
+  credentials, contact channels or who may get in, or that exports or deletes data, with
+  `.NotWhileImpersonating()`, and never let a session start another one or change `AllowSupportAccess`.
 
 ## Tests
 

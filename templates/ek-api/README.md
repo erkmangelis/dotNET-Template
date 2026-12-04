@@ -59,7 +59,9 @@ and the follow-up workflow.
 <!--#endif -->
 <!--#if (UseTenancy) -->
 [docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header, how
-each organization's data is kept apart and each organization's settings.
+each organization's data is kept apart and each organization's settings, and
+[docs/compliance.md](docs/compliance.md) the audit history, suspension, data export, deletion and
+approvals.
 <!--#endif -->
 <!--#if (UseBilling) -->
 [docs/billing.md](docs/billing.md) covers plans, feature gates and quotas, and paying for a plan.

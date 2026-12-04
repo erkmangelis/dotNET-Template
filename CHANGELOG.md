@@ -2,6 +2,59 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - Unreleased
+
+R10d, running organizations: their history, suspension, data export, deletion and approvals. The last
+of four parts of R10 (Tenancy and SaaS). Everything comes with `--tenancy` (and so with `--billing`);
+there is no new option.
+
+### Added
+
+- Audit entries record the organization their record belongs to. Owners and admins read their
+  organization's history at `GET /v1/organizations/{id}/audit` (with `from`, `to` and paging up to
+  10,000 entries deep); platform admins read any organization's at
+  `GET /v1/admin/organizations/{id}/audit`. With `--tenancy database` each page merges the main
+  database (the organization, settings, members) with the organization's own.
+- Platform admins see an organization with its members and state at `GET /v1/admin/organizations/{id}`
+  and suspend it with a reason (`PUT`/`DELETE /v1/admin/organizations/{id}/suspension`, new permission
+  `organizations.manage`). A suspended organization's data endpoints answer 403; its members still see
+  it and its owners can still export it.
+- Data export as a ZIP archive written while it is read: owners download their organization
+  (`GET /v1/organizations/{id}/export`: organization, settings, members, invitations, every
+  tenant-owned table as `data/<Entity>.json`, file contents with `--storage s3`, billing with
+  `--billing`, and the whole history), and every user their account (`GET /v1/me/export`: account,
+  profile, organizations, API keys and the rows they own in each organization, notifications with
+  `--notifications`). New tenant-owned tables join by themselves; other data joins through
+  `IOrganizationData` and `IAccountData`.
+- Deletion with a grace period (`Compliance:DeletionGraceDays`, 30 by default). Owners ask with
+  `DELETE /v1/organizations/{id}` and cancel with `DELETE /v1/organizations/{id}/deletion`; meanwhile
+  the organization's data endpoints answer 409. Users ask with `DELETE /v1/me`, see it at
+  `GET /v1/me/deletion` and cancel with `DELETE /v1/me/deletion`; it is refused while they are the only
+  owner of an organization others use. `ComplianceLoop` erases what is due: every tenant-owned row,
+  feature data (stored files, billing rows, notifications), history, members and the organization
+  itself, leaving one audit entry without values; with `--tenancy database` it drops the
+  organization's database. An account takes its personal organization and organizations where it
+  is the only member with it; a shared organization that lost its last owner during the grace period
+  gets its longest-standing admin, or member, as owner. With `--billing stripe|iyzico` an organization
+  still billed cannot be deleted until its subscription is cancelled.
+- Approval workflow: `ApprovalWorkflow`, `IApprovalAction` and `/v1/admin/approvals` (list, get,
+  approve, reject; new permission `approvals.decide`). Nobody decides their own request, the first of
+  two simultaneous decisions wins, and undecided requests expire after
+  `Compliance:ApprovalLifetimeDays`. Example: `POST /v1/admin/organizations/{id}/deletion` needs a
+  second admin before the deletion is scheduled.
+- Audit retention: `Compliance:AuditRetentionDays` removes older audit entries (0, the default, keeps
+  them).
+- Migration `TenantAdminAndCompliance` in the 12 tenancy migration sets.
+- [docs/compliance.md](templates/ek-api/docs/compliance.md) in generated projects; AGENTS.md rules for
+  export, deletion and approvals.
+- A CI update test from 0.12.0.
+- Learning doc [r10d-tenant-admin-compliance.md](docs/learning/r10d-tenant-admin-compliance.md).
+
+### Changed
+
+- `OrganizationResponse` and `OrganizationSummary` include `suspended` and `deletionScheduledFor`.
+- Support sessions cannot export or delete organizations or accounts.
+
 ## [0.12.0] - Unreleased
 
 R10c, plans, entitlements and billing: the third of four parts of R10 (Tenancy and SaaS).

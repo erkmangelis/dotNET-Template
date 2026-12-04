@@ -68,6 +68,13 @@ Never edit a migration that has been merged.
   read accounts, organizations and settings before entering. Work that serves every organization
   runs in `TenantDatabases.ForEachDatabaseAsync`, once per database. A new tenant-owned table needs
   nothing more: every organization's database gets every migration.
+- Organization and account data leave through `DataExport` and go through `DataDeletion`, never by
+  hand. Tenant-owned tables are exported and erased by themselves; data kept anywhere else (object
+  storage, another context, rows keyed by user id) gets an `IOrganizationData` or `IAccountData`
+  that exports it and erases it safely twice. Deletion is scheduled with a grace period; never
+  erase in the request. See `docs/compliance.md`.
+- An admin action that cannot be undone goes through `ApprovalWorkflow` with an `IApprovalAction`,
+  so a second admin approves it; the requester never decides their own request.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

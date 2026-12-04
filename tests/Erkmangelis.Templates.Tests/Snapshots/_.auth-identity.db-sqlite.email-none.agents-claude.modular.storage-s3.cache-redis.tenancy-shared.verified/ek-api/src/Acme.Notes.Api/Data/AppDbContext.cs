@@ -32,6 +32,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
+    public DbSet<AccountDeletion> AccountDeletions => Set<AccountDeletion>();
+
+    public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
+
     public DbSet<ImpersonationSession> ImpersonationSessions => Set<ImpersonationSession>();
 
     /// <summary>

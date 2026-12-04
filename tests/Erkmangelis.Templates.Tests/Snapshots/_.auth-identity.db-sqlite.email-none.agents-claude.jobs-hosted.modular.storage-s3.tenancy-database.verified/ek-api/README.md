@@ -15,7 +15,9 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 `docker compose up -d storage` and set the storage keys in user secrets first.
 [docs/outbound-http.md](docs/outbound-http.md) covers calling other services safely.
 [docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header, how
-each organization's data is kept apart and each organization's settings.
+each organization's data is kept apart and each organization's settings, and
+[docs/compliance.md](docs/compliance.md) the audit history, suspension, data export, deletion and
+approvals.
 [docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
 dependencies pointing the right way.
 [docs/analyzers.md](docs/analyzers.md) covers the project's own code rules (EK0001 and on).

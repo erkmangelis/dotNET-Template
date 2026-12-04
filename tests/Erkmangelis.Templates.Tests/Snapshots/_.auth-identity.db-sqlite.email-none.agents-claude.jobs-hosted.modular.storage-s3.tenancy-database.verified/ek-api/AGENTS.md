@@ -68,6 +68,13 @@ Never edit a migration that has been merged.
   read accounts, organizations and settings before entering. Work that serves every organization
   runs in `TenantDatabases.ForEachDatabaseAsync`, once per database. A new tenant-owned table needs
   nothing more: every organization's database gets every migration.
+- Organization and account data leave through `DataExport` and go through `DataDeletion`, never by
+  hand. Tenant-owned tables are exported and erased by themselves; data kept anywhere else (object
+  storage, another context, rows keyed by user id) gets an `IOrganizationData` or `IAccountData`
+  that exports it and erases it safely twice. Deletion is scheduled with a grace period; never
+  erase in the request. See `docs/compliance.md`.
+- An admin action that cannot be undone goes through `ApprovalWorkflow` with an `IApprovalAction`,
+  so a second admin approves it; the requester never decides their own request.
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
   built from the file id. Never build a storage key from client input, never trust a client's
   content type (`FileSignatures` decides) and serve files as attachments only. See `docs/files.md`.
@@ -105,8 +112,8 @@ Never edit a migration that has been merged.
   same user in both (`TenantIsolationTests` is the example). Another organization's organization
   endpoints answer 404.
 - Support sessions (`Features/Auth/Impersonation.cs`) act as a user. Mark every endpoint that changes
-  credentials, contact channels or who may get in with `.NotWhileImpersonating()`, and never let a
-  session start another one or change `AllowSupportAccess`.
+  credentials, contact channels or who may get in, or that exports or deletes data, with
+  `.NotWhileImpersonating()`, and never let a session start another one or change `AllowSupportAccess`.
 
 ## Tests
 
