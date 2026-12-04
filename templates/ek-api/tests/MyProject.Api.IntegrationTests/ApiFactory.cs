@@ -71,7 +71,13 @@ namespace MyProject.Api.IntegrationTests;
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
 #if (UsePostgres)
+#if (UseTenantDatabases)
+    // Every organization's database has its own connection pool, in the shared app and in each app a
+    // test starts next to it: a full run peaks above 80 connections, close to PostgreSQL's default 100.
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").WithCommand("-c", "max_connections=300").Build();
+#else
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
+#endif
 
 #elif (UseSqlServer)
     private readonly MsSqlContainer _database = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU21-ubuntu-22.04").Build();

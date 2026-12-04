@@ -23,7 +23,9 @@ namespace Acme.Notes.Api.IntegrationTests;
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    // Every organization's database has its own connection pool, in the shared app and in each app a
+    // test starts next to it: a full run peaks above 80 connections, close to PostgreSQL's default 100.
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").WithCommand("-c", "max_connections=300").Build();
 
     internal const string StorageAccessKey = "test-access-key";
     internal const string StorageSecretKey = "test-secret-key";
