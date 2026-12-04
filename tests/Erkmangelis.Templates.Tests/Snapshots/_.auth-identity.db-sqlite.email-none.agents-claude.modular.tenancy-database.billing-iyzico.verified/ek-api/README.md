@@ -13,7 +13,9 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
 [docs/outbound-http.md](docs/outbound-http.md) covers calling other services safely.
 [docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header, how
-each organization's data is kept apart and each organization's settings.
+each organization's data is kept apart and each organization's settings, and
+[docs/compliance.md](docs/compliance.md) the audit history, suspension, data export, deletion and
+approvals.
 [docs/billing.md](docs/billing.md) covers plans, feature gates and quotas, and paying for a plan.
 [docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
 dependencies pointing the right way.

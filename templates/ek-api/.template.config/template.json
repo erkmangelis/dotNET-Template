@@ -587,7 +587,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.12.0"
+        "value": "0.13.0"
       }
     }
   },
@@ -919,10 +919,19 @@
           "exclude": [
             "src/MyProject.Api/Common/TenantOwned.cs",
             "src/MyProject.Api/Features/Tenancy/**",
+            "src/MyProject.Api/Features/Compliance/**",
+            "src/MyProject.Api/Features/Approvals/**",
+            "docs/compliance.md",
             "src/MyProject.Api/Data/OrganizationConfiguration.cs",
             "tests/MyProject.Api.IntegrationTests/Tenancy/**",
             "tests/MyProject.Api.UnitTests/Features/Tenancy/**",
             "docs/tenancy.md"
+          ]
+        },
+        {
+          "condition": "(!UseStorage && !UseBilling && !UseNotifications)",
+          "exclude": [
+            "src/MyProject.Api/Features/Compliance/FeatureData.cs"
           ]
         },
         {

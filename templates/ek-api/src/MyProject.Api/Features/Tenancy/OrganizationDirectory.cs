@@ -46,9 +46,33 @@ internal sealed class OrganizationDirectory(AppDbContext db, TimeProvider time)
         TenantSettings.From(await db.OrganizationSettings.AsNoTracking()
             .FirstOrDefaultAsync(settings => settings.OrganizationId == organizationId, cancellationToken));
 
+    /// <summary>
+    /// What a request needs to know about an organization before it works in it: its settings, and
+    /// whether it is suspended or about to be deleted. One read, on every request that names one.
+    /// </summary>
+    public async Task<TenantState> StateAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        var row = await db.Organizations.AsNoTracking()
+            .Where(organization => organization.Id == organizationId)
+            .Select(organization => new
+            {
+                organization.SuspendedAt,
+                organization.DeletionScheduledFor,
+                Settings = db.OrganizationSettings.FirstOrDefault(settings => settings.OrganizationId == organization.Id),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        return new TenantState(TenantSettings.From(row?.Settings), row?.SuspendedAt is not null, row?.DeletionScheduledFor is not null);
+    }
+
     private Task<Membership?> FindPersonalAsync(string userId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking()
             .Where(membership => membership.UserId == userId
                 && db.Organizations.Any(organization => organization.Id == membership.OrganizationId && organization.PersonalOwnerId == userId))
             .FirstOrDefaultAsync(cancellationToken);
 }
+
+/// <summary>An organization as a request finds it.</summary>
+/// <param name="Settings">Its settings, with defaults for those it never set.</param>
+/// <param name="Suspended">A platform admin suspended it: its data is out of reach until the suspension is lifted.</param>
+/// <param name="DeletionPending">Its deletion is scheduled: its data is out of reach unless an owner cancels it.</param>
+internal sealed record TenantState(TenantSettings Settings, bool Suspended, bool DeletionPending);

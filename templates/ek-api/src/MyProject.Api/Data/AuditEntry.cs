@@ -39,6 +39,14 @@ internal sealed class AuditEntry
     /// <summary>The admin who made the change in a support session as <see cref="ActorId"/>, or null.</summary>
     public string? ImpersonatorId { get; init; }
 #endif
+#if (UseTenancy)
+
+    /// <summary>
+    /// The organization the changed record belongs to, or null for records of no organization (an
+    /// account's profile, an API key). Organization owners read their history by it.
+    /// </summary>
+    public Guid? OrganizationId { get; init; }
+#endif
 
     public DateTimeOffset OccurredAt { get; init; }
 

@@ -26,6 +26,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
+    public DbSet<AccountDeletion> AccountDeletions => Set<AccountDeletion>();
+
+    public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
+
     /// <summary>
     /// The organization this context reads and writes for, or null when none was named. The tenant
     /// query filter compares rows with it, and EF Core reads it again for every query.

@@ -12,6 +12,10 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         builder.Property(organization => organization.Name).HasMaxLength(Organization.NameMaxLength);
         builder.Property(organization => organization.PersonalOwnerId).HasMaxLength(450);
         builder.Property(organization => organization.DatabaseName).HasMaxLength(128);
+        builder.Property(organization => organization.SuspendedReason).HasMaxLength(Organization.SuspendedReasonMaxLength);
+        builder.Property(organization => organization.DeletionRequestedBy).HasMaxLength(450);
+        // The cleanup loop looks for deletions that are due.
+        builder.HasIndex(organization => organization.DeletionScheduledFor);
         builder.Property(organization => organization.CreatedBy).HasMaxLength(450);
         builder.Property(organization => organization.UpdatedBy).HasMaxLength(450);
         // One personal organization per user, even when two first requests race.

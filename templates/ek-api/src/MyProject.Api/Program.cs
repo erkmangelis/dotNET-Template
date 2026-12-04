@@ -27,6 +27,7 @@ builder.Services.AddApiKeys();
 #endif
 #if (UseTenancy)
 builder.Services.AddTenancy();
+builder.Services.AddCompliance();
 #endif
 #if (UseBilling)
 builder.AddBilling();
@@ -86,6 +87,7 @@ v1.MapApiKeyEndpoints();
 v1.MapProfileEndpoints();
 #if (UseTenancy)
 v1.MapOrganizationEndpoints();
+v1.MapComplianceEndpoints();
 #endif
 #if (UseBilling)
 v1.MapBillingEndpoints();
@@ -96,6 +98,7 @@ admin.MapNoteAdminEndpoints();
 admin.MapAuditAdminEndpoints();
 #if (UseTenancy)
 admin.MapOrganizationAdminEndpoints();
+admin.MapApprovalAdminEndpoints();
 #endif
 #if (UseBilling)
 admin.MapBillingAdminEndpoints();

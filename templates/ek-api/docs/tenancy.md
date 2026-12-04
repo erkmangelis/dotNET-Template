@@ -213,6 +213,8 @@ The plan lives in the main database whatever the tenancy, because it is about th
 not its data.
 
 <!--#endif -->
-## Not here yet
+## Running organizations
 
-Per-organization data export and deletion come in a later template version.
+Owners and admins read their organization's audit history, owners export or delete it, and platform
+admins suspend organizations or ask for their deletion, which a second admin approves. All of it is
+in [compliance.md](compliance.md).

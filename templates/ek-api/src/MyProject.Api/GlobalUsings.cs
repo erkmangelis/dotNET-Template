@@ -6,6 +6,9 @@ global using MyProject.Api.Data;
 #if (UseAuth)
 global using MyProject.Api.Features.ApiKeys;
 #endif
+#if (UseTenancy)
+global using MyProject.Api.Features.Approvals;
+#endif
 #if (UseDatabase)
 global using MyProject.Api.Features.Audit;
 #endif
@@ -14,6 +17,9 @@ global using MyProject.Api.Features.Auth;
 #endif
 #if (UseBilling)
 global using MyProject.Api.Features.Billing;
+#endif
+#if (UseTenancy)
+global using MyProject.Api.Features.Compliance;
 #endif
 #if (UseStorage)
 global using MyProject.Api.Features.Files;

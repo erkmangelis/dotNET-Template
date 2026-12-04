@@ -92,6 +92,7 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActo
                     Changes = JsonSerializer.Serialize(changes, JsonSerializerOptions.Web),
                     ActorId = actorId,
                     ImpersonatorId = actor.ImpersonatorId,
+                    OrganizationId = OrganizationOf(entry.Entity),
                     OccurredAt = now,
                     TraceId = Activity.Current?.TraceId.ToString(),
                 });
@@ -123,6 +124,20 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActo
             throw new InvalidOperationException($"A {entry.Metadata.ClrType.Name} cannot move to another organization.");
         }
     }
+
+
+    /// <summary>
+    /// The organization a record belongs to, so its owners can read its history. Add a case for an
+    /// audited entity that names its organization without being tenant-owned.
+    /// </summary>
+    private static Guid? OrganizationOf(object entity) => entity switch
+    {
+        ITenantOwned owned => owned.OrganizationId,
+        Organization organization => organization.Id,
+        OrganizationSettings settings => settings.OrganizationId,
+        Membership membership => membership.OrganizationId,
+        _ => null,
+    };
 
     /// <summary>Each changed property's value before and after. A deletion records nothing: the row keeps its last values.</summary>
     private static Dictionary<string, AuditChange> Changes(EntityEntry entry, AuditAction action)

@@ -72,7 +72,9 @@ public sealed record AcceptInvitationRequest
 /// <param name="Role">The caller's role in it.</param>
 /// <param name="Personal">Whether it is the caller's personal organization, used when a request names none.</param>
 /// <param name="CreatedAt">When it was created.</param>
-public sealed record OrganizationResponse(Guid Id, string Name, string Role, bool Personal, DateTimeOffset CreatedAt);
+/// <param name="Suspended">A platform admin suspended it: its data endpoints answer 403, but it can still be exported.</param>
+/// <param name="DeletionScheduledFor">When it is erased, unless an owner cancels the deletion first; null when none is pending.</param>
+public sealed record OrganizationResponse(Guid Id, string Name, string Role, bool Personal, DateTimeOffset CreatedAt, bool Suspended, DateTimeOffset? DeletionScheduledFor);
 
 public sealed record MemberResponse(string UserId, string Role, DateTimeOffset JoinedAt);
 
@@ -87,7 +89,7 @@ public sealed record CreatedInvitationResponse(string Token, InvitationResponse 
 public sealed record OrganizationSettingsResponse(string? Language, string? TimeZone, bool AllowSupportAccess);
 
 /// <summary>Any organization, for platform admins: who owns it and how big it is.</summary>
-public sealed record OrganizationSummary(Guid Id, string Name, bool Personal, int Members, DateTimeOffset CreatedAt);
+public sealed record OrganizationSummary(Guid Id, string Name, bool Personal, int Members, DateTimeOffset CreatedAt, bool Suspended, DateTimeOffset? DeletionScheduledFor);
 
 /// <summary>
 /// Organizations, their members and invitations. Any member may read an organization; owners and admins
@@ -122,6 +124,7 @@ internal static class OrganizationEndpoints
         organizations.MapPost("/{id:guid}/invitations", InviteAsync).WithName("InviteMember").WithSummary("Invite someone by email (owners and admins)");
         organizations.MapGet("/{id:guid}/invitations", ListInvitationsAsync).WithName("ListInvitations").WithSummary("List pending invitations (owners and admins)");
         organizations.MapDelete("/{id:guid}/invitations/{invitationId:guid}", RevokeInvitationAsync).WithName("RevokeInvitation").WithSummary("Withdraw an invitation (owners and admins)");
+        organizations.MapOrganizationAuditEndpoint();
 
         var invitations = routes.MapGroup("/invitations").WithTags("Organizations").RequireAuthorization();
         invitations.MapPost("/accept", AcceptAsync).NotWhileImpersonating().WithName("AcceptInvitation").WithSummary("Join an organization with an invitation sent to your email");
@@ -137,6 +140,7 @@ internal static class OrganizationEndpoints
             .RequirePermission(Permissions.OrganizationsRead)
             .WithName("ListAllOrganizations")
             .WithSummary("List every organization, newest first");
+        organizations.MapTenantAdminEndpoints();
 
         return organizations;
     }
@@ -553,17 +557,25 @@ internal static class OrganizationEndpoints
                 organization.Name,
                 organization.PersonalOwnerId != null,
                 db.Memberships.Count(membership => membership.OrganizationId == organization.Id),
-                organization.CreatedAt))
+                organization.CreatedAt,
+                organization.SuspendedAt != null,
+                organization.DeletionScheduledFor))
             .ToListAsync(cancellationToken);
 
         return TypedResults.Ok(new PagedResult<OrganizationSummary>(items, page, pageSize, total));
     }
 
-    private static async Task<bool> IsLastOwnerAsync(AppDbContext db, Guid organizationId, CancellationToken cancellationToken) =>
+    internal static async Task<bool> IsLastOwnerAsync(AppDbContext db, Guid organizationId, CancellationToken cancellationToken) =>
         await db.Memberships.CountAsync(membership => membership.OrganizationId == organizationId && membership.Role == OrganizationRoles.Owner, cancellationToken) <= 1;
 
-    private static OrganizationResponse Response(Organization organization, string role, string userId) =>
-        new(organization.Id, organization.Name, role, string.Equals(organization.PersonalOwnerId, userId, StringComparison.Ordinal), organization.CreatedAt);
+    internal static OrganizationResponse Response(Organization organization, string role, string userId) => new(
+        organization.Id,
+        organization.Name,
+        role,
+        string.Equals(organization.PersonalOwnerId, userId, StringComparison.Ordinal),
+        organization.CreatedAt,
+        organization.SuspendedAt is not null,
+        organization.DeletionScheduledFor);
 
     private static OrganizationSettingsResponse SettingsResponse(TenantSettings settings) =>
         new(settings.Language, settings.TimeZone, settings.AllowSupportAccess);
@@ -571,10 +583,10 @@ internal static class OrganizationEndpoints
     private static InvitationResponse InvitationResponseFrom(Invitation invitation) =>
         new(invitation.Id, invitation.Email, invitation.Role, invitation.CreatedAt, invitation.ExpiresAt);
 
-    private static ProblemHttpResult OwnersAndAdminsOnly() =>
+    internal static ProblemHttpResult OwnersAndAdminsOnly() =>
         TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Owners and admins only", detail: "Only the organization's owners and admins may do this.");
 
-    private static ProblemHttpResult OwnersOnly() =>
+    internal static ProblemHttpResult OwnersOnly() =>
         TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Owners only", detail: "Only the organization's owners may give or take away the owner role.");
 
     private static ProblemHttpResult LastOwner() =>

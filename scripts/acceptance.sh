@@ -236,6 +236,8 @@ fi
 if [[ "$TENANCY" == none ]]; then
   leftover 'ITenantOwned|TenantFilter|TenantContext|OrganizationDirectory|X-Organization-Id|/v1/organizations|OrganizationId' "tenancy code or settings left with --tenancy none"
   [[ ! -e src/$NAME.Api/Features/Tenancy && ! -e docs/tenancy.md ]] || fail "tenancy folders left with --tenancy none"
+  leftover 'DataExport|DataDeletion|ApprovalWorkflow|IApprovalAction|"Compliance"|Compliance__|approvals\.decide|organizations\.manage' "compliance or approval code left with --tenancy none"
+  [[ ! -e src/$NAME.Api/Features/Compliance && ! -e src/$NAME.Api/Features/Approvals && ! -e docs/compliance.md ]] || fail "compliance folders left with --tenancy none"
 fi
 if [[ "$TENANCY" != database ]]; then
   leftover 'TenantDatabase|TenantConnectionInterceptor|ConnectionStrings(:|__)Tenants|UseDatabase\(' "database-per-organization code or settings left with --tenancy $TENANCY"

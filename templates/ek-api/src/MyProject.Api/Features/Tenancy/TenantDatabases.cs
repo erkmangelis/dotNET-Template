@@ -120,6 +120,39 @@ internal sealed partial class TenantDatabases(
         await Open(scope.ServiceProvider, database).Database.MigrateAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Deletes an organization's database for good, when the organization is erased. Pooled
+    /// connections to it are closed first, so the server lets it go. Safe to repeat.
+    /// </summary>
+    public async Task DropAsync(Guid organizationId, TenantDatabase database, CancellationToken cancellationToken)
+    {
+        if (database.Name is null)
+        {
+            throw new InvalidOperationException("The main database is never dropped.");
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var db = Open(scope.ServiceProvider, database);
+#if (UsePostgres)
+        await using (var connection = new NpgsqlConnection(ConnectionStringFor(database)))
+        {
+            NpgsqlConnection.ClearPool(connection);
+        }
+#elif (UseSqlServer)
+        await using (var connection = new SqlConnection(ConnectionStringFor(database)))
+        {
+            SqlConnection.ClearPool(connection);
+        }
+#else
+        await using (var connection = new SqliteConnection(ConnectionStringFor(database)))
+        {
+            SqliteConnection.ClearPool(connection);
+        }
+#endif
+        await db.Database.EnsureDeletedAsync(cancellationToken);
+        _byOrganization.TryRemove(organizationId, out _);
+    }
+
     /// <summary>Migrates every organization's database, one after another. One that fails does not stop the others.</summary>
     public async Task<IReadOnlyList<TenantDatabaseStatus>> MigrateAllAsync(CancellationToken cancellationToken)
     {

@@ -26,6 +26,15 @@ internal static class Permissions
     public const string AuditRead = "audit.read";
     public const string OrganizationsRead = "organizations.read";
 
+    /// <summary>Suspend organizations, lift suspensions and ask for an organization's deletion. Admins only.</summary>
+    public const string OrganizationsManage = "organizations.manage";
+
+    /// <summary>
+    /// Approve or reject what another admin asked for (see <see cref="ApprovalWorkflow"/>). Admins only, and
+    /// never their own request.
+    /// </summary>
+    public const string ApprovalsDecide = "approvals.decide";
+
     /// <summary>Put an organization on a plan by hand. Admins only.</summary>
     public const string BillingManage = "billing.manage";
 
@@ -42,6 +51,8 @@ internal static class Permissions
             NotesReadAll,
             AuditRead,
             OrganizationsRead,
+            OrganizationsManage,
+            ApprovalsDecide,
             BillingManage,
             UsersImpersonate,
             UsersRead,

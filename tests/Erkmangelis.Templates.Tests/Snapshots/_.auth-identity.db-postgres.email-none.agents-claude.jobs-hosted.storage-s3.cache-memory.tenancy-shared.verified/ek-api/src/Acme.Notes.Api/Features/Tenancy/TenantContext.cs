@@ -110,7 +110,20 @@ internal static class TenantResolution
 
         // Read before the organization is entered: with a database per organization, this scope's
         // context talks to the organization's database from then on, and settings live in the main one.
-        var settings = await organizations.SettingsAsync(membership.OrganizationId, context.RequestAborted);
+        var state = await organizations.StateAsync(membership.OrganizationId, context.RequestAborted);
+        var settings = state.Settings;
+        if (state.Suspended)
+        {
+            await WriteProblemAsync(context, StatusCodes.Status403Forbidden, "Organization suspended", "This organization is suspended. Its owners can still export its data.");
+            return;
+        }
+
+        if (state.DeletionPending)
+        {
+            await WriteProblemAsync(context, StatusCodes.Status409Conflict, "Organization being deleted", "This organization is scheduled for deletion. An owner can cancel the deletion to work in it again.");
+            return;
+        }
+
         if (impersonating && !settings.AllowSupportAccess)
         {
             await WriteProblemAsync(context, StatusCodes.Status403Forbidden, "No support access", "This organization does not allow support access.");

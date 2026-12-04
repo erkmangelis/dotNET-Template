@@ -19,6 +19,10 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
 #if (UseImpersonation)
         builder.Property(entry => entry.ImpersonatorId).HasMaxLength(450);
 #endif
+#if (UseTenancy)
+        // An organization's history, newest first, for its owners and for platform admins.
+        builder.HasIndex(entry => new { entry.OrganizationId, entry.OccurredAt });
+#endif
         builder.Property(entry => entry.TraceId).HasMaxLength(32);
         builder.HasIndex(entry => new { entry.EntityType, entry.EntityId, entry.OccurredAt });
     }
