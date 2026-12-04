@@ -58,9 +58,10 @@ there is no new option.
 ### Fixed
 
 - With `--messaging rabbitmq`, apps that integration tests start next to the shared one
-  (`WithWebHostBuilder`) now stop Wolverine without draining. In solo mode every app is node 1, so
-  stopping one handed the shared app's stored messages back to "any node" and deleted its node row,
-  and the follow-up saga tests failed now and then (a note came due twice, or never).
+  (`WithWebHostBuilder`) now run Wolverine in `ServerlessWithOutbox` mode instead of solo mode. Every
+  solo app is node 1, and one starting or stopping handed every stored message node 1 owned, the
+  shared app's included, back for recovery, so the follow-up saga tests failed now and then (a note
+  came due twice, or never).
 
 ## [0.12.0] - Unreleased
 

@@ -5,13 +5,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Testcontainers.MsSql;
 using Testcontainers.RabbitMq;
 using Wolverine;
-using Wolverine.Runtime;
 
 [assembly: AssemblyFixture(typeof(Acme.Notes.Api.IntegrationTests.ApiFactory))]
 
@@ -79,11 +77,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 // Apps a test starts next to the shared one leave the broker's messages, and the inbox,
                 // outbox and scheduled messages in the shared database, to it. Otherwise both apps would
                 // recover and handle the same stored messages.
+                // Not solo mode either: every solo app is node 1, and one starting or stopping hands back
+                // every stored message node 1 owns, the shared app's included, which then runs twice.
+                // This mode registers no node and keeps only the outbox; the shared app sends what it holds.
                 services.DisableAllExternalWolverineTransports();
-                services.ConfigureWolverine(options => options.Durability.DurabilityAgentEnabled = false);
-                // In solo mode every app is node 1, so on the way out an app would hand back "its" stored
-                // messages and delete "its" node: the shared app's, from under it. Stop without either.
-                services.AddHostedService<QuickWolverineStop>();
+                services.ConfigureWolverine(options =>
+                {
+                    options.Durability.Mode = DurabilityMode.ServerlessWithOutbox;
+                    options.Durability.DurabilityAgentEnabled = false;
+                });
             }
             services.AddSingleton<IEmailSender<AppUser>>(Emails);
         });
@@ -94,17 +96,5 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
-
-    /// <summary>Makes Wolverine stop without draining, releasing messages or deregistering its node.</summary>
-    private sealed class QuickWolverineStop(IWolverineRuntime runtime) : IHostedService
-    {
-        public Task StartAsync(CancellationToken cancellationToken)
-        {
-            ((WolverineRuntime)runtime).StopMode = StopMode.Quick;
-            return Task.CompletedTask;
-        }
-
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }
