@@ -55,6 +55,13 @@ there is no new option.
 - `OrganizationResponse` and `OrganizationSummary` include `suspended` and `deletionScheduledFor`.
 - Support sessions cannot export or delete organizations or accounts.
 
+### Fixed
+
+- With `--messaging rabbitmq`, apps that integration tests start next to the shared one
+  (`WithWebHostBuilder`) now stop Wolverine without draining. In solo mode every app is node 1, so
+  stopping one handed the shared app's stored messages back to "any node" and deleted its node row,
+  and the follow-up saga tests failed now and then (a note came due twice, or never).
+
 ## [0.12.0] - Unreleased
 
 R10c, plans, entitlements and billing: the third of four parts of R10 (Tenancy and SaaS).

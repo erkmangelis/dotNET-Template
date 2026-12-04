@@ -52,6 +52,7 @@ using Testcontainers.Redis;
 #endif
 #if (UseMessaging)
 using Wolverine;
+using Wolverine.Runtime;
 #endif
 
 [assembly: AssemblyFixture(typeof(MyProject.Api.IntegrationTests.ApiFactory))]
@@ -386,6 +387,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 // recover and handle the same stored messages.
                 services.DisableAllExternalWolverineTransports();
                 services.ConfigureWolverine(options => options.Durability.DurabilityAgentEnabled = false);
+                // In solo mode every app is node 1, so on the way out an app would hand back "its" stored
+                // messages and delete "its" node: the shared app's, from under it. Stop without either.
+                services.AddHostedService<QuickWolverineStop>();
             }
 #endif
 #if (UseJobs)
@@ -439,6 +443,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+#endif
+#if (UseMessaging)
+
+    /// <summary>Makes Wolverine stop without draining, releasing messages or deregistering its node.</summary>
+    private sealed class QuickWolverineStop(IWolverineRuntime runtime) : IHostedService
+    {
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            ((WolverineRuntime)runtime).StopMode = StopMode.Quick;
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 #endif
 #if (UseWebhooks || UseNotifications)
