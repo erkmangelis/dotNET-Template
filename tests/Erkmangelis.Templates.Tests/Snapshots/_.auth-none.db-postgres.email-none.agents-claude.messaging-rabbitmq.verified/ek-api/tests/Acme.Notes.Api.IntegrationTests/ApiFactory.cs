@@ -74,8 +74,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 // Apps a test starts next to the shared one leave the broker's messages, and the inbox,
                 // outbox and scheduled messages in the shared database, to it. Otherwise both apps would
                 // recover and handle the same stored messages.
+                // Not solo mode either: every solo app is node 1, and one starting or stopping hands back
+                // every stored message node 1 owns, the shared app's included, which then runs twice.
+                // This mode registers no node and keeps only the outbox; the shared app sends what it holds.
                 services.DisableAllExternalWolverineTransports();
-                services.ConfigureWolverine(options => options.Durability.DurabilityAgentEnabled = false);
+                services.ConfigureWolverine(options =>
+                {
+                    options.Durability.Mode = DurabilityMode.ServerlessWithOutbox;
+                    options.Durability.DurabilityAgentEnabled = false;
+                });
             }
         });
     }

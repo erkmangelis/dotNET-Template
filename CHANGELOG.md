@@ -55,6 +55,17 @@ there is no new option.
 - `OrganizationResponse` and `OrganizationSummary` include `suspended` and `deletionScheduledFor`.
 - Support sessions cannot export or delete organizations or accounts.
 
+### Fixed
+
+- With `--messaging rabbitmq`, apps that integration tests start next to the shared one
+  (`WithWebHostBuilder`) now run Wolverine in `ServerlessWithOutbox` mode instead of solo mode. Every
+  solo app is node 1, and one starting or stopping handed every stored message node 1 owned, the
+  shared app's included, back for recovery, so the follow-up saga tests failed now and then (a note
+  came due twice, or never).
+- With `--tenancy database` on PostgreSQL, the test database allows 300 connections. Each
+  organization's database has its own pool in every running test app, and a full run peaked above
+  80 of the default 100, so a run now and then failed with "too many clients already".
+
 ## [0.12.0] - Unreleased
 
 R10c, plans, entitlements and billing: the third of four parts of R10 (Tenancy and SaaS).
