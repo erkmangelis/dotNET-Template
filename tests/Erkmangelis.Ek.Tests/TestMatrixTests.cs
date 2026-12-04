@@ -36,4 +36,23 @@ public sealed class TestMatrixTests
         Assert.Equal(rows.Select(row => row.Name), TestMatrix.Build(Catalog).Select(row => row.Name));
         Assert.Equal(rows.Select(row => row.Options), TestMatrix.Build(Catalog).Select(row => row.Options));
     }
+
+    [Fact]
+    public void Supported_combinations_are_exactly_the_ones_resolve_accepts()
+    {
+        var supported = SpecResolver.SupportedCombinations(Catalog).Select(Key).ToHashSet();
+        var random = new Random(55);
+
+        // Every combination is millions; a fixed sample of them is enough to catch a walk that
+        // prunes too much or too little.
+        for (var sample = 0; sample < 20_000; sample++)
+        {
+            var combination = Catalog.Options.ToDictionary(option => option.Name, option => option.Choices[random.Next(option.Choices.Count)].Value);
+            Assert.True(
+                SpecResolver.Resolve(Catalog, null, null, combination).Succeeded == supported.Contains(Key(combination)),
+                Key(combination));
+        }
+
+        string Key(IReadOnlyDictionary<string, string> combination) => string.Join(",", Catalog.Options.Select(option => combination[option.Name]));
+    }
 }

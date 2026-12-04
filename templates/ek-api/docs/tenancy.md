@@ -205,6 +205,14 @@ and Entra ID both offer impersonation or token exchange with an `act` claim. Thi
 support session endpoints of its own.
 <!--#endif -->
 
+<!--#if (UseBilling) -->
+## Plans and billing
+
+Each organization is on a plan, which decides its features and limits; see [billing.md](billing.md).
+The plan lives in the main database whatever the tenancy, because it is about the organization,
+not its data.
+
+<!--#endif -->
 ## Not here yet
 
-Billing, plans and quotas, and per-organization data export and deletion come in later template versions.
+Per-organization data export and deletion come in a later template version.

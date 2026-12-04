@@ -61,6 +61,9 @@ and the follow-up workflow.
 [docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header, how
 each organization's data is kept apart and each organization's settings.
 <!--#endif -->
+<!--#if (UseBilling) -->
+[docs/billing.md](docs/billing.md) covers plans, feature gates and quotas, and paying for a plan.
+<!--#endif -->
 <!--#if (!UseCompact) -->
 [docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
 dependencies pointing the right way.
@@ -300,6 +303,9 @@ src/MyProject.Api/
 <!--#endif -->
 <!--#if (UseTenancy) -->
   Features/Tenancy/       organizations, memberships, invitations, settings and the request's organization
+<!--#endif -->
+<!--#if (UseBilling) -->
+  Features/Billing/       plans, entitlements, usage counters, subscriptions and the payment provider
 <!--#endif -->
 <!--#if (UseExternal) -->
   Features/Auth/          ASP.NET Core Identity setup, email senders, Google/Apple/Microsoft sign-in

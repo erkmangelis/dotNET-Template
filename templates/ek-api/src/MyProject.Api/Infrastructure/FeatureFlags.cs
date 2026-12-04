@@ -34,7 +34,34 @@ internal static class FeatureFlags
     }
 #if (UseAuth)
 
-#if (UseTenancy)
+#if (UseBilling)
+    /// <summary>
+    /// Targeting by the signed-in user's id and roles, the organization the request works in as the
+    /// group <c>organization:&lt;id&gt;</c>, and its plan as the group <c>plan:&lt;id&gt;</c>, so a flag can be
+    /// on for named organizations or a plan's customers first. Anonymous callers have no id or groups.
+    /// </summary>
+    private sealed class UserTargetingContextAccessor(IHttpContextAccessor http) : ITargetingContextAccessor
+    {
+        public const string OrganizationGroupPrefix = "organization:";
+        public const string PlanGroupPrefix = "plan:";
+
+        public async ValueTask<TargetingContext> GetContextAsync()
+        {
+            var context = http.HttpContext;
+            var user = context?.User;
+            var organizationId = context?.RequestServices.GetService<ITenantContext>()?.OrganizationId;
+            List<string> groups = [.. user?.FindAll(ClaimTypes.Role).Select(role => role.Value) ?? []];
+            if (organizationId is { } id)
+            {
+                var plan = await context!.RequestServices.GetRequiredService<Entitlements>().PlanAsync(context.RequestAborted, id);
+                groups.Add($"{OrganizationGroupPrefix}{id}");
+                groups.Add($"{PlanGroupPrefix}{plan.Id}");
+            }
+
+            return new TargetingContext { UserId = user?.FindFirstValue(ClaimTypes.NameIdentifier), Groups = groups };
+        }
+    }
+#elif (UseTenancy)
     /// <summary>
     /// Targeting by the signed-in user's id and roles, and the organization the request works in as
     /// the group <c>organization:&lt;id&gt;</c>, so a flag can be on for named organizations.

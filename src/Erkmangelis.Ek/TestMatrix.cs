@@ -23,16 +23,85 @@ public static class TestMatrix
     public static IReadOnlyList<IReadOnlyDictionary<string, string>> Pairwise(Catalog catalog, IEnumerable<IReadOnlyDictionary<string, string>> covered)
     {
         var candidates = SpecResolver.SupportedCombinations(catalog).ToList();
-        var names = catalog.Options.Select(option => option.Name).ToArray();
-        var uncovered = candidates.SelectMany(combination => Pairs(names, combination)).ToHashSet();
-        uncovered.ExceptWith(covered.SelectMany(combination => Pairs(names, combination)));
-        var chosen = new List<IReadOnlyDictionary<string, string>>();
-        while (uncovered.Count > 0)
+        var options = catalog.Options;
+
+        // Each pair of option values gets a number (the first option's pairs first), so the greedy
+        // loop below counts with arrays: there are millions of candidates.
+        var choiceIndex = options.Select(option => option.Choices.Select((choice, index) => (choice.Value, index)).ToDictionary(pair => pair.Value, pair => pair.index)).ToArray();
+        var offset = new int[options.Count, options.Count];
+        var total = 0;
+        for (var first = 0; first < options.Count; first++)
         {
-            // The first candidate covering the most uncovered pairs; ties keep catalog order.
-            var best = candidates.MaxBy(combination => Pairs(names, combination).Count(uncovered.Contains))!;
-            uncovered.ExceptWith(Pairs(names, best));
-            chosen.Add(best);
+            for (var second = first + 1; second < options.Count; second++)
+            {
+                offset[first, second] = total;
+                total += options[first].Choices.Count * options[second].Choices.Count;
+            }
+        }
+
+        int[] PairIds(IReadOnlyDictionary<string, string> combination)
+        {
+            var chosen = options.Select((option, index) => choiceIndex[index][combination[option.Name]]).ToArray();
+            var ids = new int[options.Count * (options.Count - 1) / 2];
+            var next = 0;
+            for (var first = 0; first < options.Count; first++)
+            {
+                for (var second = first + 1; second < options.Count; second++)
+                {
+                    ids[next++] = offset[first, second] + (chosen[first] * options[second].Choices.Count) + chosen[second];
+                }
+            }
+
+            return ids;
+        }
+
+        var pairs = candidates.Select(PairIds).ToArray();
+        var uncovered = new bool[total];
+        foreach (var ids in pairs)
+        {
+            foreach (var id in ids)
+            {
+                uncovered[id] = true;
+            }
+        }
+
+        foreach (var combination in covered)
+        {
+            foreach (var id in PairIds(combination))
+            {
+                uncovered[id] = false;
+            }
+        }
+
+        int Count(int candidate) => pairs[candidate].Count(id => uncovered[id]);
+
+        // The first candidate covering the most uncovered pairs; ties keep catalog order. A
+        // candidate's count only falls as pairs get covered, so a count taken earlier is an upper
+        // bound: take the top of the queue, count again, and choose it if its count still holds.
+        // That picks exactly what scanning every candidate each round would, without the scan.
+        var queue = new PriorityQueue<int, (int Count, int Index)>();
+        for (var candidate = 0; candidate < candidates.Count; candidate++)
+        {
+            queue.Enqueue(candidate, (-Count(candidate), candidate));
+        }
+
+        var chosen = new List<IReadOnlyDictionary<string, string>>();
+        while (queue.TryDequeue(out var candidate, out var priority) && priority.Count < 0)
+        {
+            var count = Count(candidate);
+            if (count == -priority.Count)
+            {
+                foreach (var id in pairs[candidate])
+                {
+                    uncovered[id] = false;
+                }
+
+                chosen.Add(candidates[candidate]);
+            }
+            else if (count > 0)
+            {
+                queue.Enqueue(candidate, (-count, candidate));
+            }
         }
 
         return chosen;

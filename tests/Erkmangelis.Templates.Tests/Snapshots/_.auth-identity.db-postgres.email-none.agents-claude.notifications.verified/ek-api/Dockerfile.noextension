@@ -30,7 +30,8 @@ RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")"
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrator
 COPY --from=bundle /app/efbundle* /app/
 USER $APP_UID
-ENTRYPOINT ["/bin/sh", "-c", "/app/efbundle && /app/efbundle-notifications"]
+# The app's bundle first, then each feature's; the first that fails stops the rest.
+ENTRYPOINT ["/bin/sh", "-c", "for bundle in /app/efbundle /app/efbundle-*; do \"$bundle\" || exit 1; done"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app

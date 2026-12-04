@@ -65,7 +65,13 @@ internal static class NoteEndpoints
 #endif
         notes.MapGet("/", ListAsync).RequireAuthorization(NotePolicies.Read).MapToApiVersion(ApiVersions.V1).WithName("ListNotes").WithSummary("List notes: filter by title or creation time, sort, page");
         notes.MapGet("/", ListV2Async).RequireAuthorization(NotePolicies.Read).MapToApiVersion(ApiVersions.V2).WithName("ListNotesV2").WithSummary("List notes: filter, sort, page, without the total count");
+#if (UseBilling)
+        // The flag is operations' switch for everyone; the entitlement is what the organization's plan pays for.
+        notes.MapGet("/export", Export).RequireAuthorization(NotePolicies.Read).WithFeatureGate(FeatureFlags.NoteExport).RequireEntitlement(PlanFeatures.NoteExport)
+            .WithName("ExportNotes").WithSummary("Stream every matching note as one JSON array");
+#else
         notes.MapGet("/export", Export).RequireAuthorization(NotePolicies.Read).WithFeatureGate(FeatureFlags.NoteExport).WithName("ExportNotes").WithSummary("Stream every matching note as one JSON array");
+#endif
 #if (UseJobs)
         notes.MapPost("/imports", ImportAsync).RequireAuthorization(NotePolicies.Write).WithIdempotency().WithName("ImportNotes").WithSummary("Create up to 100 notes in a background job");
 #endif
@@ -122,8 +128,19 @@ internal static class NoteEndpoints
 #if (UseMessaging)
         IDbContextOutbox<AppDbContext> outbox,
 #endif
+#if (UseBilling)
+        Entitlements entitlements,
+#endif
         CancellationToken cancellationToken)
     {
+#if (UseBilling)
+        // Counted before the note exists, so two requests at once cannot both take the plan's last note.
+        if (!await entitlements.TryUseAsync(Meters.Notes, 1, cancellationToken))
+        {
+            return PlanProblems.LimitReached(Meters.Notes, (await entitlements.PlanAsync(cancellationToken)).LimitFor(Meters.Notes));
+        }
+
+#endif
         // The store fills in the record metadata when it saves.
         var note = new Note
         {
@@ -141,6 +158,13 @@ internal static class NoteEndpoints
 #endif
         if (!await store.TryAddAsync(note, cancellationToken))
         {
+#if (UseBilling)
+#if (UseMessaging)
+            // End the transaction first: where the database allows one writer at a time, the release would wait for it.
+            await transaction.RollbackAsync(cancellationToken);
+#endif
+            await entitlements.ReleaseAsync(Meters.Notes, 1, cancellationToken);
+#endif
             return DuplicateTitle();
         }
 
@@ -161,7 +185,23 @@ internal static class NoteEndpoints
         return TypedResults.Created(ApiVersions.PathFor(http, $"notes/{note.Id}"), NoteResponse.From(note));
     }
 
-#if (UseJobs)
+#if (UseJobs && UseBilling)
+    private static async Task<Results<Accepted<ImportNotesResponse>, ProblemHttpResult>> ImportAsync(
+        ImportNotesRequest request,
+        IJobQueue jobs,
+        TimeProvider time,
+        ClaimsPrincipal user,
+        ITenantContext tenant,
+        Entitlements entitlements,
+        CancellationToken cancellationToken)
+    {
+        // The whole import counts at once: it is refused rather than cut off part way.
+        if (!await entitlements.TryUseAsync(Meters.Notes, request.Notes.Count, cancellationToken))
+        {
+            return PlanProblems.LimitReached(Meters.Notes, (await entitlements.PlanAsync(cancellationToken)).LimitFor(Meters.Notes));
+        }
+
+#elif (UseJobs)
     private static async Task<Accepted<ImportNotesResponse>> ImportAsync(
         ImportNotesRequest request,
         IJobQueue jobs,
@@ -174,6 +214,8 @@ internal static class NoteEndpoints
 #endif
         CancellationToken cancellationToken)
     {
+#endif
+#if (UseJobs)
 #if (UseTenancy)
         // The job runs outside this request, so it carries the organization along.
         var import = new NoteImport(Guid.CreateVersion7(time.GetUtcNow()), tenant.OrganizationId!.Value, user.GetUserId(), [.. request.Notes]);

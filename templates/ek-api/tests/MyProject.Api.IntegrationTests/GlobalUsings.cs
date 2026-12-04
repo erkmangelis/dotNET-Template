@@ -14,6 +14,9 @@ global using MyProject.Api.Features.Audit;
 #if (UseAuth)
 global using MyProject.Api.Features.Auth;
 #endif
+#if (UseBilling)
+global using MyProject.Api.Features.Billing;
+#endif
 #if (UseStorage)
 global using MyProject.Api.Features.Files;
 #endif
@@ -45,6 +48,9 @@ global using MyProject.Api.Infrastructure.Jobs;
 #endif
 #if (UseStorage)
 global using MyProject.Api.Infrastructure.Storage;
+#endif
+#if (UseBilling)
+global using MyProject.Api.IntegrationTests.Billing;
 #endif
 #if (UseStorage && UseTenancy)
 global using MyProject.Api.IntegrationTests.Files;

@@ -446,6 +446,9 @@ internal static class OrganizationEndpoints
         EmailTemplates emails,
         IEmailTransport transport,
 #endif
+#if (UseBilling)
+        Entitlements entitlements,
+#endif
         CancellationToken cancellationToken)
     {
         var callerId = user.GetUserId();
@@ -466,6 +469,15 @@ internal static class OrganizationEndpoints
         }
 
         var now = time.GetUtcNow();
+#if (UseBilling)
+        // Open invitations hold a seat, so inviting cannot run past the plan before anyone accepts.
+        var seats = (await entitlements.PlanAsync(cancellationToken, id)).LimitFor(Meters.Members);
+        if (seats is { } limit && await BillingEndpoints.SeatsUsedAsync(db, id, now, cancellationToken) >= limit)
+        {
+            return PlanProblems.LimitReached(Meters.Members, limit);
+        }
+
+#endif
         var (token, hash) = InvitationTokens.Generate();
         var email = request.Email.Trim();
         var invitation = new Invitation
@@ -551,6 +563,9 @@ internal static class OrganizationEndpoints
         ClaimsPrincipal user,
         AppDbContext db,
         TimeProvider time,
+#if (UseBilling)
+        Entitlements entitlements,
+#endif
         CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
@@ -577,6 +592,15 @@ internal static class OrganizationEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Already a member", detail: "You are already a member of this organization.");
         }
 
+#if (UseBilling)
+        // The plan may have shrunk since the invitation was sent.
+        var seats = (await entitlements.PlanAsync(cancellationToken, invitation.OrganizationId)).LimitFor(Meters.Members);
+        if (seats is { } limit && await db.Memberships.LongCountAsync(membership => membership.OrganizationId == invitation.OrganizationId, cancellationToken) >= limit)
+        {
+            return PlanProblems.LimitReached(Meters.Members, limit);
+        }
+
+#endif
         invitation.AcceptedAt = now;
         invitation.AcceptedBy = userId;
         db.Memberships.Add(new Membership { OrganizationId = invitation.OrganizationId, UserId = userId, Role = invitation.Role, JoinedAt = now });

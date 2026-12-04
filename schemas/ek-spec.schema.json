@@ -142,6 +142,16 @@
           ],
           "default": "none"
         },
+        "billing": {
+          "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. \u0027stripe\u0027 and \u0027iyzico\u0027 add checkout, cancelling and signed webhooks that keep each organization\u0027s subscription in step. Means --tenancy shared when --tenancy is none.",
+          "enum": [
+            "none",
+            "plans",
+            "stripe",
+            "iyzico"
+          ],
+          "default": "none"
+        },
         "cache": {
           "description": "Caching. \u0027memory\u0027 adds HybridCache in the process and output caching; \u0027redis\u0027 adds Redis (Valkey in compose) behind HybridCache as a cache shared by every instance.",
           "enum": [

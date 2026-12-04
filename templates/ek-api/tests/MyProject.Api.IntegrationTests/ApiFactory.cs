@@ -140,6 +140,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public HandledWebhooks HandledWebhooks { get; } = new();
 
 #endif
+#if (UseBillingProvider)
+    /// <summary>Plays the payment provider's API.</summary>
+    public FakeProviderApi BillingApi { get; } = new();
+
+#endif
 #if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
     // Set once this app is up. Apps that tests start from it (WithWebHostBuilder) then run no
     // background workers of their own (see WithoutDeliveryLoops and Jobs:RunServer), so they never
@@ -347,6 +352,26 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
 #endif
+#if (UseBilling)
+        // Other tests never meet a plan's limits: the default plan in tests allows everything.
+        builder.UseSetting("Billing:DefaultPlan", BillingTests.UnlimitedPlan);
+        builder.UseSetting($"Billing:Plans:{BillingTests.UnlimitedPlan}:Name", "Unlimited");
+        builder.UseSetting($"Billing:Plans:{BillingTests.UnlimitedPlan}:Features:0", PlanFeatures.NoteExport);
+        builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Name", "Tiny");
+        builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Limits:{Meters.Notes}", "2");
+        builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Limits:{Meters.Members}", "2");
+#endif
+#if (UseStripe)
+        builder.UseSetting("Billing:Stripe:SecretKey", "sk_test_fake");
+        builder.UseSetting("Billing:Stripe:WebhookSecrets:0", StripeBillingTests.WebhookSecret);
+        builder.UseSetting("Billing:Plans:pro:StripePriceId", StripeBillingTests.ProPrice);
+#elif (UseIyzico)
+        builder.UseSetting("Billing:Iyzico:ApiKey", IyzicoBillingTests.ApiKey);
+        builder.UseSetting("Billing:Iyzico:SecretKey", IyzicoBillingTests.SecretKey);
+        builder.UseSetting("Billing:Iyzico:MerchantId", IyzicoBillingTests.MerchantId);
+        builder.UseSetting("Billing:Iyzico:BaseUrl", "https://sandbox-api.iyzipay.com");
+        builder.UseSetting("Billing:Plans:pro:IyzicoPricingPlanReferenceCode", IyzicoBillingTests.ProPlanReference);
+#endif
         builder.ConfigureLogging(logging => logging.AddFakeLogging());
 #if (UseAuth || UseJobs || UseWebhooks || UseMessaging)
         builder.ConfigureTestServices(services =>
@@ -385,6 +410,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #endif
 #if (UseExternal)
             services.AddSingleton<IExternalProviderMetadata, TestProviderMetadata>();
+#endif
+#if (UseStripe)
+            services.AddHttpClient(StripeBilling.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeProviderApi.Handler(BillingApi));
+#elif (UseIyzico)
+            services.AddHttpClient(IyzicoBilling.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeProviderApi.Handler(BillingApi));
 #endif
 #if (UseWebhooks)
             services.AddHttpClient(WebhookDispatcher.ClientName).ConfigurePrimaryHttpMessageHandler(() => new WebhookReceiver.Handler(Subscribers));

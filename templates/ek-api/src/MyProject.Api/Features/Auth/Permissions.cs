@@ -33,6 +33,11 @@ internal static class Permissions
 #if (UseTenantDatabases)
     public const string OrganizationDatabasesManage = "organizations.databases.manage";
 #endif
+#if (UseBilling)
+
+    /// <summary>Put an organization on a plan by hand. Admins only.</summary>
+    public const string BillingManage = "billing.manage";
+#endif
 #if (UseImpersonation)
 
     /// <summary>Sign in as another user for support. Admins only: an auditor reads, and never acts as someone.</summary>
@@ -63,6 +68,9 @@ internal static class Permissions
 #endif
 #if (UseTenantDatabases)
             OrganizationDatabasesManage,
+#endif
+#if (UseBilling)
+            BillingManage,
 #endif
 #if (UseImpersonation)
             UsersImpersonate,

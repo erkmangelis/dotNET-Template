@@ -142,15 +142,59 @@ public static partial class SpecResolver
     }
 
     /// <summary>Every combination of explicit values that the rules accept as it is.</summary>
+    /// <remarks>
+    /// With every option explicit no fallback applies, so a combination is accepted exactly when
+    /// every rule whose <c>when</c> matches has its <c>requires</c> met and its <c>excludes</c>
+    /// avoided. That lets the walk below check each rule as soon as the options it names are
+    /// chosen and skip everything under a choice that already breaks one, instead of resolving
+    /// all of the millions of combinations one by one. The order is the same as listing every
+    /// combination with the first option changing slowest.
+    /// </remarks>
     public static IEnumerable<IReadOnlyDictionary<string, string>> SupportedCombinations(Catalog catalog)
     {
-        IEnumerable<Dictionary<string, string>> combinations = [new Dictionary<string, string>()];
-        foreach (var option in catalog.Options)
+        var options = catalog.Options;
+        var position = options.Select((option, index) => (option.Name, index)).ToDictionary(pair => pair.Name, pair => pair.index);
+
+        // Each rule is checked at the first depth where every option it names has a value.
+        var rulesAt = options.Select(_ => new List<CatalogRule>()).ToArray();
+        foreach (var rule in catalog.Rules)
         {
-            combinations = combinations.SelectMany(partial => option.Choices.Select(choice => new Dictionary<string, string>(partial) { [option.Name] = choice.Value }));
+            var last = rule.When.Keys.Concat(rule.Requires.Keys).Concat(rule.Excludes.Keys).Max(option => position[option]);
+            rulesAt[last].Add(rule);
         }
 
-        return combinations.Where(combination => Resolve(catalog, null, null, combination).Succeeded);
+        var values = new Dictionary<string, string>();
+        bool Breaks(CatalogRule rule) =>
+            rule.When.All(pair => pair.Value.Contains(values[pair.Key]))
+            && (rule.Requires.Any(pair => !pair.Value.Contains(values[pair.Key]))
+                || rule.Excludes.Any(pair => pair.Value.Contains(values[pair.Key])));
+
+        IEnumerable<IReadOnlyDictionary<string, string>> Walk(int depth)
+        {
+            if (depth == options.Count)
+            {
+                yield return new Dictionary<string, string>(values);
+                yield break;
+            }
+
+            foreach (var choice in options[depth].Choices)
+            {
+                values[options[depth].Name] = choice.Value;
+                if (rulesAt[depth].Any(Breaks))
+                {
+                    continue;
+                }
+
+                foreach (var combination in Walk(depth + 1))
+                {
+                    yield return combination;
+                }
+            }
+
+            values.Remove(options[depth].Name);
+        }
+
+        return Walk(0);
     }
 
     private static string Conflict(CatalogRule rule, string trigger, string option, string value, string need, List<ImpliedValue> implied)

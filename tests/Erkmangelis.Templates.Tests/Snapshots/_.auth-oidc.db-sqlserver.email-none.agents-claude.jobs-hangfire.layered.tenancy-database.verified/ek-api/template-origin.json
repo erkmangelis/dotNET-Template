@@ -2,7 +2,7 @@
   "specVersion": 1,
   "template": "Erkmangelis.Templates.Api",
   "package": "Erkmangelis.Templates",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "name": "Acme.Notes",
   "options": {
     "architecture": "layered",
@@ -17,6 +17,7 @@
     "webhooks": false,
     "messaging": "none",
     "tenancy": "database",
+    "billing": "none",
     "cache": "none",
     "monitoring": false,
     "worker": false,

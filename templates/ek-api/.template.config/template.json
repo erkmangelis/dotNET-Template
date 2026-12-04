@@ -5,7 +5,7 @@
   "identity": "Erkmangelis.Templates.Api",
   "groupIdentity": "Erkmangelis.Templates.Api",
   "name": "Hardened ASP.NET Core HTTP API (ek)",
-  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, .NET Aspire, code analyzers and AI agent guidance.",
+  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, plans and billing with Stripe or iyzico, .NET Aspire, code analyzers and AI agent guidance.",
   "shortName": "ek-api",
   "sourceName": "MyProject",
   "guids": [ "0f6a3c1e-7d4b-4a52-9c1e-5b8d2f7a9e30" ],
@@ -127,6 +127,18 @@
       ],
       "defaultValue": "none"
     },
+    "billing": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. 'stripe' and 'iyzico' add checkout, cancelling and signed webhooks that keep each organization's subscription in step. Means --tenancy shared when --tenancy is none.",
+      "choices": [
+        { "choice": "none", "description": "No plans: every organization may do everything." },
+        { "choice": "plans", "description": "Plans, entitlements, quotas and usage metering; platform admins assign plans (invoiced customers, no payment provider)." },
+        { "choice": "stripe", "description": "Everything in 'plans', with Stripe Checkout, the Stripe customer portal and Stripe webhooks." },
+        { "choice": "iyzico", "description": "Everything in 'plans', with iyzico subscriptions: the hosted checkout form, cancelling and subscription notifications." }
+      ],
+      "defaultValue": "none"
+    },
     "cache": {
       "type": "parameter",
       "datatype": "choice",
@@ -185,11 +197,11 @@
     },
     "UseAuth": {
       "type": "computed",
-      "value": "(auth != \"none\" || notifications || tenancy != \"none\")"
+      "value": "(auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\")"
     },
     "UseIdentity": {
       "type": "computed",
-      "value": "(auth == \"identity\" || auth == \"external\" || (auth == \"none\" && notifications) || (auth == \"none\" && tenancy != \"none\"))"
+      "value": "(auth == \"identity\" || auth == \"external\" || (auth == \"none\" && notifications) || (auth == \"none\" && tenancy != \"none\") || (auth == \"none\" && billing != \"none\"))"
     },
     "UseExternal": {
       "type": "computed",
@@ -201,7 +213,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -213,7 +225,7 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")"
     },
     "UseJobs": {
       "type": "computed",
@@ -261,7 +273,7 @@
     },
     "UseTenancy": {
       "type": "computed",
-      "value": "(tenancy != \"none\")"
+      "value": "(tenancy != \"none\" || billing != \"none\")"
     },
     "UseTenantDatabases": {
       "type": "computed",
@@ -269,7 +281,23 @@
     },
     "UseImpersonation": {
       "type": "computed",
-      "value": "(tenancy != \"none\" && auth != \"oidc\")"
+      "value": "((tenancy != \"none\" && auth != \"oidc\") || (billing != \"none\" && auth != \"oidc\"))"
+    },
+    "UseBilling": {
+      "type": "computed",
+      "value": "(billing != \"none\")"
+    },
+    "UseStripe": {
+      "type": "computed",
+      "value": "(billing == \"stripe\")"
+    },
+    "UseIyzico": {
+      "type": "computed",
+      "value": "(billing == \"iyzico\")"
+    },
+    "UseBillingProvider": {
+      "type": "computed",
+      "value": "(billing == \"stripe\" || billing == \"iyzico\")"
     },
     "UseCache": {
       "type": "computed",
@@ -484,6 +512,21 @@
         ]
       }
     },
+    "BillingValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_BILLING",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseStripe)", "value": "stripe" },
+          { "condition": "(UseIyzico)", "value": "iyzico" },
+          { "condition": "(UseBilling)", "value": "plans" },
+          { "condition": "(true)", "value": "none" }
+        ]
+      }
+    },
     "CacheValue": {
       "type": "generated",
       "generator": "switch",
@@ -544,7 +587,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.11.0"
+        "value": "0.12.0"
       }
     }
   },
@@ -860,7 +903,7 @@
           ]
         },
         {
-          "condition": "(!UseNotifications && !UseWebhooks)",
+          "condition": "(!UseNotifications && !UseWebhooks && !UseBilling)",
           "exclude": [
             "src/MyProject.Api/Data/ModuleDatabase.cs"
           ]
@@ -887,6 +930,43 @@
           "exclude": [
             "src/MyProject.Api/Features/Tenancy/TenantDatabases.cs",
             "tests/MyProject.Api.IntegrationTests/Tenancy/TenantDatabaseTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseBilling)",
+          "exclude": [
+            "src/MyProject.Api/Features/Billing/**",
+            "tests/MyProject.Api.IntegrationTests/Billing/**",
+            "tests/MyProject.Api.UnitTests/Features/Billing/**",
+            "docs/billing.md"
+          ]
+        },
+        {
+          "condition": "(!UseBillingProvider)",
+          "exclude": [
+            "src/MyProject.Api/Features/Billing/BillingProvider.cs"
+          ]
+        },
+        {
+          "condition": "(!UseStripe)",
+          "exclude": [
+            "src/MyProject.Api/Features/Billing/StripeBilling.cs",
+            "tests/MyProject.Api.IntegrationTests/Billing/StripeBillingTests.cs",
+            "tests/MyProject.Api.UnitTests/Features/Billing/StripeSignatureTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseIyzico)",
+          "exclude": [
+            "src/MyProject.Api/Features/Billing/IyzicoBilling.cs",
+            "tests/MyProject.Api.IntegrationTests/Billing/IyzicoBillingTests.cs",
+            "tests/MyProject.Api.UnitTests/Features/Billing/IyzicoSignatureTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseBillingProvider)",
+          "exclude": [
+            "tests/MyProject.Api.IntegrationTests/Billing/FakeProviderApi.cs"
           ]
         },
         {
@@ -1120,6 +1200,21 @@
       "condition": "(UseSqlite && UseWebhooks)",
       "source": ".migrations/sqlite/webhooks/",
       "target": "src/MyProject.Api/Data/Migrations/Webhooks/"
+    },
+    {
+      "condition": "(UsePostgres && UseBilling)",
+      "source": ".migrations/postgres/billing/",
+      "target": "src/MyProject.Api/Data/Migrations/Billing/"
+    },
+    {
+      "condition": "(UseSqlServer && UseBilling)",
+      "source": ".migrations/sqlserver/billing/",
+      "target": "src/MyProject.Api/Data/Migrations/Billing/"
+    },
+    {
+      "condition": "(UseSqlite && UseBilling)",
+      "source": ".migrations/sqlite/billing/",
+      "target": "src/MyProject.Api/Data/Migrations/Billing/"
     }
   ],
   "SpecialCustomOperations": {
