@@ -28,7 +28,7 @@ using Microsoft.Extensions.DependencyInjection;
 #if (UseHangfire)
 using Microsoft.Extensions.DependencyInjection.Extensions;
 #endif
-#if (UseWebhooks || UseNotifications)
+#if (UseWebhooks || UseNotifications || UseMessaging)
 using Microsoft.Extensions.Hosting;
 #endif
 using Microsoft.Extensions.Logging;
