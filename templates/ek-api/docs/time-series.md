@@ -53,9 +53,9 @@ the Timescale License: free to use in your own product, but not open source, and
 database you offer as a service. Using them is your choice to make.
 
 <!--#if (UseGeo) -->
-Compose, Aspire and the tests run `timescale/timescaledb-ha`, the only official image with both
+Compose and the tests run `timescale/timescaledb-ha`, the only official image with both
 TimescaleDB and PostGIS. It contains the Timescale License part too; nothing here calls it.
 <!--#else -->
-Compose, Aspire and the tests run `timescale/timescaledb:*-oss`, the Apache-2 part only. Managed
+Compose and the tests run `timescale/timescaledb:*-oss`, the Apache-2 part only. Managed
 services: Timescale Cloud, or any PostgreSQL that allows the `timescaledb` extension.
 <!--#endif -->
