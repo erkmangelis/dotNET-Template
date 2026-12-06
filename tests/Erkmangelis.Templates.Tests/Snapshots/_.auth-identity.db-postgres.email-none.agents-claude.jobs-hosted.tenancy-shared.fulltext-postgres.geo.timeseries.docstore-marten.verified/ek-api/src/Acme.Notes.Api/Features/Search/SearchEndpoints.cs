@@ -68,7 +68,7 @@ internal static class SearchEndpoints
 
 /// <summary>
 /// The search table copies notes, so an export needs nothing from it; deleting an organization
-/// removes its rows here, and with Meilisearch its documents there too.
+/// removes its rows here, and the search engine's copy of them too.
 /// </summary>
 internal sealed class SearchData(SearchDbContext db) : IOrganizationData
 {
