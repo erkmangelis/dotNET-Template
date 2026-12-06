@@ -38,7 +38,7 @@ FROM build AS bundle
 ARG TARGETARCH
 COPY .config/dotnet-tools.json .config/
 RUN dotnet tool restore
-#if (UseNotifications || UseWebhooks || UseBilling)
+#if (UseModuleContexts)
 # One bundle per context: the app's tables, then each feature's (see Data/ModuleDatabase.cs).
 #endif
 RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
@@ -59,9 +59,24 @@ RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")"
     && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context BillingDbContext \
        --target-runtime "$RID" --self-contained --output /app/efbundle-billing
 #endif
+#if (UseSearch)
+RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
+    && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context SearchDbContext \
+       --target-runtime "$RID" --self-contained --output /app/efbundle-search
+#endif
+#if (UseGeo)
+RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
+    && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context PlacesDbContext \
+       --target-runtime "$RID" --self-contained --output /app/efbundle-places
+#endif
+#if (UseTimeseries)
+RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
+    && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context ReadingsDbContext \
+       --target-runtime "$RID" --self-contained --output /app/efbundle-readings
+#endif
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrator
-#if (UseNotifications || UseWebhooks || UseBilling)
+#if (UseModuleContexts)
 COPY --from=bundle /app/efbundle* /app/
 #else
 COPY --from=bundle /app/efbundle /app/efbundle
@@ -71,11 +86,11 @@ COPY --from=bundle /app/efbundle /app/efbundle
 RUN mkdir /data && chown $APP_UID /data
 #endif
 USER $APP_UID
-#if (UseNotifications || UseWebhooks || UseBilling)
+#if (UseModuleContexts)
 # The app's bundle first, then each feature's; the first that fails stops the rest.
 ENTRYPOINT ["/bin/sh", "-c", "for bundle in /app/efbundle /app/efbundle-*; do \"$bundle\" || exit 1; done"]
 #endif
-#if (!UseNotifications && !UseWebhooks && !UseBilling)
+#if (!UseModuleContexts)
 ENTRYPOINT ["/app/efbundle"]
 #endif
 

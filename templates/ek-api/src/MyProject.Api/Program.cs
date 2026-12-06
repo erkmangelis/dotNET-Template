@@ -45,6 +45,18 @@ builder.AddWebhooks();
 builder.AddNotifications();
 #endif
 builder.Services.AddNotes();
+#if (UseSearch)
+builder.AddSearch();
+#endif
+#if (UseGeo)
+builder.AddPlaces();
+#endif
+#if (UseTimeseries)
+builder.AddReadings();
+#endif
+#if (UseMarten)
+builder.AddChecklists();
+#endif
 #if (UseMessaging)
 builder.AddMessaging();
 #endif
@@ -63,7 +75,7 @@ app.MapHealthEndpoints();
 var api = app.NewVersionedApi();
 // Notes is the first feature with a second version.
 api.MapVersionedGroup(ApiVersions.V1, ApiVersions.V2).MapNoteEndpoints();
-#if (UseAuth || UseStorage || UseRealtime || UseWebhooks)
+#if (UseAuth || UseStorage || UseRealtime || UseWebhooks || UseGeo || UseTimeseries || UseMarten)
 
 var v1 = api.MapVersionedGroup(ApiVersions.V1);
 #endif
@@ -78,6 +90,15 @@ v1.MapWebhookEndpoints();
 #endif
 #if (UseNotifications)
 v1.MapNotificationEndpoints();
+#endif
+#if (UseGeo)
+v1.MapPlaceEndpoints();
+#endif
+#if (UseTimeseries)
+v1.MapReadingEndpoints();
+#endif
+#if (UseMarten)
+v1.MapChecklistEndpoints();
 #endif
 #if (UseAuth)
 #if (UseIdentity)
@@ -114,6 +135,9 @@ admin.MapUserAdminEndpoints();
 #endif
 #if (UseNotifications)
 admin.MapNotificationAdminEndpoints();
+#endif
+#if (UseSearch)
+admin.MapSearchAdminEndpoints();
 #endif
 #endif
 #if (UseRealtime)

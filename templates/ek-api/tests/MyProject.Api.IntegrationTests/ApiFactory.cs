@@ -2,7 +2,7 @@
 using System.Net;
 using System.Net.Sockets;
 #endif
-#if (UseStorage)
+#if (UseStorage || UseMeilisearch)
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 #endif
@@ -18,7 +18,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 #endif
 using Microsoft.AspNetCore.Mvc.Testing;
-#if (UseAuth || UseJobs || UseWebhooks || UseMessaging)
+#if (UseAuth || UseJobs || UseWebhooks || UseMessaging || UseMeilisearch)
 using Microsoft.AspNetCore.TestHost;
 #endif
 #if (UseSqlite)
@@ -28,7 +28,7 @@ using Microsoft.Extensions.DependencyInjection;
 #if (UseHangfire)
 using Microsoft.Extensions.DependencyInjection.Extensions;
 #endif
-#if (UseWebhooks || UseNotifications)
+#if (UseWebhooks || UseNotifications || UseMeilisearch)
 using Microsoft.Extensions.Hosting;
 #endif
 using Microsoft.Extensions.Logging;
@@ -71,12 +71,24 @@ namespace MyProject.Api.IntegrationTests;
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
 #if (UsePostgres)
+#if (UseGeo && UseTimeseries)
+    // The same image compose runs: PostgreSQL with TimescaleDB and PostGIS.
+    private const string PostgresImage = "timescale/timescaledb-ha:pg18-ts2.26";
+#elif (UseTimeseries)
+    // The same image compose runs: PostgreSQL with the Apache-2 edition of TimescaleDB.
+    private const string PostgresImage = "timescale/timescaledb:2.26.0-pg18-oss";
+#elif (UseGeo)
+    // The same image compose runs: PostgreSQL with PostGIS.
+    private const string PostgresImage = "postgis/postgis:18-3.7-alpine";
+#else
+    private const string PostgresImage = "postgres:18-alpine";
+#endif
 #if (UseTenantDatabases)
     // Every organization's database has its own connection pool, in the shared app and in each app a
     // test starts next to it: a full run peaks above 80 connections, close to PostgreSQL's default 100.
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").WithCommand("-c", "max_connections=300").Build();
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder(PostgresImage).WithCommand("-c", "max_connections=300").Build();
 #else
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder(PostgresImage).Build();
 #endif
 
 #elif (UseSqlServer)
@@ -126,6 +138,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     internal string StorageUrl => $"http://{_storage.Hostname}:{_storage.GetMappedPublicPort(9000)}";
 
 #endif
+#if (UseMeilisearch)
+    internal const string MeilisearchKey = "test-meilisearch-master-key";
+
+    // Meilisearch, the same search engine compose runs.
+    private readonly IContainer _search = new ContainerBuilder("getmeili/meilisearch:v1.59")
+        .WithEnvironment("MEILI_MASTER_KEY", MeilisearchKey)
+        .WithEnvironment("MEILI_NO_ANALYTICS", "true")
+        .WithPortBinding(7700, assignRandomHostPort: true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request.ForPort(7700).ForPath("/health")))
+        .Build();
+
+    internal string MeilisearchUrl => $"http://{_search.Hostname}:{_search.GetMappedPublicPort(7700)}";
+
+#endif
 #if (UseWorker)
 #if (UseSqlite)
     internal string ConnectionString => $"Data Source={_databasePath}";
@@ -151,7 +177,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeProviderApi BillingApi { get; } = new();
 
 #endif
-#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch)
     // Set once this app is up. Apps that tests start from it (WithWebHostBuilder) then run no
     // background workers of their own (see WithoutDeliveryLoops and Jobs:RunServer), so they never
     // claim this app's work and stop in the middle of it, leaving it leased until the claim expires.
@@ -169,6 +195,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await _database.StartAsync();
+#if (UseMeilisearch)
+        await _search.StartAsync();
+#endif
 #if (UseMessaging)
         await _broker.StartAsync();
 #endif
@@ -181,7 +210,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Starts the host, which applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch)
         _started = true;
 #endif
     }
@@ -190,6 +219,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await base.DisposeAsync();
         await _database.DisposeAsync();
+#if (UseMeilisearch)
+        await _search.DisposeAsync();
+#endif
 #if (UseMessaging)
         await _broker.DisposeAsync();
 #endif
@@ -205,9 +237,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #endif
     }
 #elif (UseSqlite)
-#if (UseStorage || UseRedis || UseMessaging)
+#if (UseStorage || UseRedis || UseMessaging || UseMeilisearch)
     public async ValueTask InitializeAsync()
     {
+#if (UseMeilisearch)
+        await _search.StartAsync();
+#endif
 #if (UseMessaging)
         await _broker.StartAsync();
 #endif
@@ -220,7 +255,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Starts the host, which creates the file and applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch)
         _started = true;
 #endif
     }
@@ -229,7 +264,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         // Starts the host, which creates the file and applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch)
         _started = true;
 #endif
         return ValueTask.CompletedTask;
@@ -239,6 +274,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+#if (UseMeilisearch)
+        await _search.DisposeAsync();
+#endif
 #if (UseMessaging)
         await _broker.DisposeAsync();
 #endif
@@ -303,6 +341,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #endif
 #if (UseRedis)
         builder.UseSetting("ConnectionStrings:Cache", _cache.GetConnectionString());
+#endif
+#if (UseMeilisearch)
+        builder.UseSetting("OutboundHttp:Meilisearch:BaseAddress", MeilisearchUrl);
+        builder.UseSetting("OutboundHttp:Meilisearch:AllowHttp", "true");
+        builder.UseSetting("Search:Meilisearch:ApiKey", MeilisearchKey);
+        builder.UseSetting("Search:Meilisearch:SyncIntervalSeconds", "1");
 #endif
 #if (UseMessaging)
         builder.UseSetting("ConnectionStrings:Messaging", $"amqp://{RabbitMqBuilder.DefaultUsername}:{RabbitMqBuilder.DefaultPassword}@127.0.0.1:{_brokerPort}");
@@ -379,7 +423,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Billing:Plans:pro:IyzicoPricingPlanReferenceCode", IyzicoBillingTests.ProPlanReference);
 #endif
         builder.ConfigureLogging(logging => logging.AddFakeLogging());
-#if (UseAuth || UseJobs || UseWebhooks || UseMessaging)
+#if (UseAuth || UseJobs || UseWebhooks || UseMessaging || UseMeilisearch)
         builder.ConfigureTestServices(services =>
         {
 #if (UseMessaging)
@@ -410,7 +454,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #if (UseHangfire)
             WithoutHangfireLogs(services);
 #endif
-#if (UseWebhooks || UseNotifications)
+#if (UseWebhooks || UseNotifications || UseMeilisearch)
             if (_started)
             {
                 WithoutDeliveryLoops(services);
@@ -454,7 +498,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 #endif
-#if (UseWebhooks || UseNotifications)
+#if (UseWebhooks || UseNotifications || UseMeilisearch)
 
     /// <summary>Removes the loops that claim outbox rows, for apps a test starts next to the shared one.</summary>
     private static void WithoutDeliveryLoops(IServiceCollection services)
@@ -467,6 +511,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #endif
 #if (UseNotifications)
             typeof(NotificationDispatchLoop),
+#endif
+#if (UseMeilisearch)
+            typeof(MeilisearchSyncLoop),
 #endif
         ];
         foreach (var loop in services.Where(service => service.ServiceType == typeof(IHostedService) && loops.Contains(service.ImplementationType)).ToList())

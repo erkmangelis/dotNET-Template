@@ -39,6 +39,9 @@ internal sealed partial class ImportNotesJob(
 #if (UseTenancy)
     TenantContext tenant,
 #endif
+#if (UseAppEvents)
+    AppEvents events,
+#endif
     JobIdempotency idempotency,
     TimeProvider time,
     ILogger<ImportNotesJob> logger) : IJob<NoteImport>
@@ -74,6 +77,11 @@ internal sealed partial class ImportNotesJob(
             if (await store.TryAddAsync(note, cancellationToken))
             {
                 created++;
+#if (UseAppEvents && UseAuth)
+                await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, note.OwnerId, NoteResponse.From(note)), cancellationToken);
+#elif (UseAppEvents)
+                await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, UserId: null, NoteResponse.From(note)), cancellationToken);
+#endif
             }
         }
 

@@ -19,11 +19,14 @@
   </ItemGroup>
 
   <ItemGroup>
-<!--#if (UseAuth) -->
+<!--#if (UseAuth || UseAppEvents) -->
     <Using Include="MyProject.Api.Common" />
 <!--#endif -->
     <Using Include="MyProject.Api.Data" />
     <Using Include="MyProject.Api.Features.Notes" />
+<!--#if (UseSearch) -->
+    <Using Include="MyProject.Api.Features.Search" />
+<!--#endif -->
     <Using Include="MyProject.Api.Infrastructure" />
 <!--#if (UseCache) -->
     <Using Include="MyProject.Api.Infrastructure.Caching" />

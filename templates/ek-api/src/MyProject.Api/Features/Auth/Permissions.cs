@@ -65,6 +65,10 @@ internal static class Permissions
 #if (UseNotifications)
     public const string NotificationsSend = "notifications.send";
 #endif
+#if (UseSearch)
+    /// <summary>Rebuild the search table and index from the notes. Admins only.</summary>
+    public const string SearchManage = "search.manage";
+#endif
 
     public static readonly IReadOnlyDictionary<string, string[]> ByRole = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -98,6 +102,9 @@ internal static class Permissions
 #endif
 #if (UseNotifications)
             NotificationsSend,
+#endif
+#if (UseSearch)
+            SearchManage,
 #endif
         ],
 #if (UseIdentity && UseTenancy)

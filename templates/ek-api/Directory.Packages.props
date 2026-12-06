@@ -50,6 +50,18 @@
 <!--#endif -->
   </ItemGroup>
 <!--#endif -->
+<!--#if (UseGeo) -->
+  <ItemGroup Label="Geospatial">
+    <!-- NetTopologySuite (BSD-3-Clause) geometries mapped to PostGIS by Npgsql's plugin (PostgreSQL licence). -->
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" Version="10.0.4" />
+  </ItemGroup>
+<!--#endif -->
+<!--#if (UseMarten) -->
+  <ItemGroup Label="Document store">
+    <!-- Marten is MIT, from the same JasperFx family as Wolverine. -->
+    <PackageVersion Include="Marten" Version="9.64.0" />
+  </ItemGroup>
+<!--#endif -->
 <!--#if (UseMessaging) -->
   <ItemGroup Label="Messaging">
     <!-- Wolverine is MIT. Not MassTransit: from v9 it needs a paid licence. -->

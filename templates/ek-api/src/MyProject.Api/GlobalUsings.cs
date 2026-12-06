@@ -18,6 +18,9 @@ global using MyProject.Api.Features.Auth;
 #if (UseBilling)
 global using MyProject.Api.Features.Billing;
 #endif
+#if (UseMarten)
+global using MyProject.Api.Features.Checklists;
+#endif
 #if (UseTenancy)
 global using MyProject.Api.Features.Compliance;
 #endif
@@ -31,11 +34,20 @@ global using MyProject.Api.Features.Notes;
 #if (UseNotifications)
 global using MyProject.Api.Features.Notifications;
 #endif
+#if (UseGeo)
+global using MyProject.Api.Features.Places;
+#endif
 #if (UseAuth)
 global using MyProject.Api.Features.Profiles;
 #endif
+#if (UseTimeseries)
+global using MyProject.Api.Features.Readings;
+#endif
 #if (UseRealtime)
 global using MyProject.Api.Features.Realtime;
+#endif
+#if (UseSearch)
+global using MyProject.Api.Features.Search;
 #endif
 #if (UseTenancy)
 global using MyProject.Api.Features.Tenancy;
@@ -53,7 +65,7 @@ global using MyProject.Api.Infrastructure.Documents;
 #if (UseSmtp)
 global using MyProject.Api.Infrastructure.Email;
 #endif
-#if (UseNotifications || UseWebhooks || UseBillingProvider)
+#if (UseNotifications || UseWebhooks || UseBillingProvider || UseMeilisearch)
 global using MyProject.Api.Infrastructure.Http;
 #endif
 global using MyProject.Api.Infrastructure.Idempotency;

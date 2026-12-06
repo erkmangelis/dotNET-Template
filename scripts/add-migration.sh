@@ -33,7 +33,16 @@ for db in postgres sqlserver sqlite; do
   SETS+=("$db/webhooks|--auth none --db $db --webhooks true|WebhooksDbContext|Data/Migrations/Webhooks")
   # Billing too; its model is the same whichever provider bills.
   SETS+=("$db/billing|--auth identity --db $db --tenancy shared --billing plans|BillingDbContext|Data/Migrations/Billing")
+  # The search table that feeds Meilisearch; its model is the same whatever the sign-in and tenancy.
+  SETS+=("$db/search-meilisearch|--auth none --db $db --fulltext meilisearch|SearchDbContext|Data/Migrations/Search")
 done
+# PostgreSQL only: full-text search, PostGIS places and TimescaleDB readings.
+SETS+=("postgres/search|--auth none --db postgres --fulltext postgres|SearchDbContext|Data/Migrations/Search")
+SETS+=("postgres/places|--auth none --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")
+SETS+=("postgres/places-auth|--auth identity --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")
+SETS+=("postgres/places-tenancy|--auth identity --db postgres --tenancy shared --geo true|PlacesDbContext|Data/Migrations/Places")
+SETS+=("postgres/readings|--auth none --db postgres --timeseries true|ReadingsDbContext|Data/Migrations/Readings")
+SETS+=("postgres/readings-tenancy|--auth identity --db postgres --tenancy shared --timeseries true|ReadingsDbContext|Data/Migrations/Readings")
 
 # Every source folder must exist, or the template does not load.
 for entry in "${SETS[@]}"; do mkdir -p "$TEMPLATE/.migrations/${entry%%|*}"; done
