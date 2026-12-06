@@ -63,6 +63,20 @@ template with these options:
 - Billing: plans with features and limits from `Billing:Plans`, assigned by platform admins
   (`src/MyProject.Api/Features/Billing`).
 <!--#endif -->
+<!--#if (UsePostgresSearch) -->
+- Search: PostgreSQL full-text search over a search table fed by app events (`src/MyProject.Api/Features/Search`).
+<!--#elif (UseMeilisearch) -->
+- Search: Meilisearch, fed from a search table through an outbox (`src/MyProject.Api/Features/Search`).
+<!--#endif -->
+<!--#if (UseGeo) -->
+- Places: PostGIS geography points through NetTopologySuite (`src/MyProject.Api/Features/Places`).
+<!--#endif -->
+<!--#if (UseTimeseries) -->
+- Readings: a TimescaleDB hypertable, Apache-2 features only (`src/MyProject.Api/Features/Readings`).
+<!--#endif -->
+<!--#if (UseMarten) -->
+- Documents: checklists stored as JSON documents with Marten (`src/MyProject.Api/Features/Checklists`).
+<!--#endif -->
 <!--#if (UseMonitoring) -->
 - Monitoring: Prometheus scrapes `/metrics` on port 9464; the `monitoring` compose profile adds
   Grafana, Tempo, Loki and alert rules (`monitoring/`).
@@ -174,6 +188,28 @@ Never edit a migration that has been merged.
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
   built from the file id. Never build a storage key from client input, never trust a client's
   content type (`FileSignatures` decides) and serve files as attachments only. See `docs/files.md`.
+<!--#endif -->
+<!--#if (UseSearch) -->
+- Search reads only the search table, never the notes table. Something new becomes searchable
+  through a `SearchKinds` value and a case in `SearchIndexer`, which reacts to `AppEvents`; code
+  that changes notes outside the endpoints must publish the same events. Search queries always
+  filter by owner and organization. See `docs/search.md`.
+<!--#endif -->
+<!--#if (UseGeo) -->
+- Points are longitude (X) then latitude (Y) in SRID 4326: build them with `PlaceEndpoints.PointAt`,
+  never by hand. Distances use `geography`, so they are metres. See `docs/geospatial.md`.
+<!--#endif -->
+<!--#if (UseTimeseries) -->
+- Readings are only inserted and dropped by chunk, never updated or deleted row by row. Every
+  readings query has a time range. Hand-written SQL on readings passes values as parameters and
+  names the organization itself where there is one, because it skips the tenant filter. See
+  `docs/time-series.md`.
+<!--#endif -->
+<!--#if (UseMarten) -->
+- Use Marten documents only for data read and written whole, with no relations; everything else
+  stays in EF Core tables. Get sessions from DI (`IDocumentSession`, `IQuerySession`), which are
+  opened for the caller's organization where there is one; never open one with another tenant id.
+  See `docs/document-store.md`.
 <!--#endif -->
 <!--#if (UseDocuments) -->
 - Exports go through `Spreadsheets` so formula cells are defused; PDFs through `PdfReports`.

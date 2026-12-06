@@ -2,6 +2,61 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.14.0] - Unreleased
+
+R11a, specialized data and search: four new options, each a working example with its own tests and
+guide. The first of three parts of R11 (search, AI and specialized data).
+
+### Added
+
+- `--fulltext none|postgres|meilisearch`: full-text search over notes at `GET /v1/notes/search`,
+  ranked, paged, with `<mark>` snippets that are safe to show as HTML. Search reads a table of its
+  own (`SearchDocuments`), fed by the app's events after every save and rebuilt by platform admins
+  (`POST /v1/admin/search/rebuild`, new permission `search.manage`) or by itself when it is empty.
+  `postgres` uses PostgreSQL's own engine: a stored, weighted `tsvector` column with a GIN index,
+  `websearch_to_tsquery`, `ts_rank` and `ts_headline`. `meilisearch` uses Meilisearch Community
+  Edition (MIT) over plain HTTP through an outbound client, with typo tolerance and prefix search;
+  rows reach it through an outbox with retries, and `POST /v1/admin/search/reindex` builds a fresh
+  index and swaps it in without downtime. Meilisearch runs in compose, Aspire and the tests, and
+  works with every database. The `saas-api` preset turns on `--fulltext postgres`.
+- `--geo`: places on the map with PostGIS through NetTopologySuite (`/v1/places`): a
+  `geography(point, 4326)` column with a GiST index, nearby search in metres nearest first, and the
+  places in a map area as GeoJSON (`application/geo+json`).
+- `--timeseries`: sensor readings in a TimescaleDB hypertable (`/v1/readings`), Apache-2 features
+  only: batch ingestion of up to 1,000 readings that skips repeats, ranges, `time_bucket` averages,
+  minimums and maximums, each sensor's latest reading, and a retention loop that drops whole chunks
+  (`Readings:RetentionDays`, 90).
+- `--docstore none|marten`: checklists stored as JSON documents with Marten (MIT) in a `documents`
+  schema (`/v1/checklists`): nested items and tags with no migration for their shape, LINQ queries
+  into the JSON served by a GIN index, optimistic concurrency, and with `--tenancy` one tenant per
+  organization (conjoined tenancy), included in organization export and deletion.
+- Places, readings and search live in contexts of their own with their own migrations, and are
+  part of organization export and deletion. The database image follows the options: PostGIS,
+  TimescaleDB (`-oss`), or TimescaleDB's image with PostGIS for both.
+- Preset `telemetry`: Identity accounts on PostgreSQL with places, readings, full-text search,
+  in-process jobs, an in-memory cache and monitoring.
+- Guides: `docs/search.md`, `docs/geospatial.md`, `docs/time-series.md`, `docs/document-store.md`.
+- Learning doc: `docs/learning/r11a-data-and-search.md`.
+
+### Changed
+
+- `ek matrix` builds the pairwise rows one at a time (the AETG method) instead of scoring every
+  supported combination, which grew to tens of millions with the new options. CI now runs 34
+  acceptance rows. `SpecResolver.SupportedCombinations` takes fixed values, so "can these values
+  occur together?" is answered without listing every combination.
+- The acceptance script takes the four new options, and with no sign-in checks that search finds
+  a new note, a place is found nearby, a repeated reading is stored once and a checklist is found
+  by its tag in the containers.
+- `AuditableEntityInterceptor` stamps the organization through `ITenantDbContext`, so feature
+  contexts with tenant-owned rows get it too.
+- Package updates: WolverineFx 6.67.1, AWSSDK.S3 4.1.4, SkiaSharp 4.159.0, Microsoft.IdentityModel
+  8.25.0, SQLitePCLRaw 2.1.14, xunit.v3 4.0.4.
+
+### Fixed
+
+- Notes created by a CSV, Excel or job import now raise `note.created`, like notes created one by
+  one, so webhooks, real-time clients and search see them.
+
 ## [0.13.0] - Unreleased
 
 R10d, running organizations: their history, suspension, data export, deletion and approvals. The last

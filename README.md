@@ -37,6 +37,10 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 | `--messaging` | `none`, `rabbitmq` | `none` | Integration events over RabbitMQ with Wolverine (MIT): a transactional outbox and a duplicate-dropping inbox in the app's database, durable scheduled messages and a saga for long-running work, RabbitMQ in compose, Aspire and tests. Turns PostgreSQL on when `--db` is `none`. |
 | `--tenancy` | `none`, `shared`, `database` | `none` | Organizations with owners, admins and members, email-bound invitations, per-organization settings (language, time zone, support access) and a personal organization per user: every tenant-owned row carries its organization, an EF Core query filter keeps the others out (and sees nothing when no organization is named), and the cache, jobs, files and idempotency keys are kept apart too. Requests pick an organization with the `X-Organization-Id` header. `shared` keeps every organization in one database; `database` gives each organization people create a database of its own, made, migrated and routed to by the app (not with `--messaging`). With Identity, platform admins can open short-lived, audited support sessions as a user. Means `--auth identity` when `--auth` is `none`. |
 | `--billing` | `none`, `plans`, `stripe`, `iyzico` | `none` | Plans for organizations, from configuration: the features each includes and its limits, monthly usage counters that cannot be overrun by requests at once, and a 402 answer with the reason when a plan does not allow something. `plans` lets platform admins assign them; `stripe` adds Stripe Checkout, the customer portal and signed webhooks; `iyzico` adds iyzico's subscription checkout form (Turkish cards and lira) and signed notifications. Webhooks re-read the subscription from the provider, so their order does not matter. Means `--tenancy shared` when `--tenancy` is `none`. |
+| `--fulltext` | `none`, `postgres`, `meilisearch` | `none` | Full-text search over notes at `GET /v1/notes/search`, with ranked hits and highlighted snippets, kept up to date by the app's events and rebuilt by admins. `postgres`: PostgreSQL's own full-text search (a weighted `tsvector` column with a GIN index, `websearch_to_tsquery`, `ts_rank`, `ts_headline`), nothing else to run; needs `--db postgres`. `meilisearch`: Meilisearch Community Edition (MIT) over plain HTTP, with typo tolerance and prefix search, fed through an outbox with retries and reindexed without downtime by swapping indexes; works with every database. Turns PostgreSQL on when `--db` is `none`. |
+| `--geo` | `false`, `true` | `false` | Places on the map with PostGIS through NetTopologySuite: a `geography` point column with a GiST index, nearby search in metres nearest first, and the places inside a map area as GeoJSON. Needs `--db postgres`. |
+| `--timeseries` | `false`, `true` | `false` | Sensor readings in a TimescaleDB hypertable (Apache-2 features only): batch ingestion that skips repeats, raw ranges, `time_bucket` averages, minimums and maximums, each sensor's latest reading, and retention that drops whole chunks. Needs `--db postgres`. |
+| `--docstore` | `none`, `marten` | `none` | Checklists stored as JSON documents in PostgreSQL with Marten (MIT): nested items and tags with no migration for their shape, LINQ queries into the JSON with a GIN index, optimistic concurrency, and one tenant per organization with `--tenancy`. Needs `--db postgres`. |
 | `--cache` | `none`, `memory`, `redis` | `none` | HybridCache (MIT) for values, with stampede protection and tags, plus output caching for same-for-everyone responses; the notes read path is the example, with removal after every save. `memory`: each instance's memory. `redis`: Redis as a shared second level (Valkey 9 in compose, Aspire and tests), with a readiness check. |
 | `--monitoring` | `false`, `true` | `false` | A `monitoring` compose profile: an OpenTelemetry Collector, Prometheus scraping `/metrics` on a separate port, Alertmanager with four tested alert rules, Tempo for traces, Loki for logs and Grafana with the data sources and an API dashboard provisioned. |
 | `--worker` | `false`, `true` | `false` | A worker project and image that runs the jobs while the API only queues them. Means `--jobs hangfire`. |
@@ -44,19 +48,20 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 | `--agents` | `none`, `shared`, `claude` | `shared` | `AGENTS.md` written for the chosen options; `claude` adds a `CLAUDE.md` that imports it. |
 
 Every `--auth` mode but `none`, `--jobs hangfire`, `--storage s3`, `--notifications`, `--webhooks` and `--messaging rabbitmq` need a
-database, so with `--db none` they generate the PostgreSQL output; `--notifications` and `--tenancy shared|database` mean `--auth identity`
+database, so with `--db none` they generate the PostgreSQL output, as do `--fulltext`, `--geo`, `--timeseries` and `--docstore` (all but
+`--fulltext meilisearch` need PostgreSQL itself, and `ek` turns `--db` to `postgres` for them); `--notifications` and `--tenancy shared|database` mean `--auth identity`
 when `--auth` is `none`; `--worker` means `--jobs hangfire`; `--tenancy database` means `--messaging none`; `--billing` means `--tenancy shared` when `--tenancy` is `none`. Every project gets outbound HTTP clients with
 timeouts, retries, a circuit breaker and a host allowlist (Microsoft.Extensions.Http.Resilience), and the template's own
 Roslyn analyzers (EK0001 time from `TimeProvider`, EK0002 no blocking on tasks, EK0003 no `async void`). These rules live in
 [catalog/modules.json](catalog/modules.json): `ek` applies them and rejects a combination that
 breaks one, with the reason. Presets (`minimal`, `saas-api`, `api-worker` alias `ek-worker`,
-`sso-api`, `single-box`, `realtime`, `service`) live in [catalog/presets.json](catalog/presets.json).
+`sso-api`, `single-box`, `realtime`, `service`, `telemetry`) live in [catalog/presets.json](catalog/presets.json).
 
 ## Supported means tested
 
 Every combination the catalog's rules accept is supported, and CI tests a set chosen from the
 catalog by `ek matrix`: every preset, plus combinations that cover every pair of option values that
-can occur together (20 in all, instead of the hundreds of possible combinations). For each, CI runs
+can occur together (34 in all, instead of the tens of millions of possible combinations). For each, CI runs
 the acceptance test ([scripts/acceptance.sh](scripts/acceptance.sh)):
 
 1. generates the project outside the source tree from the packed `.nupkg`,
@@ -69,7 +74,8 @@ the acceptance test ([scripts/acceptance.sh](scripts/acceptance.sh)):
    local accounts, that registering sends a confirmation email to the bundled Mailpit, and with
    `--jobs` (or `--worker`) and no sign-in, that a background job imports notes in the containers,
    and with `--storage s3` and no sign-in, that a file uploads to the bundled storage and downloads
-   again through the API and a signed link,
+   again through the API and a signed link, and without sign-in, that search finds a new note, a
+   place is found nearby, a repeated reading is stored once and a checklist is found by its tag,
 7. with compose, also scans the history for secrets (gitleaks), runs the k6 load test against the
    containers, and with `--monitoring` checks that Grafana shows the API's metrics, traces and logs.
 

@@ -37,6 +37,18 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/files.md](docs/files.md) covers uploads, downloads, signed links and file cleanup; run
 `docker compose up -d storage` and set the storage keys in user secrets first.
 <!--#endif -->
+<!--#if (UseSearch) -->
+[docs/search.md](docs/search.md) covers full-text search, what users can type and rebuilding the index.
+<!--#endif -->
+<!--#if (UseGeo) -->
+[docs/geospatial.md](docs/geospatial.md) covers places, nearby search and GeoJSON map areas.
+<!--#endif -->
+<!--#if (UseTimeseries) -->
+[docs/time-series.md](docs/time-series.md) covers readings, time buckets and retention.
+<!--#endif -->
+<!--#if (UseMarten) -->
+[docs/document-store.md](docs/document-store.md) covers JSON documents with Marten.
+<!--#endif -->
 <!--#if (UseDocuments) -->
 [docs/documents.md](docs/documents.md) covers CSV and Excel import and export and PDF reports.
 <!--#endif -->
@@ -308,6 +320,18 @@ src/MyProject.Api/
 <!--#endif -->
 <!--#if (UseBilling) -->
   Features/Billing/       plans, entitlements, usage counters, subscriptions and the payment provider
+<!--#endif -->
+<!--#if (UseSearch) -->
+  Features/Search/        the search table, its indexer and rebuild, and the search endpoint
+<!--#endif -->
+<!--#if (UseGeo) -->
+  Features/Places/        places on the map: PostGIS points, nearby search, GeoJSON areas
+<!--#endif -->
+<!--#if (UseTimeseries) -->
+  Features/Readings/      sensor readings in a TimescaleDB hypertable, buckets and retention
+<!--#endif -->
+<!--#if (UseMarten) -->
+  Features/Checklists/    checklists as Marten JSON documents
 <!--#endif -->
 <!--#if (UseExternal) -->
   Features/Auth/          ASP.NET Core Identity setup, email senders, Google/Apple/Microsoft sign-in
