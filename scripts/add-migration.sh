@@ -37,6 +37,7 @@ for db in postgres sqlserver sqlite; do
   SETS+=("$db/search-meilisearch|--auth none --db $db --fulltext meilisearch|SearchDbContext|Data/Migrations/Search")
 done
 # PostgreSQL only: full-text search, PostGIS places and TimescaleDB readings.
+# The readings sets' InitialCreate has a hand-written create_hypertable call: re-add it if you regenerate it.
 SETS+=("postgres/search|--auth none --db postgres --fulltext postgres|SearchDbContext|Data/Migrations/Search")
 SETS+=("postgres/places|--auth none --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")
 SETS+=("postgres/places-auth|--auth identity --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")

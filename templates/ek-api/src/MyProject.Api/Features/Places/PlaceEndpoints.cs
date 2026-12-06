@@ -82,7 +82,7 @@ public sealed record PlaceResponse(Guid Id, string Name, double Latitude, double
 public sealed record NearbyPlace(PlaceResponse Place, double DistanceMeters);
 
 /// <summary>A GeoJSON FeatureCollection (RFC 7946) of places, which map libraries draw as they are.</summary>
-public sealed record PlaceFeatureCollection(IReadOnlyList<PlaceFeature> Features)
+public sealed record PlaceGeoJson(IReadOnlyList<PlaceFeature> Features)
 {
     public string Type => "FeatureCollection";
 }
@@ -137,7 +137,7 @@ internal static class PlaceEndpoints
         places.MapPut("/{id:guid}", UpdateAsync).WithName("UpdatePlace").WithSummary("Rename or move a place");
         places.MapDelete("/{id:guid}", DeleteAsync).WithName("DeletePlace").WithSummary("Delete a place");
         places.MapGet("/nearby", NearbyAsync).WithName("ListNearbyPlaces").WithSummary("Places within a radius of a point, nearest first, with their distance in metres");
-        places.MapGet("/area", InAreaAsync).WithName("ListPlacesInArea").WithSummary("Places inside a map area, as GeoJSON");
+        places.MapGet("/area", InAreaAsync).Produces<PlaceGeoJson>(StatusCodes.Status200OK, "application/geo+json").WithName("ListPlacesInArea").WithSummary("Places inside a map area, as GeoJSON");
         return routes;
     }
 
@@ -189,7 +189,7 @@ internal static class PlaceEndpoints
         return TypedResults.Ok(nearby.Select(row => new NearbyPlace(PlaceResponse.From(row.Place), Math.Round(row.Distance, 1))).ToList());
     }
 
-    private static async Task<Ok<PlaceFeatureCollection>> InAreaAsync([AsParameters] PlacesInAreaQuery query, PlacesDbContext db, HttpContext http, CancellationToken cancellationToken)
+    private static async Task<JsonHttpResult<PlaceGeoJson>> InAreaAsync([AsParameters] PlacesInAreaQuery query, PlacesDbContext db, CancellationToken cancellationToken)
     {
         var area = _geometry.ToGeometry(new Envelope(query.West!.Value, query.East!.Value, query.South!.Value, query.North!.Value));
         var places = await db.Places.AsNoTracking()
@@ -199,9 +199,9 @@ internal static class PlaceEndpoints
             .ToListAsync(cancellationToken);
 
         // Served as GeoJSON's own media type, so map libraries recognise it.
-        http.Response.ContentType = "application/geo+json";
-        return TypedResults.Ok(new PlaceFeatureCollection(
-            [.. places.Select(place => new PlaceFeature(place.Id, new PointGeometry([place.Location.X, place.Location.Y]), new PlaceProperties(place.Name)))]));
+        return TypedResults.Json(
+            new PlaceGeoJson([.. places.Select(place => new PlaceFeature(place.Id, new PointGeometry([place.Location.X, place.Location.Y]), new PlaceProperties(place.Name)))]),
+            contentType: "application/geo+json");
     }
 }
 #if (UseTenancy)

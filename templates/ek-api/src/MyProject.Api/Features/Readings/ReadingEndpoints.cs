@@ -249,7 +249,11 @@ internal sealed class ReadingsRetentionLoop(IServiceScopeFactory scopes, IOption
 
     protected override TimeSpan Interval => TimeSpan.FromMinutes(options.Value.RetentionIntervalMinutes);
 
-    protected override async Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken)
+    protected override Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        DropExpiredAsync(services.GetRequiredService<ReadingsDbContext>(), cancellationToken);
+
+    /// <summary>Drops every chunk whose readings are all older than the retention period.</summary>
+    internal async Task DropExpiredAsync(ReadingsDbContext db, CancellationToken cancellationToken)
     {
         if (options.Value.RetentionDays == 0)
         {
@@ -257,8 +261,9 @@ internal sealed class ReadingsRetentionLoop(IServiceScopeFactory scopes, IOption
         }
 
         var cutoff = _time.GetUtcNow().AddDays(-options.Value.RetentionDays);
-        await services.GetRequiredService<ReadingsDbContext>().Database
-            .ExecuteSqlAsync($"""SELECT drop_chunks('"Readings"', older_than => {cutoff})""", cancellationToken);
+        // drop_chunks answers the names of the chunks it dropped; nothing here needs them.
+        await db.Database.SqlQuery<string>($"""SELECT drop_chunks('"Readings"', older_than => {cutoff})::text AS "Value" """)
+            .ToListAsync(cancellationToken);
     }
 }
 #if (UseTenancy)
