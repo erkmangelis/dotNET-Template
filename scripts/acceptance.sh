@@ -221,11 +221,11 @@ fi
 if [[ "$REALTIME" == false && "$WEBHOOKS" == false && "$FULLTEXT" == none ]]; then
   leftover 'IAppEventSink|AppEvents' "app event code left without real-time, webhooks or search"
 fi
-if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false ]]; then
-  leftover 'IOutboxItem' "outbox code left without notifications or webhooks"
+if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$FULLTEXT" != meilisearch ]]; then
+  leftover 'IOutboxItem' "outbox code left without notifications, webhooks or Meilisearch"
 fi
-if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$BILLING" == none ]]; then
-  leftover 'ModuleDatabase|efbundle-' "module database code left without notifications, webhooks or billing"
+if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$BILLING" == none && "$FULLTEXT" == none && "$GEO" == false && "$TIMESERIES" == false ]]; then
+  leftover 'ModuleDatabase|efbundle-' "module database code left without notifications, webhooks, billing, search, places or readings"
 fi
 case "$ARCHITECTURE" in
   compact)
