@@ -143,7 +143,7 @@ internal sealed class MeilisearchClient(HttpClient http, IOptions<SearchOptions>
     private HttpRequestMessage Request(HttpMethod method, string path, object? body)
     {
         var request = new HttpRequestMessage(method, path);
-        if (options.Value.Meilisearch.ApiKey is { Length: > 0 } key)
+        if (options.Value.Meilisearch.Key is { Length: > 0 } key)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         }

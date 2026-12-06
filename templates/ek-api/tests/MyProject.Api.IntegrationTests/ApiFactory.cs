@@ -345,7 +345,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #if (UseMeilisearch)
         builder.UseSetting("OutboundHttp:Meilisearch:BaseAddress", MeilisearchUrl);
         builder.UseSetting("OutboundHttp:Meilisearch:AllowHttp", "true");
-        builder.UseSetting("Search:Meilisearch:ApiKey", MeilisearchKey);
+        builder.UseSetting("Search:Meilisearch:Key", MeilisearchKey);
         builder.UseSetting("Search:Meilisearch:SyncIntervalSeconds", "1");
 #endif
 #if (UseMessaging)

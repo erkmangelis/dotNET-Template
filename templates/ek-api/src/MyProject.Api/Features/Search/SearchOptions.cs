@@ -31,7 +31,7 @@ internal sealed class MeilisearchOptions
     /// A key that may write documents and change the index: the master key, or better an admin key
     /// made from it. Keep it in user secrets or an environment variable.
     /// </summary>
-    public string? ApiKey { get; set; }
+    public string? Key { get; set; }
 
     /// <summary>The index's uid. A rebuild builds <c>{IndexName}_rebuild</c> and swaps it in.</summary>
     [Required]

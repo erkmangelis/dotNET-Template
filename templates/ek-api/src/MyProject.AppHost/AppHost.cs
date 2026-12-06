@@ -80,7 +80,7 @@ builder.AddProject<Projects.MyProject_Api>("api")
 #endif
 #if (UseMeilisearch)
     .WithEnvironment("OutboundHttp__Meilisearch__BaseAddress", search.GetEndpoint("http"))
-    .WithEnvironment("Search__Meilisearch__ApiKey", searchKey)
+    .WithEnvironment("Search__Meilisearch__Key", searchKey)
     .WaitFor(search)
 #endif
     .WithHttpHealthCheck("/health/ready");

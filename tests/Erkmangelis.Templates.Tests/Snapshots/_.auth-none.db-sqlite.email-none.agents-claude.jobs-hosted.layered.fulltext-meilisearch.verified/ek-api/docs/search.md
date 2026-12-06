@@ -65,7 +65,7 @@ machine. Set `MEILI_MASTER_KEY` in `.env` (at least 16 bytes); the API uses the 
 development, run it with `docker compose up -d search` and put the key in user secrets:
 
 ```bash
-dotnet user-secrets --project src/Acme.Notes.Api set Search:Meilisearch:ApiKey "<the key>"
+dotnet user-secrets --project src/Acme.Notes.Api set Search:Meilisearch:Key "<the key>"
 ```
 
 The API calls it through an outbound client (`OutboundHttp:Meilisearch`), with timeouts, retries and

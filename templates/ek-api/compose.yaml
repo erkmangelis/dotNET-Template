@@ -74,7 +74,7 @@ services:
       # Plain HTTP stays inside the compose network; the search service is never published beyond this machine.
       OutboundHttp__Meilisearch__BaseAddress: ${MEILI_URL:-http://search:7700}
       OutboundHttp__Meilisearch__AllowHttp: "true"
-      Search__Meilisearch__ApiKey: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
+      Search__Meilisearch__Key: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
 #endif
 #if (UseMessaging)
       ConnectionStrings__Messaging: amqp://app:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@broker:5672
