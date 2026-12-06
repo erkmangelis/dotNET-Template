@@ -24,12 +24,13 @@
 #   scripts/acceptance.sh --auth none|identity|external|oidc --db none|postgres|sqlserver|sqlite \
 #       --email none|smtp --jobs none|hosted|hangfire --storage none|s3 --documents false|true \
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
-#       --billing none|plans|stripe|iyzico --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
+#       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
+#       --docstore none|marten --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
 #       --agents none|shared|claude [--package path/to/Erkmangelis.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Erkmangelis.Templates.*.nupkg]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -45,6 +46,10 @@ while [[ $# -gt 0 ]]; do
     --messaging) MESSAGING="$2"; shift 2 ;;
     --tenancy) TENANCY="$2"; shift 2 ;;
     --billing) BILLING="$2"; shift 2 ;;
+    --fulltext) FULLTEXT="$2"; shift 2 ;;
+    --geo) GEO="$2"; shift 2 ;;
+    --timeseries) TIMESERIES="$2"; shift 2 ;;
+    --docstore) DOCSTORE="$2"; shift 2 ;;
     --cache) CACHE="$2"; shift 2 ;;
     --monitoring) MONITORING="$2"; shift 2 ;;
     --worker) WORKER="$2"; shift 2 ;;
@@ -64,7 +69,7 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Notifications belong to users, so --notifications true means local accounts when --auth is none.
 if [[ "$NOTIFICATIONS" == true && "$AUTH" == none ]]; then AUTH=identity; fi
@@ -79,6 +84,9 @@ if [[ "$TENANCY" == database ]]; then MESSAGING=none; fi
 # them turns PostgreSQL on when --db is none.
 EFFECTIVE_DB="$DB"
 if [[ "$DB" == none && ( "$AUTH" != none || "$JOBS" == hangfire || "$STORAGE" == s3 || "$NOTIFICATIONS" == true || "$WEBHOOKS" == true || "$MESSAGING" != none ) ]]; then EFFECTIVE_DB=postgres; fi
+# Search, places, readings and checklists keep their data in the database too; all but Meilisearch
+# need PostgreSQL itself, so the catalog only pairs them with --db postgres or none.
+if [[ "$DB" == none && ( "$FULLTEXT" != none || "$GEO" == true || "$TIMESERIES" == true || "$DOCSTORE" != none ) ]]; then EFFECTIVE_DB=postgres; fi
 ACCOUNTS=false; [[ "$AUTH" == identity || "$AUTH" == external ]] && ACCOUNTS=true
 
 cleanup() {
@@ -112,7 +120,7 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
     if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
@@ -256,6 +264,25 @@ fi
 if [[ "$BILLING" != iyzico ]]; then
   leftover 'IyzicoBilling|Billing:Iyzico|Billing__Iyzico|IYZICO_|iyzipay' "iyzico code or settings left with --billing $BILLING"
 fi
+if [[ "$FULLTEXT" == none ]]; then
+  leftover 'SearchDbContext|INoteSearch|websearch_to_tsquery|/notes/search|Search:' "search code or settings left with --fulltext none"
+  [[ ! -e src/$NAME.Api/Features/Search && ! -e docs/search.md ]] || fail "search folders left with --fulltext none"
+fi
+if [[ "$FULLTEXT" != meilisearch ]]; then
+  leftover 'Meilisearch|MEILI_' "Meilisearch code or settings left with --fulltext $FULLTEXT"
+fi
+if [[ "$GEO" == false ]]; then
+  leftover 'NetTopologySuite|postgis|PlacesDbContext|/v1/places' "geospatial code or settings left with --geo false"
+  [[ ! -e src/$NAME.Api/Features/Places && ! -e docs/geospatial.md ]] || fail "geospatial folders left with --geo false"
+fi
+if [[ "$TIMESERIES" == false ]]; then
+  leftover 'timescale|ReadingsDbContext|time_bucket|/v1/readings' "time-series code or settings left with --timeseries false"
+  [[ ! -e src/$NAME.Api/Features/Readings && ! -e docs/time-series.md ]] || fail "time-series folders left with --timeseries false"
+fi
+if [[ "$DOCSTORE" == none ]]; then
+  leftover 'Marten|/v1/checklists' "document store code or settings left with --docstore none"
+  [[ ! -e src/$NAME.Api/Features/Checklists && ! -e docs/document-store.md ]] || fail "document store folders left with --docstore none"
+fi
 if [[ "$CACHE" == none ]]; then
   leftover 'HybridCache|NoteCache|OutputCach|CacheOutput|Caching:|Valkey|CACHE_PASSWORD' "caching code or settings left with --cache none"
   [[ ! -e src/$NAME.Api/Infrastructure/Caching && ! -e docs/caching.md ]] || fail "caching folders left with --cache none"
@@ -287,6 +314,8 @@ grep -q "\"architecture\": \"$ARCHITECTURE\"" template-origin.json && grep -q "\
   && grep -q "\"realtime\": $REALTIME" template-origin.json && grep -q "\"notifications\": $NOTIFICATIONS" template-origin.json \
   && grep -q "\"webhooks\": $WEBHOOKS" template-origin.json && grep -q "\"messaging\": \"$MESSAGING\"" template-origin.json && grep -q "\"tenancy\": \"$TENANCY\"" template-origin.json \
   && grep -q "\"billing\": \"$BILLING\"" template-origin.json \
+  && grep -q "\"fulltext\": \"$FULLTEXT\"" template-origin.json && grep -q "\"geo\": $GEO" template-origin.json \
+  && grep -q "\"timeseries\": $TIMESERIES" template-origin.json && grep -q "\"docstore\": \"$DOCSTORE\"" template-origin.json \
   && grep -q "\"cache\": \"$CACHE\"" template-origin.json && grep -q "\"monitoring\": $MONITORING" template-origin.json \
   && grep -q "\"worker\": $WORKER" template-origin.json && grep -q "\"aspire\": $ASPIRE" template-origin.json \
   || fail "template-origin.json does not record the options"
@@ -393,6 +422,9 @@ if [[ "$COMPOSE" == true ]]; then
   if [[ "$CACHE" == redis ]]; then
     echo "CACHE_PASSWORD=$(openssl rand -hex 24)" >> .env
   fi
+  if [[ "$FULLTEXT" == meilisearch ]]; then
+    echo "MEILI_MASTER_KEY=$(openssl rand -hex 24)" >> .env
+  fi
   PROFILES=()
   if [[ "$EMAIL" == smtp ]]; then
     printf 'EMAIL_FROM=noreply@example.com\nSMTP_HOST=mailpit\nSMTP_PORT=1025\nSMTP_SECURITY=None\n' >> .env
@@ -458,6 +490,46 @@ if [[ "$COMPOSE" == true ]]; then
     curl -fsS "http://localhost:8080/v1/files/$id/content" | cmp -s - "$WORK/upload.txt" || fail "the download through the API differs"
     link="$(curl -fsS "http://localhost:8080/v1/files/$id/link" | sed -E 's/.*"url":"([^"]+)".*/\1/')"
     curl -fsS "$link" | cmp -s - "$WORK/upload.txt" || fail "the download through the signed link differs"
+  fi
+
+  if [[ "$FULLTEXT" != none && "$AUTH" == none ]]; then
+    step "A new note is found by a word in its content"
+    word="acceptance$(openssl rand -hex 6 | tr '0-9' 'g-p')"
+    curl -fsS -o /dev/null -H 'Content-Type: application/json' -d "{\"title\":\"Search\",\"content\":\"about $word\"}" http://localhost:8080/v1/notes \
+      || fail "creating a note failed"
+    for _ in $(seq 1 30); do
+      if curl -fsS "http://localhost:8080/v1/notes/search?q=$word" | grep -q "<mark>$word</mark>"; then break; fi
+      sleep 1
+    done
+    curl -fsS "http://localhost:8080/v1/notes/search?q=$word" | grep -q "<mark>$word</mark>" \
+      || { docker compose logs api; fail "search did not find the note"; }
+  fi
+
+  if [[ "$GEO" == true && "$AUTH" == none ]]; then
+    step "A place is found near its own coordinates"
+    curl -fsS -o /dev/null -H 'Content-Type: application/json' -d '{"name":"Acceptance","latitude":41.0082,"longitude":28.9784}' http://localhost:8080/v1/places \
+      || { docker compose logs api; fail "creating a place failed"; }
+    curl -fsS "http://localhost:8080/v1/places/nearby?latitude=41.0083&longitude=28.9784&radiusMeters=100" | grep -q '"Acceptance"' \
+      || { docker compose logs api; fail "the place was not found nearby"; }
+  fi
+
+  if [[ "$TIMESERIES" == true && "$AUTH" == none ]]; then
+    step "Readings are stored once and the latest is answered"
+    sensor="acceptance-$(openssl rand -hex 6)"
+    body="{\"readings\":[{\"sensorId\":\"$sensor\",\"time\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"value\":21.5}]}"
+    curl -fsS -H 'Content-Type: application/json' -d "$body" http://localhost:8080/v1/readings | grep -q '"stored":1' \
+      || { docker compose logs api; fail "storing a reading failed"; }
+    curl -fsS -H 'Content-Type: application/json' -d "$body" http://localhost:8080/v1/readings | grep -q '"stored":0' \
+      || fail "a repeated reading was stored twice"
+    curl -fsS http://localhost:8080/v1/readings/latest | grep -q "$sensor" || fail "the latest readings miss the sensor"
+  fi
+
+  if [[ "$DOCSTORE" != none && "$AUTH" == none ]]; then
+    step "A checklist document is stored and found by its tag"
+    tag="acceptance$(openssl rand -hex 6)"
+    curl -fsS -o /dev/null -H 'Content-Type: application/json' -d "{\"title\":\"Acceptance\",\"items\":[{\"text\":\"Check\"}],\"tags\":[\"$tag\"]}" http://localhost:8080/v1/checklists \
+      || { docker compose logs api; fail "creating a checklist failed"; }
+    curl -fsS "http://localhost:8080/v1/checklists?tag=$tag" | grep -q '"Acceptance"' || fail "the checklist was not found by its tag"
   fi
 
   step "k6 load test against the container"

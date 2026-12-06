@@ -94,9 +94,9 @@ internal static class ChecklistEndpoints
             options.Connection(services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString!);
             options.DatabaseSchemaName = Schema;
             options.UseSystemTextJsonForSerialization();
-            // Tables are created or changed only where EF Core migrations would run too (see below);
-            // anywhere else a missing table is an error, not a silent schema change.
-            options.AutoCreateSchemaObjects = builder.Configuration.GetValue<bool>("Database:MigrateOnStartup") ? AutoCreate.CreateOrUpdate : AutoCreate.None;
+            // Marten creates and extends its own tables, functions and indexes; it never drops a column
+            // or a table. That happens once, at startup (below), not on the first request.
+            options.AutoCreateSchemaObjects = AutoCreate.CreateOrUpdate;
             options.Schema.For<Checklist>()
                 .UseOptimisticConcurrency(true)
                 // A GIN index on the whole document serves "tags contain x" and other containment queries.
@@ -120,11 +120,10 @@ internal static class ChecklistEndpoints
 #else
         marten.UseLightweightSessions();
 #endif
-        if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
-        {
-            marten.ApplyAllDatabaseChangesOnStartup();
-        }
-
+        // Unlike the EF Core tables, which the migration bundle creates, Marten brings its schema up to
+        // date whenever the app starts, in every environment: the database user needs to be allowed to
+        // create tables in the documents schema. See docs/document-store.md for the alternative.
+        marten.ApplyAllDatabaseChangesOnStartup();
         return builder;
     }
 

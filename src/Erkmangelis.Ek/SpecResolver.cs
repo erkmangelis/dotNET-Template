@@ -141,29 +141,39 @@ public static partial class SpecResolver
         return Resolve(catalog, spec.Name, spec.Preset, options);
     }
 
-    /// <summary>Every combination of explicit values that the rules accept as it is.</summary>
+    /// <summary>
+    /// Every combination of explicit values that the rules accept as it is; with
+    /// <paramref name="fixedValues"/>, only those that have these values.
+    /// </summary>
     /// <remarks>
     /// With every option explicit no fallback applies, so a combination is accepted exactly when
     /// every rule whose <c>when</c> matches has its <c>requires</c> met and its <c>excludes</c>
     /// avoided. That lets the walk below check each rule as soon as the options it names are
     /// chosen and skip everything under a choice that already breaks one, instead of resolving
-    /// all of the millions of combinations one by one. The order is the same as listing every
-    /// combination with the first option changing slowest.
+    /// all of the tens of millions of combinations one by one. The order is the same as listing
+    /// every combination with the first option changing slowest. Asking only for the first result
+    /// (<c>.Any()</c>) answers "can these values occur together?" without listing the rest.
     /// </remarks>
-    public static IEnumerable<IReadOnlyDictionary<string, string>> SupportedCombinations(Catalog catalog)
+    public static IEnumerable<IReadOnlyDictionary<string, string>> SupportedCombinations(Catalog catalog, IReadOnlyDictionary<string, string>? fixedValues = null)
     {
         var options = catalog.Options;
         var position = options.Select((option, index) => (option.Name, index)).ToDictionary(pair => pair.Name, pair => pair.index);
+        fixedValues ??= new Dictionary<string, string>();
 
-        // Each rule is checked at the first depth where every option it names has a value.
+        // A fixed option has its value from the start, so each rule is checked at the first depth
+        // where every option it names that is not fixed has a value; one naming only fixed options
+        // is checked before the walk.
         var rulesAt = options.Select(_ => new List<CatalogRule>()).ToArray();
+        var rulesBefore = new List<CatalogRule>();
         foreach (var rule in catalog.Rules)
         {
-            var last = rule.When.Keys.Concat(rule.Requires.Keys).Concat(rule.Excludes.Keys).Max(option => position[option]);
-            rulesAt[last].Add(rule);
+            var last = rule.When.Keys.Concat(rule.Requires.Keys).Concat(rule.Excludes.Keys)
+                .Select(option => fixedValues.ContainsKey(option) ? -1 : position[option])
+                .Max();
+            (last < 0 ? rulesBefore : rulesAt[last]).Add(rule);
         }
 
-        var values = new Dictionary<string, string>();
+        var values = new Dictionary<string, string>(fixedValues);
         bool Breaks(CatalogRule rule) =>
             rule.When.All(pair => pair.Value.Contains(values[pair.Key]))
             && (rule.Requires.Any(pair => !pair.Value.Contains(values[pair.Key]))
@@ -177,9 +187,13 @@ public static partial class SpecResolver
                 yield break;
             }
 
-            foreach (var choice in options[depth].Choices)
+            var option = options[depth];
+            var choices = fixedValues.TryGetValue(option.Name, out var only)
+                ? option.Choices.Where(choice => choice.Value == only)
+                : option.Choices;
+            foreach (var choice in choices)
             {
-                values[options[depth].Name] = choice.Value;
+                values[option.Name] = choice.Value;
                 if (rulesAt[depth].Any(Breaks))
                 {
                     continue;
@@ -191,10 +205,14 @@ public static partial class SpecResolver
                 }
             }
 
-            values.Remove(options[depth].Name);
+            if (!fixedValues.ContainsKey(option.Name))
+            {
+                values.Remove(option.Name);
+            }
         }
 
-        return Walk(0);
+        var unknown = fixedValues.Keys.Any(name => !position.ContainsKey(name));
+        return unknown || rulesBefore.Any(Breaks) ? [] : Walk(0);
     }
 
     private static string Conflict(CatalogRule rule, string trigger, string option, string value, string need, List<ImpliedValue> implied)

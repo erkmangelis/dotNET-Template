@@ -20,92 +20,88 @@ public static class TestMatrix
     }
 
     /// <summary>Combinations that cover every pair the <paramref name="covered"/> rows (the presets) do not.</summary>
+    /// <remarks>
+    /// There are tens of millions of supported combinations, too many to hold and score, so rows
+    /// are built one at a time instead (the AETG method): start from the first pair no row covers
+    /// yet, then give each other option, in catalog order, the value that covers the most new pairs
+    /// with the values already chosen, among the values that still leave a supported combination.
+    /// Ties keep catalog order, so the matrix only changes when the catalog does.
+    /// </remarks>
     public static IReadOnlyList<IReadOnlyDictionary<string, string>> Pairwise(Catalog catalog, IEnumerable<IReadOnlyDictionary<string, string>> covered)
     {
-        var candidates = SpecResolver.SupportedCombinations(catalog).ToList();
         var options = catalog.Options;
-
-        // Each pair of option values gets a number (the first option's pairs first), so the greedy
-        // loop below counts with arrays: there are millions of candidates.
-        var choiceIndex = options.Select(option => option.Choices.Select((choice, index) => (choice.Value, index)).ToDictionary(pair => pair.Value, pair => pair.index)).ToArray();
-        var offset = new int[options.Count, options.Count];
-        var total = 0;
-        for (var first = 0; first < options.Count; first++)
-        {
-            for (var second = first + 1; second < options.Count; second++)
-            {
-                offset[first, second] = total;
-                total += options[first].Choices.Count * options[second].Choices.Count;
-            }
-        }
-
-        int[] PairIds(IReadOnlyDictionary<string, string> combination)
-        {
-            var chosen = options.Select((option, index) => choiceIndex[index][combination[option.Name]]).ToArray();
-            var ids = new int[options.Count * (options.Count - 1) / 2];
-            var next = 0;
-            for (var first = 0; first < options.Count; first++)
-            {
-                for (var second = first + 1; second < options.Count; second++)
-                {
-                    ids[next++] = offset[first, second] + (chosen[first] * options[second].Choices.Count) + chosen[second];
-                }
-            }
-
-            return ids;
-        }
-
-        var pairs = candidates.Select(PairIds).ToArray();
-        var uncovered = new bool[total];
-        foreach (var ids in pairs)
-        {
-            foreach (var id in ids)
-            {
-                uncovered[id] = true;
-            }
-        }
-
+        var names = options.Select(option => option.Name).ToArray();
+        var uncovered = SupportedPairs(catalog);
         foreach (var combination in covered)
         {
-            foreach (var id in PairIds(combination))
-            {
-                uncovered[id] = false;
-            }
+            uncovered.ExceptWith(Pairs(names, combination));
         }
 
-        int Count(int candidate) => pairs[candidate].Count(id => uncovered[id]);
-
-        // The first candidate covering the most uncovered pairs; ties keep catalog order. A
-        // candidate's count only falls as pairs get covered, so a count taken earlier is an upper
-        // bound: take the top of the queue, count again, and choose it if its count still holds.
-        // That picks exactly what scanning every candidate each round would, without the scan.
-        var queue = new PriorityQueue<int, (int Count, int Index)>();
-        for (var candidate = 0; candidate < candidates.Count; candidate++)
-        {
-            queue.Enqueue(candidate, (-Count(candidate), candidate));
-        }
+        bool Possible(Dictionary<string, string> values) => SpecResolver.SupportedCombinations(catalog, values).Any();
 
         var chosen = new List<IReadOnlyDictionary<string, string>>();
-        while (queue.TryDequeue(out var candidate, out var priority) && priority.Count < 0)
+        while (uncovered.Count > 0)
         {
-            var count = Count(candidate);
-            if (count == -priority.Count)
+            // The first uncovered pair in catalog order starts the row.
+            var start = AllPairs(catalog).First(pair => uncovered.Contains(pair.Key));
+            var row = new Dictionary<string, string> { [start.First] = start.FirstValue, [start.Second] = start.SecondValue };
+            foreach (var option in options.Where(option => !row.ContainsKey(option.Name)))
             {
-                foreach (var id in pairs[candidate])
-                {
-                    uncovered[id] = false;
-                }
+                var best = option.Choices
+                    .Select(choice => choice.Value)
+                    .Select(value => (Value: value, Gain: row.Count(pair => uncovered.Contains(Key(option.Name, value, pair.Key, pair.Value, names)))))
+                    .OrderByDescending(candidate => candidate.Gain)
+                    .Select(candidate => candidate.Value)
+                    .First(value => Possible(new Dictionary<string, string>(row) { [option.Name] = value }));
+                row[option.Name] = best;
+            }
 
-                chosen.Add(candidates[candidate]);
-            }
-            else if (count > 0)
-            {
-                queue.Enqueue(candidate, (-count, candidate));
-            }
+            var ordered = options.ToDictionary(option => option.Name, option => row[option.Name]);
+            uncovered.ExceptWith(Pairs(names, ordered));
+            chosen.Add(ordered);
         }
 
         return chosen;
     }
+
+    /// <summary>Every pair of option values that occurs together in at least one supported combination.</summary>
+    public static HashSet<string> SupportedPairs(Catalog catalog) =>
+        AllPairs(catalog)
+            .Where(pair => SpecResolver.SupportedCombinations(catalog, new Dictionary<string, string> { [pair.First] = pair.FirstValue, [pair.Second] = pair.SecondValue }).Any())
+            .Select(pair => pair.Key)
+            .ToHashSet();
+
+    private sealed record ValuePair(string First, string FirstValue, string Second, string SecondValue, string Key);
+
+    /// <summary>Every pair of values of two different options, in catalog order.</summary>
+    private static IEnumerable<ValuePair> AllPairs(Catalog catalog)
+    {
+        var options = catalog.Options;
+        for (var first = 0; first < options.Count; first++)
+        {
+            for (var second = first + 1; second < options.Count; second++)
+            {
+                foreach (var firstChoice in options[first].Choices)
+                {
+                    foreach (var secondChoice in options[second].Choices)
+                    {
+                        yield return new ValuePair(
+                            options[first].Name,
+                            firstChoice.Value,
+                            options[second].Name,
+                            secondChoice.Value,
+                            $"{options[first].Name}={firstChoice.Value};{options[second].Name}={secondChoice.Value}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>The key <see cref="Pairs"/> gives the pair of these two values, whichever comes first in the catalog.</summary>
+    private static string Key(string option, string value, string other, string otherValue, string[] names) =>
+        Array.IndexOf(names, option) < Array.IndexOf(names, other)
+            ? $"{option}={value};{other}={otherValue}"
+            : $"{other}={otherValue};{option}={value}";
 
     public static IEnumerable<string> Pairs(string[] names, IReadOnlyDictionary<string, string> combination)
     {
