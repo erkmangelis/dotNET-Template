@@ -10,7 +10,7 @@ namespace MyProject.Api.IntegrationTests.Search;
 /// <summary>
 #if (UsePostgresSearch)
 /// Search through the HTTP API. PostgreSQL search reads the search table as soon as a note is
-/// saved; the tests still wait (<see cref="SearchAsync"/>) so they read the same for Meilisearch.
+/// saved; the tests still wait (<see cref="SearchAsync"/>), so they read the same for every engine.
 #else
 /// Search through the HTTP API. Meilisearch gets changes from the sync loop a moment after a note is
 /// saved, so the tests wait for what they expect (<see cref="SearchAsync"/>).
