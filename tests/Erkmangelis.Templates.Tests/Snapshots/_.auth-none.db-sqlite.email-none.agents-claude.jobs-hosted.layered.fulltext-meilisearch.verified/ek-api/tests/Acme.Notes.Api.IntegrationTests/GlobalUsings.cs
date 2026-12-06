@@ -1,0 +1,7 @@
+﻿// The project's own namespaces, kept here so every file's using list stays sorted whatever the project is named.
+global using Acme.Notes.Api.Data;
+global using Acme.Notes.Api.Features.Audit;
+global using Acme.Notes.Api.Features.Search;
+global using Acme.Notes.Api.Infrastructure;
+global using Acme.Notes.Api.Infrastructure.Idempotency;
+global using Acme.Notes.Api.Infrastructure.Jobs;

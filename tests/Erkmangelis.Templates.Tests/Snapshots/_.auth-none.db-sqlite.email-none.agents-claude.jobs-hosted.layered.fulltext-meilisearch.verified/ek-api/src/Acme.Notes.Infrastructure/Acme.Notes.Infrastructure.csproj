@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Adapters for the application's ports: the notes store and its table mapping. The app's DbContext
+    stays in Api with the platform (accounts, files, jobs), and hands the store only INotesDbContext.
+  -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Acme.Notes.Api" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.UnitTests" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Acme.Notes.Application/Acme.Notes.Application.csproj" />
+  </ItemGroup>
+
+</Project>

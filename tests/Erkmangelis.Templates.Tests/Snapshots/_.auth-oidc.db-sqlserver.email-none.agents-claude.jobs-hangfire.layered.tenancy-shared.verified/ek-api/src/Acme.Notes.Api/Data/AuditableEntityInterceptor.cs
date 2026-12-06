@@ -56,7 +56,7 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActo
         {
             if (entry.Entity is ITenantOwned owned && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             {
-                StampTenant(entry, owned, ((AppDbContext)context).OrganizationId);
+                StampTenant(entry, owned, ((ITenantDbContext)context).OrganizationId);
             }
 
             if (entry is { State: EntityState.Deleted, Entity: ISoftDeletable deletable })
@@ -167,4 +167,15 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActo
 
         return changes;
     }
+}
+
+/// <summary>
+/// A context with tenant-owned tables: <see cref="AppDbContext"/>, and any feature context that keeps
+/// <see cref="ITenantOwned"/> rows. Its tenant query filter and <see cref="AuditableEntityInterceptor"/>
+/// both read the organization from here.
+/// </summary>
+internal interface ITenantDbContext
+{
+    /// <summary>The organization the context reads and writes for, or null when none was named.</summary>
+    Guid? OrganizationId { get; }
 }

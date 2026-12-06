@@ -290,6 +290,23 @@ public sealed partial class TemplateSnapshotTests
     public Task Billing_without_tenancy_matches_its_snapshot() =>
         VerifyAsync(Scenario("none", "none", "none", "claude", "hosted") + ".billing-stripe-without-tenancy", "none", "none", "none", "claude", "hosted", billing: "stripe");
 
+    /// <summary><c>--fulltext</c>, <c>--geo</c>, <c>--timeseries</c> and <c>--docstore</c>, with the database, architecture and tenancy code they change.</summary>
+    public static TheoryData<string, bool, bool, string, string, string, string, string> DataAndSearchCombinations => new()
+    {
+        { "postgres", true, true, "marten", "identity", "postgres", "compact", "shared" },
+        { "meilisearch", false, false, "none", "none", "sqlite", "layered", "none" },
+        { "meilisearch", true, false, "marten", "identity", "postgres", "modular", "database" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DataAndSearchCombinations))]
+    public Task Data_and_search_match_their_snapshots(string fulltext, bool geo, bool timeseries, string docstore, string auth, string db, string architecture, string tenancy) =>
+        VerifyAsync(
+            Scenario(auth, db, "none", "claude", "hosted") + (architecture == "compact" ? "" : $".{architecture}")
+                + (tenancy == "none" ? "" : $".tenancy-{tenancy}") + $".fulltext-{fulltext}" + (geo ? ".geo" : "") + (timeseries ? ".timeseries" : "")
+                + (docstore == "none" ? "" : $".docstore-{docstore}"),
+            auth, db, "none", "claude", "hosted", architecture: architecture, tenancy: tenancy, fulltext: fulltext, geo: geo, timeseries: timeseries, docstore: docstore);
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -329,7 +346,11 @@ public sealed partial class TemplateSnapshotTests
         string architecture = "compact",
         string messaging = "none",
         string tenancy = "none",
-        string billing = "none")
+        string billing = "none",
+        string fulltext = "none",
+        bool geo = false,
+        bool timeseries = false,
+        string docstore = "none")
     {
         string[] templateArgs =
         [
@@ -337,6 +358,7 @@ public sealed partial class TemplateSnapshotTests
             "--storage", storage, "--documents", documents ? "true" : "false",
             "--realtime", realtime ? "true" : "false", "--notifications", notifications ? "true" : "false", "--webhooks", webhooks ? "true" : "false",
             "--messaging", messaging, "--tenancy", tenancy, "--billing", billing,
+            "--fulltext", fulltext, "--geo", geo ? "true" : "false", "--timeseries", timeseries ? "true" : "false", "--docstore", docstore,
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
             "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false", "--agents", agents,
         ];

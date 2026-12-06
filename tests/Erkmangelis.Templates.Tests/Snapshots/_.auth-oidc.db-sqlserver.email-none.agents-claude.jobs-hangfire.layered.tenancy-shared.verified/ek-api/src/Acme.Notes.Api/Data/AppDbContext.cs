@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Acme.Notes.Api.Data;
 
-internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options), INotesDbContext
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options), INotesDbContext, ITenantDbContext
 {
     private static readonly MethodInfo _applyTenantFilter =
         typeof(AppDbContext).GetMethod(nameof(ApplyTenantFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -34,7 +34,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
     /// The organization this context reads and writes for, or null when none was named. The tenant
     /// query filter compares rows with it, and EF Core reads it again for every query.
     /// </summary>
-    internal Guid? OrganizationId => tenant.OrganizationId;
+    public Guid? OrganizationId => tenant.OrganizationId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

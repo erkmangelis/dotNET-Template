@@ -1,0 +1,54 @@
+﻿# Time series
+
+Readings are measurements from sensors or devices over time (a temperature, a speed, a battery
+level), stored in a TimescaleDB hypertable. The code is in `Features/Readings`.
+
+| Endpoint | Does |
+| --- | --- |
+| `POST /v1/readings` | Stores a batch of up to 1,000 readings: `{ "readings": [{ "sensorId": "t-1", "time": "2026-12-06T10:00:00Z", "value": 21.5 }] }`. Answers how many were received and how many were new |
+| `GET /v1/readings/{sensorId}?from=&to=&limit=` | A sensor's readings in a range (31 days at most), oldest first |
+| `GET /v1/readings/{sensorId}/buckets?from=&to=&bucketMinutes=` | Average, minimum, maximum and count per time bucket (60 minutes by default) |
+| `GET /v1/readings/latest` | Each sensor's latest reading |
+
+## Why TimescaleDB
+
+A hypertable looks like one table but is split by time into chunks (one day each here,
+`ReadingsDbContext.ChunkInterval`). That gives:
+
+- **Fast recent queries.** A query with a time range reads only the chunks in it.
+- **Cheap retention.** Old data goes a chunk at a time with `drop_chunks`, which removes files
+  instead of deleting rows one by one: no dead rows, no vacuum.
+- **`time_bucket`.** Groups readings into fixed slices for charts: a month of minute readings
+  becomes 744 hourly points.
+
+It stays PostgreSQL: the same connection, backups, EF Core context and SQL.
+
+The first migration turns the table into a hypertable with a hand-written
+`SELECT create_hypertable(...)`, because EF Core knows nothing of hypertables. Keep that line if you
+ever regenerate the migration.
+
+## Ingestion
+
+Devices often resend a batch when they did not see the answer. The key is the sensor and the time
+(and the organization, with organizations), and ingestion is one `INSERT ... SELECT unnest(...) ON CONFLICT DO NOTHING`, so a repeat stores nothing twice and
+the answer's `stored` says how many were new. This is hand-written SQL because EF Core has no
+`ON CONFLICT`; it passes the values as array parameters, never as text.
+Hand-written SQL skips the tenant query filter, so each such query names the organization itself.
+
+Readings are never updated and carry no audit columns: they are facts about a moment.
+
+## Retention
+
+`ReadingsRetentionLoop` drops chunks older than `Readings:RetentionDays` (90; 0 keeps everything)
+every `Readings:RetentionIntervalMinutes`. Readings sent with an older time are dropped at the next
+run.
+
+## Licences
+
+TimescaleDB comes in two parts. The Apache-2 part (hypertables, `time_bucket`, `drop_chunks`) is all
+this code uses. Compression, continuous aggregates and the background retention policies are under
+the Timescale License: free to use in your own product, but not open source, and not allowed in a
+database you offer as a service. Using them is your choice to make.
+
+Compose, Aspire and the tests run `timescale/timescaledb-ha`, the only official image with both
+TimescaleDB and PostGIS. It contains the Timescale License part too; nothing here calls it.

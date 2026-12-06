@@ -43,7 +43,8 @@
         "sso-api",
         "single-box",
         "service",
-        "realtime"
+        "realtime",
+        "telemetry"
       ]
     },
     "options": {
@@ -149,6 +150,33 @@
             "plans",
             "stripe",
             "iyzico"
+          ],
+          "default": "none"
+        },
+        "fulltext": {
+          "description": "Full-text search over notes, kept in a search table that note changes update. \u0027postgres\u0027 searches with PostgreSQL\u0027s own full-text search and needs --db postgres; \u0027meilisearch\u0027 sends the table to Meilisearch for typo-tolerant, ranked search and needs a database: it turns PostgreSQL on when --db is none.",
+          "enum": [
+            "none",
+            "postgres",
+            "meilisearch"
+          ],
+          "default": "none"
+        },
+        "geo": {
+          "description": "Add places with a location, stored as PostGIS geography with a spatial index: nearest places within a radius, places inside a map area, and GeoJSON output. Needs --db postgres.",
+          "type": "boolean",
+          "default": false
+        },
+        "timeseries": {
+          "description": "Add sensor readings in a TimescaleDB hypertable: batch ingestion that ignores repeats, time-bucketed averages, the latest reading per sensor, and a retention loop that drops old chunks. Uses only TimescaleDB\u0027s Apache-2 features. Needs --db postgres.",
+          "type": "boolean",
+          "default": false
+        },
+        "docstore": {
+          "description": "A document store next to the relational tables. \u0027marten\u0027 stores checklists as JSON documents in PostgreSQL with Marten: no migrations for their shape, LINQ queries into the JSON, optimistic concurrency and one tenant per organization. Needs --db postgres.",
+          "enum": [
+            "none",
+            "marten"
           ],
           "default": "none"
         },
