@@ -4,6 +4,8 @@ using System.Text;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace Acme.Notes.Api.Features.Tenancy;
@@ -187,7 +189,7 @@ internal sealed partial class TenantDatabases(
             }
             catch (Exception exception) when (database.Name is not null && exception is not OperationCanceledException)
             {
-                if (await CanConnectAsync(database, cancellationToken))
+                if (await StillThereAsync(database, cancellationToken))
                 {
                     throw;
                 }
@@ -199,11 +201,16 @@ internal sealed partial class TenantDatabases(
         return results;
     }
 
-    /// <summary>Whether <paramref name="database"/> still exists, asked on a scope of its own.</summary>
-    private async Task<bool> CanConnectAsync(TenantDatabase database, CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether <paramref name="database"/> still exists with its tables, asked on a scope of its own.
+    /// A database file that opening it made anew again holds no migrations, so it counts as gone.
+    /// </summary>
+    private async Task<bool> StillThereAsync(TenantDatabase database, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        return await Open(scope.ServiceProvider, database).Database.CanConnectAsync(cancellationToken);
+        var db = Open(scope.ServiceProvider, database);
+        return await db.GetService<IRelationalDatabaseCreator>().ExistsAsync(cancellationToken)
+            && (await db.Database.GetAppliedMigrationsAsync(cancellationToken)).Any();
     }
 
     /// <summary>Points the scope, and its <see cref="AppDbContext"/>, at <paramref name="database"/>.</summary>
