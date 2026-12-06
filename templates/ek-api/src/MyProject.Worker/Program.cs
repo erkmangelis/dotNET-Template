@@ -23,6 +23,13 @@ builder.Services.AddScoped<IIdempotencyStore, EfIdempotencyStore>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.TryAddSingleton<ICurrentActor, HttpCurrentActor>();
 #endif
+#if (UseAppEvents)
+// Jobs that change notes publish the change; here only search listens (see Common/AppEvents.cs).
+builder.Services.AddScoped<AppEvents>();
+#endif
+#if (UseSearch)
+builder.Services.AddSearchIndexing();
+#endif
 builder.Services.AddNotes();
 
 var app = builder.Build();

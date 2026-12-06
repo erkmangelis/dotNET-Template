@@ -70,6 +70,12 @@ services:
 #if (UseRedis)
       ConnectionStrings__Cache: cache:6379,password=${CACHE_PASSWORD:?set CACHE_PASSWORD in .env}
 #endif
+#if (UseMeilisearch)
+      # Plain HTTP stays inside the compose network; the search service is never published beyond this machine.
+      OutboundHttp__Meilisearch__BaseAddress: ${MEILI_URL:-http://search:7700}
+      OutboundHttp__Meilisearch__AllowHttp: "true"
+      Search__Meilisearch__Key: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
+#endif
 #if (UseMessaging)
       ConnectionStrings__Messaging: amqp://app:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@broker:5672
 #endif
@@ -112,6 +118,10 @@ services:
 #endif
 #if (UseMessaging)
       broker:
+        condition: service_healthy
+#endif
+#if (UseMeilisearch)
+      search:
         condition: service_healthy
 #endif
 #elif (UseRedis)
@@ -196,7 +206,19 @@ services:
 #if (UsePostgres)
 
   db:
+#if (UseGeo && UseTimeseries)
+    # TimescaleDB's own image with PostGIS added. It also ships TimescaleDB's Timescale License
+    # features; the app uses only the Apache-2 ones (see docs/time-series.md).
+    image: timescale/timescaledb-ha:pg18-ts2.26
+#elif (UseTimeseries)
+    # PostgreSQL with TimescaleDB, Apache-2 edition only (-oss).
+    image: timescale/timescaledb:2.26.0-pg18-oss
+#elif (UseGeo)
+    # PostgreSQL with PostGIS.
+    image: postgis/postgis:18-3.7-alpine
+#else
     image: postgres:18-alpine
+#endif
     restart: unless-stopped
     environment:
       POSTGRES_DB: app
@@ -206,7 +228,11 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
+#if (UseGeo && UseTimeseries)
+      - db-data:/home/postgres/pgdata
+#else
       - db-data:/var/lib/postgresql
+#endif
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d app"]
       interval: 5s
@@ -311,6 +337,28 @@ services:
       - "127.0.0.1:${CACHE_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+#endif
+#if (UseMeilisearch)
+  # The search engine: Meilisearch Community Edition (MIT). The app copies notes into it (see
+  # docs/search.md), so losing its volume costs only a reindex: POST /v1/admin/search/reindex.
+  search:
+    image: getmeili/meilisearch:v1.59
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
+      MEILI_ENV: production
+      MEILI_NO_ANALYTICS: "true"
+    # Loopback only: reachable from `dotnet run` on this machine, never from the network.
+    ports:
+      - "127.0.0.1:${MEILI_PORT:-7700}:7700"
+    volumes:
+      - search-data:/meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7700/health"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -450,6 +498,9 @@ volumes:
 #endif
 #if (UseMessaging)
   broker-data:
+#endif
+#if (UseMeilisearch)
+  search-data:
 #endif
 #if (UseMonitoring)
   prometheus-data:

@@ -17,12 +17,12 @@ namespace MyProject.Api.Data;
 
 #if (UseIdentity && UseTenancy)
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
-    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, INotesDbContext
+    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, INotesDbContext, ITenantDbContext
 #elif (UseIdentity)
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, INotesDbContext
 #elif (UseTenancy)
-internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options), INotesDbContext
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options), INotesDbContext, ITenantDbContext
 #else
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), INotesDbContext
 #endif
@@ -69,7 +69,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     /// The organization this context reads and writes for, or null when none was named. The tenant
     /// query filter compares rows with it, and EF Core reads it again for every query.
     /// </summary>
-    internal Guid? OrganizationId => tenant.OrganizationId;
+    public Guid? OrganizationId => tenant.OrganizationId;
 #if (UseTenantDatabases)
 
     /// <summary>Who this context works for, which decides its database (see <see cref="TenantConnectionInterceptor"/>).</summary>

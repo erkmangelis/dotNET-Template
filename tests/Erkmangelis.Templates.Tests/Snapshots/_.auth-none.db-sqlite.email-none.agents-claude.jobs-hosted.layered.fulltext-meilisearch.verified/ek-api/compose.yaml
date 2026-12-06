@@ -1,0 +1,81 @@
+﻿# Local run and the Raspberry Pi or VPS deployment. See docs/deployment.md.
+#   cp .env.example .env    # then fill it in
+#   docker compose up -d --build
+# With the HTTPS tunnel: docker compose --profile tunnel up -d --build
+name: acme-notes
+
+services:
+  api:
+    build:
+      context: .
+      target: final
+    image: ${API_IMAGE:-acme-notes-api}:${API_TAG:-local}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # TLS ends at the tunnel; trust X-Forwarded-* only from the compose network.
+      ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12
+      Api__UseHttpsRedirection: "false"
+      ConnectionStrings__Default: Data Source=/data/app.db
+      # Plain HTTP stays inside the compose network; the search service is never published beyond this machine.
+      OutboundHttp__Meilisearch__BaseAddress: ${MEILI_URL:-http://search:7700}
+      OutboundHttp__Meilisearch__AllowHttp: "true"
+      Search__Meilisearch__Key: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      # Load tests from one address turn it off (see docs/load-testing.md); keep it on in production.
+      RateLimiting__Enabled: ${RATE_LIMITING_ENABLED:-true}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    stop_grace_period: 35s
+    volumes:
+      - app-data:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      search:
+        condition: service_healthy
+
+  migrate:
+    build:
+      context: .
+      target: migrator
+    image: ${API_IMAGE:-acme-notes-api}-migrator:${API_TAG:-local}
+    environment:
+      ConnectionStrings__Default: Data Source=/data/app.db
+    volumes:
+      - app-data:/data
+    restart: "no"
+
+  # The search engine: Meilisearch Community Edition (MIT). The app copies notes into it (see
+  # docs/search.md), so losing its volume costs only a reindex: POST /v1/admin/search/reindex.
+  search:
+    image: getmeili/meilisearch:v1.59
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
+      MEILI_ENV: production
+      MEILI_NO_ANALYTICS: "true"
+    # Loopback only: reachable from `dotnet run` on this machine, never from the network.
+    ports:
+      - "127.0.0.1:${MEILI_PORT:-7700}:7700"
+    volumes:
+      - search-data:/meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7700/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.0
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - api
+
+volumes:
+  app-data:
+  search-data:

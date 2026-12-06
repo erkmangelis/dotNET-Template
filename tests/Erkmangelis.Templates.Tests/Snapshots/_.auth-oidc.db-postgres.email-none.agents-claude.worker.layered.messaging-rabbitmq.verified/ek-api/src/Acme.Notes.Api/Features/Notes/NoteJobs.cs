@@ -36,15 +36,15 @@ internal sealed partial class ImportNotesJob(
 {
     public async Task RunAsync(NoteImport import, CancellationToken cancellationToken)
     {
-        if (!await idempotency.RunOnceAsync(nameof(ImportNotesJob), import.ImportId.ToString(), token => ImportAsync(import, token), cancellationToken))
+        var created = new List<Note>();
+        if (!await idempotency.RunOnceAsync(nameof(ImportNotesJob), import.ImportId.ToString(), token => ImportAsync(import, created, token), cancellationToken))
         {
             LogAlreadyDone(logger, import.ImportId);
         }
     }
 
-    private async Task ImportAsync(NoteImport import, CancellationToken cancellationToken)
+    private async Task ImportAsync(NoteImport import, List<Note> created, CancellationToken cancellationToken)
     {
-        var created = 0;
         foreach (var item in import.Notes)
         {
             var note = new Note
@@ -58,11 +58,11 @@ internal sealed partial class ImportNotesJob(
             };
             if (await store.TryAddAsync(note, cancellationToken))
             {
-                created++;
+                created.Add(note);
             }
         }
 
-        LogImported(logger, import.ImportId, created, import.Notes.Length - created);
+        LogImported(logger, import.ImportId, created.Count, import.Notes.Length - created.Count);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Note import {ImportId} created {Created} notes and skipped {Skipped} duplicate titles")]

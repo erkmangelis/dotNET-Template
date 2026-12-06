@@ -17,7 +17,8 @@ namespace Acme.Notes.Api.IntegrationTests;
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    private const string PostgresImage = "postgres:18-alpine";
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder(PostgresImage).Build();
 
     internal const string StorageAccessKey = "test-access-key";
     internal const string StorageSecretKey = "test-secret-key";

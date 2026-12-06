@@ -44,12 +44,13 @@ Running that command gives the same files (CI checks this for every preset). Oth
 | Preset | For | Options |
 | --- | --- | --- |
 | `minimal` | The hardened API alone, notes in memory | everything `none`/`false` |
-| `saas-api` | A product sold to organizations | `--auth identity --db postgres --email smtp --jobs hangfire --storage s3 --documents --notifications --webhooks --tenancy shared --cache redis --monitoring --agents claude` |
+| `saas-api` | A product sold to organizations | `--auth identity --db postgres --email smtp --jobs hangfire --storage s3 --documents --notifications --webhooks --tenancy shared --fulltext postgres --cache redis --monitoring --agents claude` |
 | `api-worker` (alias `ek-worker`) | An API plus a worker that runs its jobs | `--db postgres --jobs hangfire --monitoring --worker --aspire` |
 | `sso-api` | Accounts in your identity provider | `--auth oidc --db postgres` |
 | `single-box` | One small machine such as a Raspberry Pi | `--auth identity --db sqlite --email smtp --jobs hosted --storage s3 --cache memory` |
 | `realtime` | Live updates and notifications for signed-in users | `--auth identity --db postgres --jobs hosted --realtime --notifications --cache memory` |
 | `service` | One independently deployed service among several | `--architecture layered --auth oidc --db postgres --messaging rabbitmq --cache redis --monitoring --aspire` |
+| `telemetry` | Devices that report where they are and what they measure | `--auth identity --db postgres --jobs hosted --fulltext postgres --geo --timeseries --cache memory --monitoring` |
 
 `ek list` prints the options, rules and presets. Presets live in
 [catalog/presets.json](../catalog/presets.json); options given next to a preset win over its values.
@@ -93,6 +94,11 @@ error: This combination is not supported:
 | `storage-needs-database` | `--storage s3` | a database; PostgreSQL if you chose none |
 | `notifications-need-accounts` | `--notifications` | sign-in; local accounts (`--auth identity`) if you chose none |
 | `webhooks-need-database` | `--webhooks` | a database; PostgreSQL if you chose none |
+| `postgres-search-needs-postgres` | `--fulltext postgres` | `--db postgres`, set for you if you chose none |
+| `meilisearch-needs-database` | `--fulltext meilisearch` | a database; PostgreSQL if you chose none |
+| `geo-needs-postgres` | `--geo` | `--db postgres`, set for you if you chose none |
+| `timeseries-needs-postgres` | `--timeseries` | `--db postgres`, set for you if you chose none |
+| `docstore-needs-postgres` | `--docstore marten` | `--db postgres`, set for you if you chose none |
 
 Plain `dotnet new` applies the same rules through the template's computed symbols but cannot reject
 anything: `dotnet new ek-api --auth identity --db none` quietly generates PostgreSQL. Tests check

@@ -8,7 +8,7 @@ public sealed class TestMatrixTests
     public void The_matrix_covers_every_supported_pair_of_values()
     {
         var names = Catalog.Options.Select(option => option.Name).ToArray();
-        var supportedPairs = SpecResolver.SupportedCombinations(Catalog).SelectMany(combination => TestMatrix.Pairs(names, combination)).ToHashSet();
+        var supportedPairs = TestMatrix.SupportedPairs(Catalog);
         var rows = TestMatrix.Build(Catalog);
 
         var coveredPairs = rows.SelectMany(row => TestMatrix.Pairs(names, row.Options)).ToHashSet();
@@ -27,32 +27,50 @@ public sealed class TestMatrixTests
     }
 
     [Fact]
-    public void The_matrix_is_much_smaller_than_every_combination_and_stable()
+    public void The_matrix_stays_small_and_stable()
     {
-        var all = SpecResolver.SupportedCombinations(Catalog).Count();
         var rows = TestMatrix.Build(Catalog);
 
-        Assert.True(rows.Count < all / 20, $"{rows.Count} rows for {all} combinations");
+        // Tens of millions of combinations; CI runs each row, so the matrix must stay a few dozen.
+        Assert.True(rows.Count < 80, $"{rows.Count} rows");
         Assert.Equal(rows.Select(row => row.Name), TestMatrix.Build(Catalog).Select(row => row.Name));
         Assert.Equal(rows.Select(row => row.Options), TestMatrix.Build(Catalog).Select(row => row.Options));
     }
 
     [Fact]
+    public void A_pair_is_supported_exactly_when_some_combination_resolve_accepts_has_it()
+    {
+        var names = Catalog.Options.Select(option => option.Name).ToArray();
+        var supportedPairs = TestMatrix.SupportedPairs(Catalog);
+        var random = new Random(55);
+        var seen = new HashSet<string>();
+
+        // Every pair in an accepted combination must be supported.
+        for (var sample = 0; sample < 20_000; sample++)
+        {
+            var combination = Catalog.Options.ToDictionary(option => option.Name, option => option.Choices[random.Next(option.Choices.Count)].Value);
+            if (SpecResolver.Resolve(Catalog, null, null, combination).Succeeded)
+            {
+                seen.UnionWith(TestMatrix.Pairs(names, combination));
+            }
+        }
+
+        Assert.Empty(seen.Except(supportedPairs));
+    }
+
+    [Fact]
     public void Supported_combinations_are_exactly_the_ones_resolve_accepts()
     {
-        var supported = SpecResolver.SupportedCombinations(Catalog).Select(Key).ToHashSet();
         var random = new Random(55);
 
-        // Every combination is millions; a fixed sample of them is enough to catch a walk that
-        // prunes too much or too little.
+        // Every combination is tens of millions; a fixed sample of them is enough to catch a walk
+        // that prunes too much or too little.
         for (var sample = 0; sample < 20_000; sample++)
         {
             var combination = Catalog.Options.ToDictionary(option => option.Name, option => option.Choices[random.Next(option.Choices.Count)].Value);
             Assert.True(
-                SpecResolver.Resolve(Catalog, null, null, combination).Succeeded == supported.Contains(Key(combination)),
-                Key(combination));
+                SpecResolver.Resolve(Catalog, null, null, combination).Succeeded == SpecResolver.SupportedCombinations(Catalog, combination).Any(),
+                string.Join(",", combination.Values));
         }
-
-        string Key(IReadOnlyDictionary<string, string> combination) => string.Join(",", Catalog.Options.Select(option => combination[option.Name]));
     }
 }

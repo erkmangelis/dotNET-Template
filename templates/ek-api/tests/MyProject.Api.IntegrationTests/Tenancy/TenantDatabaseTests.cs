@@ -122,4 +122,24 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         alice.Client.Dispose();
     }
 #endif
+
+    [Fact]
+    public async Task Work_over_every_database_skips_one_dropped_while_its_organization_is_erased()
+    {
+        // Erasing an organization drops its database a moment before the organization row goes, so
+        // work over every database can find a name that no longer has a database behind it.
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        await using var scope = api.Services.CreateAsyncScope();
+        var databases = scope.ServiceProvider.GetRequiredService<TenantDatabases>();
+        await databases.DropAsync(organization.Id, await databases.ForOrganizationAsync(organization.Id, Token), Token);
+
+        var counts = await databases.ForEachDatabaseAsync(
+            (services, cancellationToken) => services.GetRequiredService<AppDbContext>().Notes.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(cancellationToken),
+            Token);
+
+        Assert.NotEmpty(counts);
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.Where(stored => stored.Id == organization.Id).ExecuteDeleteAsync(Token);
+        alice.Client.Dispose();
+    }
 }

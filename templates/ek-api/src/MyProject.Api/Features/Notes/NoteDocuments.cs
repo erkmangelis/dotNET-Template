@@ -110,6 +110,9 @@ internal static class NoteDocuments
 #if (UseAuth)
         ClaimsPrincipal user,
 #endif
+#if (UseAppEvents)
+        AppEvents events,
+#endif
         CancellationToken cancellationToken)
     {
         if (Spreadsheets.FormatOf(file.FileName, file.ContentType) is not { } format)
@@ -162,6 +165,11 @@ internal static class NoteDocuments
             if (await store.TryAddAsync(note, cancellationToken))
             {
                 created++;
+#if (UseAppEvents && UseAuth)
+                await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, note.OwnerId, NoteResponse.From(note)), cancellationToken);
+#elif (UseAppEvents)
+                await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, UserId: null, NoteResponse.From(note)), cancellationToken);
+#endif
             }
             else
             {

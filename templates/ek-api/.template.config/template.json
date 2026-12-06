@@ -139,6 +139,39 @@
       ],
       "defaultValue": "none"
     },
+    "fulltext": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Full-text search over notes, kept in a search table that note changes update. 'postgres' searches with PostgreSQL's own full-text search and needs --db postgres; 'meilisearch' sends the table to Meilisearch for typo-tolerant, ranked search and needs a database: it turns PostgreSQL on when --db is none.",
+      "choices": [
+        { "choice": "none", "description": "No search: notes are listed and filtered by title." },
+        { "choice": "postgres", "description": "PostgreSQL full-text search: a weighted tsvector with a GIN index, web-style queries, ranking and highlighted snippets. Needs --db postgres." },
+        { "choice": "meilisearch", "description": "Meilisearch (Community Edition, MIT): typo-tolerant ranked search, fed by a background loop from the search table, with a rebuild that swaps in a fresh index." }
+      ],
+      "defaultValue": "none"
+    },
+    "geo": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Add places with a location, stored as PostGIS geography with a spatial index: nearest places within a radius, places inside a map area, and GeoJSON output. Needs --db postgres.",
+      "defaultValue": "false"
+    },
+    "timeseries": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Add sensor readings in a TimescaleDB hypertable: batch ingestion that ignores repeats, time-bucketed averages, the latest reading per sensor, and a retention loop that drops old chunks. Uses only TimescaleDB's Apache-2 features. Needs --db postgres.",
+      "defaultValue": "false"
+    },
+    "docstore": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "A document store next to the relational tables. 'marten' stores checklists as JSON documents in PostgreSQL with Marten: no migrations for their shape, LINQ queries into the JSON, optimistic concurrency and one tenant per organization. Needs --db postgres.",
+      "choices": [
+        { "choice": "none", "description": "No document store." },
+        { "choice": "marten", "description": "Marten (MIT) on PostgreSQL: checklists stored as JSON documents with nested items and tags." }
+      ],
+      "defaultValue": "none"
+    },
     "cache": {
       "type": "parameter",
       "datatype": "choice",
@@ -213,7 +246,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\")))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -225,7 +258,7 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\")"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\")"
     },
     "UseJobs": {
       "type": "computed",
@@ -269,7 +302,7 @@
     },
     "UseAppEvents": {
       "type": "computed",
-      "value": "(realtime || webhooks)"
+      "value": "(realtime || webhooks || fulltext == \"meilisearch\" || (fulltext == \"postgres\" && (db == \"postgres\" || db == \"none\")))"
     },
     "UseTenancy": {
       "type": "computed",
@@ -298,6 +331,34 @@
     "UseBillingProvider": {
       "type": "computed",
       "value": "(billing == \"stripe\" || billing == \"iyzico\")"
+    },
+    "UseSearch": {
+      "type": "computed",
+      "value": "(fulltext == \"meilisearch\" || (fulltext == \"postgres\" && (db == \"postgres\" || db == \"none\")))"
+    },
+    "UsePostgresSearch": {
+      "type": "computed",
+      "value": "(fulltext == \"postgres\" && (db == \"postgres\" || db == \"none\"))"
+    },
+    "UseMeilisearch": {
+      "type": "computed",
+      "value": "(fulltext == \"meilisearch\")"
+    },
+    "UseGeo": {
+      "type": "computed",
+      "value": "(geo && (db == \"postgres\" || db == \"none\"))"
+    },
+    "UseTimeseries": {
+      "type": "computed",
+      "value": "(timeseries && (db == \"postgres\" || db == \"none\"))"
+    },
+    "UseMarten": {
+      "type": "computed",
+      "value": "(docstore == \"marten\" && (db == \"postgres\" || db == \"none\"))"
+    },
+    "UseModuleContexts": {
+      "type": "computed",
+      "value": "(notifications || webhooks || billing != \"none\" || fulltext == \"meilisearch\" || ((fulltext == \"postgres\" || geo || timeseries) && (db == \"postgres\" || db == \"none\")))"
     },
     "UseCache": {
       "type": "computed",
@@ -527,6 +588,59 @@
         ]
       }
     },
+    "FulltextValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_FULLTEXT",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UsePostgresSearch)", "value": "postgres" },
+          { "condition": "(UseMeilisearch)", "value": "meilisearch" },
+          { "condition": "(true)", "value": "none" }
+        ]
+      }
+    },
+    "GeoValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_GEO\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseGeo)", "value": "true" },
+          { "condition": "(true)", "value": "false" }
+        ]
+      }
+    },
+    "TimeseriesValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_TIMESERIES\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseTimeseries)", "value": "true" },
+          { "condition": "(true)", "value": "false" }
+        ]
+      }
+    },
+    "DocstoreValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_DOCSTORE",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseMarten)", "value": "marten" },
+          { "condition": "(true)", "value": "none" }
+        ]
+      }
+    },
     "CacheValue": {
       "type": "generated",
       "generator": "switch",
@@ -587,7 +701,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.13.0"
+        "value": "0.14.0"
       }
     }
   },
@@ -903,13 +1017,59 @@
           ]
         },
         {
-          "condition": "(!UseNotifications && !UseWebhooks && !UseBilling)",
+          "condition": "(!UseSearch)",
+          "exclude": [
+            "src/MyProject.Api/Features/Search/**",
+            "tests/MyProject.Api.IntegrationTests/Search/**",
+            "tests/MyProject.Api.UnitTests/Features/Search/**",
+            "docs/search.md"
+          ]
+        },
+        {
+          "condition": "(!UseMeilisearch)",
+          "exclude": [
+            "src/MyProject.Api/Features/Search/Meilisearch.cs",
+            "tests/MyProject.Api.IntegrationTests/Search/MeilisearchTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UsePostgresSearch)",
+          "exclude": [
+            "tests/MyProject.Api.IntegrationTests/Search/PostgresSearchTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseGeo)",
+          "exclude": [
+            "src/MyProject.Api/Features/Places/**",
+            "tests/MyProject.Api.IntegrationTests/Places/**",
+            "docs/geospatial.md"
+          ]
+        },
+        {
+          "condition": "(!UseTimeseries)",
+          "exclude": [
+            "src/MyProject.Api/Features/Readings/**",
+            "tests/MyProject.Api.IntegrationTests/Readings/**",
+            "docs/time-series.md"
+          ]
+        },
+        {
+          "condition": "(!UseMarten)",
+          "exclude": [
+            "src/MyProject.Api/Features/Checklists/**",
+            "tests/MyProject.Api.IntegrationTests/Checklists/**",
+            "docs/document-store.md"
+          ]
+        },
+        {
+          "condition": "(!UseModuleContexts)",
           "exclude": [
             "src/MyProject.Api/Data/ModuleDatabase.cs"
           ]
         },
         {
-          "condition": "(!UseJobs && !UseNotifications && !UseWebhooks && !UseMessaging)",
+          "condition": "(!UseJobs && !UseNotifications && !UseWebhooks && !UseMessaging && !UseSearch)",
           "exclude": [
             "tests/MyProject.Api.IntegrationTests/Eventually.cs"
           ]
@@ -1224,6 +1384,51 @@
       "condition": "(UseSqlite && UseBilling)",
       "source": ".migrations/sqlite/billing/",
       "target": "src/MyProject.Api/Data/Migrations/Billing/"
+    },
+    {
+      "condition": "(UsePostgresSearch)",
+      "source": ".migrations/postgres/search/",
+      "target": "src/MyProject.Api/Data/Migrations/Search/"
+    },
+    {
+      "condition": "(UsePostgres && UseMeilisearch)",
+      "source": ".migrations/postgres/search-meilisearch/",
+      "target": "src/MyProject.Api/Data/Migrations/Search/"
+    },
+    {
+      "condition": "(UseSqlServer && UseMeilisearch)",
+      "source": ".migrations/sqlserver/search-meilisearch/",
+      "target": "src/MyProject.Api/Data/Migrations/Search/"
+    },
+    {
+      "condition": "(UseSqlite && UseMeilisearch)",
+      "source": ".migrations/sqlite/search-meilisearch/",
+      "target": "src/MyProject.Api/Data/Migrations/Search/"
+    },
+    {
+      "condition": "(UseGeo && !UseAuth)",
+      "source": ".migrations/postgres/places/",
+      "target": "src/MyProject.Api/Data/Migrations/Places/"
+    },
+    {
+      "condition": "(UseGeo && UseAuth && !UseTenancy)",
+      "source": ".migrations/postgres/places-auth/",
+      "target": "src/MyProject.Api/Data/Migrations/Places/"
+    },
+    {
+      "condition": "(UseGeo && UseTenancy)",
+      "source": ".migrations/postgres/places-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/Places/"
+    },
+    {
+      "condition": "(UseTimeseries && !UseTenancy)",
+      "source": ".migrations/postgres/readings/",
+      "target": "src/MyProject.Api/Data/Migrations/Readings/"
+    },
+    {
+      "condition": "(UseTimeseries && UseTenancy)",
+      "source": ".migrations/postgres/readings-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/Readings/"
     }
   ],
   "SpecialCustomOperations": {

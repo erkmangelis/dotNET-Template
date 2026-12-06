@@ -224,6 +224,58 @@
       ]
     },
     {
+      "name": "fulltext",
+      "type": "choice",
+      "default": "none",
+      "question": "Full-text search over notes?",
+      "description": "Full-text search over notes, kept in a search table that note changes update. 'postgres' searches with PostgreSQL's own full-text search and needs --db postgres; 'meilisearch' sends the table to Meilisearch for typo-tolerant, ranked search and needs a database: it turns PostgreSQL on when --db is none.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "No search: notes are listed and filtered by title."
+        },
+        {
+          "value": "postgres",
+          "description": "PostgreSQL full-text search: a weighted tsvector with a GIN index, web-style queries, ranking and highlighted snippets. Needs --db postgres."
+        },
+        {
+          "value": "meilisearch",
+          "description": "Meilisearch (Community Edition, MIT): typo-tolerant ranked search, fed by a background loop from the search table, with a rebuild that swaps in a fresh index."
+        }
+      ]
+    },
+    {
+      "name": "geo",
+      "type": "bool",
+      "default": false,
+      "question": "Add geospatial data (PostGIS)?",
+      "description": "Add places with a location, stored as PostGIS geography with a spatial index: nearest places within a radius, places inside a map area, and GeoJSON output. Needs --db postgres."
+    },
+    {
+      "name": "timeseries",
+      "type": "bool",
+      "default": false,
+      "question": "Add time-series data (TimescaleDB)?",
+      "description": "Add sensor readings in a TimescaleDB hypertable: batch ingestion that ignores repeats, time-bucketed averages, the latest reading per sensor, and a retention loop that drops old chunks. Uses only TimescaleDB's Apache-2 features. Needs --db postgres."
+    },
+    {
+      "name": "docstore",
+      "type": "choice",
+      "default": "none",
+      "question": "Store JSON documents?",
+      "description": "A document store next to the relational tables. 'marten' stores checklists as JSON documents in PostgreSQL with Marten: no migrations for their shape, LINQ queries into the JSON, optimistic concurrency and one tenant per organization. Needs --db postgres.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "No document store."
+        },
+        {
+          "value": "marten",
+          "description": "Marten (MIT) on PostgreSQL: checklists stored as JSON documents with nested items and tags."
+        }
+      ]
+    },
+    {
       "name": "cache",
       "type": "choice",
       "default": "none",
@@ -477,6 +529,93 @@
         "tenancy": "shared"
       },
       "reason": "A plan belongs to an organization: billing charges the organization, and its limits count the organization's usage."
+    },
+    {
+      "id": "postgres-search-needs-postgres",
+      "when": {
+        "fulltext": [
+          "postgres"
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "PostgreSQL full-text search (tsvector, GIN indexes, ts_rank) is PostgreSQL's own; SQL Server and SQLite have different full-text engines."
+    },
+    {
+      "id": "meilisearch-needs-database",
+      "when": {
+        "fulltext": [
+          "meilisearch"
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres",
+          "sqlserver",
+          "sqlite"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "The search table that feeds Meilisearch, and remembers what it still has to send, lives in the database."
+    },
+    {
+      "id": "geo-needs-postgres",
+      "when": {
+        "geo": [
+          true
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "Places are PostGIS geography values, which only PostgreSQL has."
+    },
+    {
+      "id": "timeseries-needs-postgres",
+      "when": {
+        "timeseries": [
+          true
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "Readings live in a TimescaleDB hypertable, a PostgreSQL extension."
+    },
+    {
+      "id": "docstore-needs-postgres",
+      "when": {
+        "docstore": [
+          "marten"
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "Marten stores its documents in PostgreSQL's jsonb columns."
     }
   ]
 }

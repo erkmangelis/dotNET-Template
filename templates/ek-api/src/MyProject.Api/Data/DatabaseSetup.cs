@@ -43,7 +43,7 @@ internal static class DatabaseSetup
     }
 
     /// <summary>The database provider, in one place for the app and <see cref="AppDbContextFactory"/>.</summary>
-#if (UseNotifications || UseWebhooks || UseBilling)
+#if (UseModuleContexts)
     /// <param name="options">The context's options.</param>
     /// <param name="connectionString">The app's database.</param>
     /// <param name="migrationsHistoryTable">A feature context's own history table; null for the app's.</param>
@@ -87,7 +87,7 @@ internal static class DatabaseSetup
         if (options.MigrateOnStartup)
         {
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-#if (UseNotifications || UseWebhooks || UseBilling)
+#if (UseModuleContexts)
             foreach (var module in scope.ServiceProvider.GetServices<ModuleDatabase>())
             {
                 await ((DbContext)scope.ServiceProvider.GetRequiredService(module.ContextType)).Database.MigrateAsync();
