@@ -7,7 +7,7 @@ namespace Acme.Notes.Api.IntegrationTests.Search;
 
 /// <summary>
 /// Search through the HTTP API. PostgreSQL search reads the search table as soon as a note is
-/// saved; the tests still wait (<see cref="SearchAsync"/>) so they read the same for Meilisearch.
+/// saved; the tests still wait (<see cref="SearchAsync"/>), so they read the same for every engine.
 /// Every test searches for words of its own, because tests share the database.
 /// </summary>
 public sealed class SearchTests(ApiFactory api)

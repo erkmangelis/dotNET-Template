@@ -35,7 +35,7 @@ db.Places
 Places live in their own context, `PlacesDbContext`, with its own migrations
 (`Data/Migrations/Places`), because PostGIS types exist only where the extension is installed. The
 first migration runs `CREATE EXTENSION postgis`, so the database must be an image that ships it:
-compose, Aspire and the tests use `timescale/timescaledb-ha`, which has PostGIS and TimescaleDB.
+compose and the tests use `timescale/timescaledb-ha`, which has PostGIS and TimescaleDB.
 
 ## GeoJSON
 

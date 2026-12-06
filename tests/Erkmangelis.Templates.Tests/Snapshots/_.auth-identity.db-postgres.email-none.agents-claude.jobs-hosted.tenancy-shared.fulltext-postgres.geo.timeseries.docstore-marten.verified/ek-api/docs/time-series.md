@@ -50,5 +50,5 @@ this code uses. Compression, continuous aggregates and the background retention 
 the Timescale License: free to use in your own product, but not open source, and not allowed in a
 database you offer as a service. Using them is your choice to make.
 
-Compose, Aspire and the tests run `timescale/timescaledb-ha`, the only official image with both
+Compose and the tests run `timescale/timescaledb-ha`, the only official image with both
 TimescaleDB and PostGIS. It contains the Timescale License part too; nothing here calls it.
