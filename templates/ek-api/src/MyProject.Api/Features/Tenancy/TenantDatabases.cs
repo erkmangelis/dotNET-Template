@@ -199,6 +199,7 @@ internal sealed partial class TenantDatabases(
     /// Runs <paramref name="work"/> once for each database, the main one first, each in a scope of its
     /// own whose <see cref="AppDbContext"/> talks to that database. For work that serves every
     /// organization at once, such as cleanup: inside, turn the tenant filter off by name as usual.
+    /// A database dropped while this runs (its organization was being erased) is skipped.
     /// </summary>
     public async Task<List<T>> ForEachDatabaseAsync<T>(Func<IServiceProvider, CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
@@ -208,10 +209,29 @@ internal sealed partial class TenantDatabases(
         {
             await using var scope = scopes.CreateAsyncScope();
             Open(scope.ServiceProvider, database);
-            results.Add(await work(scope.ServiceProvider, cancellationToken));
+            try
+            {
+                results.Add(await work(scope.ServiceProvider, cancellationToken));
+            }
+            catch (Exception exception) when (database.Name is not null && exception is not OperationCanceledException)
+            {
+                if (await CanConnectAsync(database, cancellationToken))
+                {
+                    throw;
+                }
+
+                LogSkippedGone(logger, database.Name, exception);
+            }
         }
 
         return results;
+    }
+
+    /// <summary>Whether <paramref name="database"/> still exists, asked on a scope of its own.</summary>
+    private async Task<bool> CanConnectAsync(TenantDatabase database, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await Open(scope.ServiceProvider, database).Database.CanConnectAsync(cancellationToken);
     }
 
     /// <summary>Points the scope, and its <see cref="AppDbContext"/>, at <paramref name="database"/>.</summary>
@@ -267,6 +287,9 @@ internal sealed partial class TenantDatabases(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Could not migrate the database of organization {OrganizationId}")]
     private static partial void LogMigrationFailed(ILogger logger, Guid organizationId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Skipped database {Database}: it was dropped while the work ran")]
+    private static partial void LogSkippedGone(ILogger logger, string database, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the migrations of organization {OrganizationId}'s database")]
     private static partial void LogUnreachable(ILogger logger, Guid organizationId, Exception exception);
