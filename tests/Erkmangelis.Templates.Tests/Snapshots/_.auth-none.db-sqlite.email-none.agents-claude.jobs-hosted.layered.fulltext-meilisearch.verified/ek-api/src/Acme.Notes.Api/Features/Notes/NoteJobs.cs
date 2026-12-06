@@ -44,7 +44,7 @@ internal sealed partial class ImportNotesJob(
         }
 
         // Only once the import's transaction is committed: listeners with a connection of their own
-        // (webhooks, search) must see the notes, and on SQLite they would wait for its write lock.
+        // (webhooks, search) must see the notes, and a database with one writer would make them wait for it.
         foreach (var note in created)
         {
             await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, UserId: null, NoteResponse.From(note)), cancellationToken);
