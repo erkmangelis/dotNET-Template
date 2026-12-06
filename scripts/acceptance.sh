@@ -168,7 +168,8 @@ if [[ "$EFFECTIVE_DB" != sqlite ]]; then
 fi
 if [[ "$AUTH" == none ]]; then
   # The follow-up saga uses Wolverine's [SagaIdentityFrom], which has nothing to do with sign-in.
-  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none" ':!**/NoteFollowUp.cs'
+  # The search table has one shape whatever the options, so its rows always have an (empty) owner.
+  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none" ':!**/NoteFollowUp.cs' ':!**/Features/Search/**'
   [[ ! -e src/$NAME.Api/Features/Auth && ! -e src/$NAME.Api/Features/ApiKeys ]] || fail "auth folders left with --auth none"
 fi
 if [[ "$ACCOUNTS" == false ]]; then
@@ -217,8 +218,8 @@ if [[ "$WEBHOOKS" == false ]]; then
   fi
   [[ ! -e src/$NAME.Api/Features/Webhooks && ! -e docs/webhooks.md ]] || fail "webhook folders left with --webhooks false"
 fi
-if [[ "$REALTIME" == false && "$WEBHOOKS" == false ]]; then
-  leftover 'IAppEventSink|AppEvents' "app event code left without real-time or webhooks"
+if [[ "$REALTIME" == false && "$WEBHOOKS" == false && "$FULLTEXT" == none ]]; then
+  leftover 'IAppEventSink|AppEvents' "app event code left without real-time, webhooks or search"
 fi
 if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false ]]; then
   leftover 'IOutboxItem' "outbox code left without notifications or webhooks"
