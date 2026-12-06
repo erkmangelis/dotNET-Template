@@ -58,7 +58,7 @@
 <!--#endif -->
 <!--#if (UseMarten) -->
   <ItemGroup Label="Document store">
-    <!-- Marten is MIT, from the same JasperFx family as Wolverine. -->
+    <!-- Marten is MIT (JasperFx). -->
     <PackageVersion Include="Marten" Version="9.64.0" />
   </ItemGroup>
 <!--#endif -->
@@ -165,7 +165,7 @@
 <!--#if (UseRealtime) -->
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
 <!--#endif -->
-<!--#if (UseSmtp || UseStorage) -->
+<!--#if (UseSmtp || UseStorage || UseMeilisearch) -->
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
 <!--#endif -->
 <!--#if (UseRedis) -->

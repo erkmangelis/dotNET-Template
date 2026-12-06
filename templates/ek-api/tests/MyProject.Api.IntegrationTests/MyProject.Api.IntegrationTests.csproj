@@ -14,7 +14,7 @@
 <!--#if (UseRealtime) -->
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
 <!--#endif -->
-<!--#if (UseSmtp || UseStorage) -->
+<!--#if (UseSmtp || UseStorage || UseMeilisearch) -->
     <PackageReference Include="Testcontainers" />
 <!--#endif -->
 <!--#if (UseRedis) -->
