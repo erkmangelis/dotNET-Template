@@ -5,7 +5,15 @@ var builder = DistributedApplication.CreateBuilder(args);
 #if (UsePostgres)
 // The resource is named after the connection string the apps read (ConnectionStrings:Default).
 #if ((UseGeo && UseTimeseries) || (UseRag && UseGeo) || (UseRag && UseTimeseries))
+#if (UseGeo && UseTimeseries && UseRag)
 // TimescaleDB's image with PostGIS and pgvector, as in compose. It keeps its data under /home/postgres/pgdata.
+#elif (UseGeo && UseTimeseries)
+// TimescaleDB's image with PostGIS, as in compose. It keeps its data under /home/postgres/pgdata.
+#elif (UseTimeseries)
+// TimescaleDB's image with pgvector, as in compose. It keeps its data under /home/postgres/pgdata.
+#else
+// The image with PostGIS and pgvector, as in compose. It keeps its data under /home/postgres/pgdata.
+#endif
 var database = builder.AddPostgres("postgres")
     .WithImage("timescale/timescaledb-ha", "pg18-ts2.26")
     .WithVolume("ek-app-slug-postgres", "/home/postgres/pgdata")

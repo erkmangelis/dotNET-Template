@@ -41,6 +41,8 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 | `--geo` | `false`, `true` | `false` | Places on the map with PostGIS through NetTopologySuite: a `geography` point column with a GiST index, nearby search in metres nearest first, and the places inside a map area as GeoJSON. Needs `--db postgres`. |
 | `--timeseries` | `false`, `true` | `false` | Sensor readings in a TimescaleDB hypertable (Apache-2 features only): batch ingestion that skips repeats, raw ranges, `time_bucket` averages, minimums and maximums, each sensor's latest reading, and retention that drops whole chunks. Needs `--db postgres`. |
 | `--docstore` | `none`, `marten` | `none` | Checklists stored as JSON documents in PostgreSQL with Marten (MIT): nested items and tags with no migration for their shape, LINQ queries into the JSON with a GIN index, optimistic concurrency, and one tenant per organization with `--tenancy`. Needs `--db postgres`. |
+| `--ai` | `none`, `openai`, `ollama` | `none` | Chat (`POST /v1/ai/chat`), streamed answers as server-sent events and note summaries through Microsoft.Extensions.AI (MIT), with OpenTelemetry. Every call's tokens and cost are recorded, and limits per user per day, per organization per month and an app-wide monthly budget answer 429 before a call is made. `openai`: an OpenAI-compatible API (OpenAI, Azure OpenAI and others) with a key. `ollama`: open models (phi4-mini) in Ollama (MIT) in compose and Aspire, nothing leaves the machine. Turns PostgreSQL on when `--db` is `none`. |
+| `--rag` | `false`, `true` | `false` | Retrieval over the caller's own notes with pgvector: notes are cut into chunks and embedded by a background loop fed by the app's events, stored in a `vector(768)` column with an HNSW index; similar notes (`GET /v1/notes/similar`) and answers with numbered sources (`POST /v1/ai/ask`). Means `--ai ollama` when `--ai` is `none`; needs `--db postgres`. |
 | `--cache` | `none`, `memory`, `redis` | `none` | HybridCache (MIT) for values, with stampede protection and tags, plus output caching for same-for-everyone responses; the notes read path is the example, with removal after every save. `memory`: each instance's memory. `redis`: Redis as a shared second level (Valkey 9 in compose, Aspire and tests), with a readiness check. |
 | `--monitoring` | `false`, `true` | `false` | A `monitoring` compose profile: an OpenTelemetry Collector, Prometheus scraping `/metrics` on a separate port, Alertmanager with four tested alert rules, Tempo for traces, Loki for logs and Grafana with the data sources and an API dashboard provisioned. |
 | `--worker` | `false`, `true` | `false` | A worker project and image that runs the jobs while the API only queues them. Means `--jobs hangfire`. |
@@ -48,14 +50,14 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 | `--agents` | `none`, `shared`, `claude` | `shared` | `AGENTS.md` written for the chosen options; `claude` adds a `CLAUDE.md` that imports it. |
 
 Every `--auth` mode but `none`, `--jobs hangfire`, `--storage s3`, `--notifications`, `--webhooks` and `--messaging rabbitmq` need a
-database, so with `--db none` they generate the PostgreSQL output, as do `--fulltext`, `--geo`, `--timeseries` and `--docstore` (all but
-`--fulltext meilisearch` need PostgreSQL itself, and `ek` turns `--db` to `postgres` for them); `--notifications` and `--tenancy shared|database` mean `--auth identity`
+database, so with `--db none` they generate the PostgreSQL output, as do `--fulltext`, `--geo`, `--timeseries`, `--docstore`, `--ai` and `--rag` (all but
+`--fulltext meilisearch` and `--ai` need PostgreSQL itself, and `ek` turns `--db` to `postgres` for them); `--rag` means `--ai ollama` when `--ai` is `none`; `--notifications` and `--tenancy shared|database` mean `--auth identity`
 when `--auth` is `none`; `--worker` means `--jobs hangfire`; `--tenancy database` means `--messaging none`; `--billing` means `--tenancy shared` when `--tenancy` is `none`. Every project gets outbound HTTP clients with
 timeouts, retries, a circuit breaker and a host allowlist (Microsoft.Extensions.Http.Resilience), and the template's own
 Roslyn analyzers (EK0001 time from `TimeProvider`, EK0002 no blocking on tasks, EK0003 no `async void`). These rules live in
 [catalog/modules.json](catalog/modules.json): `ek` applies them and rejects a combination that
 breaks one, with the reason. Presets (`minimal`, `saas-api`, `api-worker` alias `ek-worker`,
-`sso-api`, `single-box`, `realtime`, `service`, `telemetry`) live in [catalog/presets.json](catalog/presets.json).
+`sso-api`, `single-box`, `realtime`, `service`, `telemetry`, `assistant`) live in [catalog/presets.json](catalog/presets.json).
 
 ## Supported means tested
 

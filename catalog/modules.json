@@ -276,6 +276,34 @@
       ]
     },
     {
+      "name": "ai",
+      "type": "choice",
+      "default": "none",
+      "question": "Call an AI model?",
+      "description": "AI through Microsoft.Extensions.AI: chat with streaming, a note summary, and token and cost limits recorded per call. Needs a database for the usage records: it turns PostgreSQL on when --db is none.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "No AI."
+        },
+        {
+          "value": "openai",
+          "description": "An OpenAI-compatible API: OpenAI, Azure OpenAI, or any service or server that speaks its protocol. Needs an API key."
+        },
+        {
+          "value": "ollama",
+          "description": "Ollama (MIT) running open models on your own machine, in compose and Aspire, through its OpenAI-compatible API. No key, no data leaves the box."
+        }
+      ]
+    },
+    {
+      "name": "rag",
+      "type": "bool",
+      "default": false,
+      "question": "Retrieve from notes with embeddings (pgvector)?",
+      "description": "Retrieval over notes: note text cut into chunks, embedded by a background loop and stored in PostgreSQL with pgvector, semantic search for similar notes, and answers grounded in the caller's own notes with their sources. Needs --ai (Ollama when it is none) and --db postgres."
+    },
+    {
       "name": "cache",
       "type": "choice",
       "default": "none",
@@ -616,6 +644,61 @@
         "db": "postgres"
       },
       "reason": "Marten stores its documents in PostgreSQL's jsonb columns."
+    },
+    {
+      "id": "ai-needs-database",
+      "when": {
+        "ai": [
+          "openai",
+          "ollama"
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres",
+          "sqlserver",
+          "sqlite"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "Every model call is recorded in the database, and the limits are counted from those records."
+    },
+    {
+      "id": "rag-needs-ai",
+      "when": {
+        "rag": [
+          true
+        ]
+      },
+      "requires": {
+        "ai": [
+          "openai",
+          "ollama"
+        ]
+      },
+      "fallback": {
+        "ai": "ollama"
+      },
+      "reason": "Retrieval needs a model that makes embeddings, and one that answers from the notes it finds."
+    },
+    {
+      "id": "rag-needs-postgres",
+      "when": {
+        "rag": [
+          true
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "Embeddings are stored and searched with pgvector, a PostgreSQL extension."
     }
   ]
 }

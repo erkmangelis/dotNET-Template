@@ -1,0 +1,83 @@
+﻿# AGENTS.md
+
+Guidance for AI coding agents working in this repository. Humans: see README.md.
+
+## Project
+
+Acme.Notes is an ASP.NET Core HTTP API on .NET 10 (minimal APIs), generated from the `ek-api`
+template with these options:
+- Authentication: none. Every endpoint is anonymous.
+- Database: SQLite through EF Core and Microsoft.Data.Sqlite (`src/Acme.Notes.Api/Data`).
+- Jobs: an in-process queue and cron schedules on hosted services (`src/Acme.Notes.Api/Infrastructure/Jobs`).
+- AI: Microsoft.Extensions.AI over an OpenAI-compatible API, with usage limits and costs recorded
+  per call (`src/Acme.Notes.Api/Features/Ai`).
+
+## Commands
+
+Run these before you say a change is done. All must pass.
+
+```bash
+dotnet build -warnaserror
+dotnet format --verify-no-changes
+dotnet test
+```
+
+Integration tests run against a temporary SQLite file.
+
+After changing an entity or its configuration, add a migration:
+`dotnet tool restore && dotnet ef migrations add <Name> --project src/Acme.Notes.Api --context AppDbContext --output-dir Data/Migrations`.
+Never edit a migration that has been merged.
+
+## Layout and conventions
+
+- One project, feature folders: `src/Acme.Notes.Api/Features/<Feature>/` holds that feature's
+  contracts, endpoints and storage. Cross-cutting setup lives in `Infrastructure/`.
+- Routes are versioned with Asp.Versioning (`Infrastructure/ApiVersions.cs`): map new endpoints on a
+  versioned group in `Program.cs`. Add a version only for a breaking change, and map only the
+  endpoints that change to it with `MapToApiVersion`; see `docs/api.md`.
+- Endpoints return `TypedResults`. Errors are ProblemDetails (`TypedResults.Problem`), never plain strings.
+- Validate request contracts with DataAnnotations; the built-in validation runs them.
+- Request contracts list only the fields a client may set. Never bind an entity directly.
+- Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
+- Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
+  Never block on a task (EK0002) or write `async void` (EK0003); see `docs/analyzers.md`.
+- Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
+  timer. See `docs/background-work.md`.
+- Slow work a request asks for goes into a job (`IJob<TArgs>`, queued with `IJobQueue`); scheduled
+  work is an `IRecurringJob`. Job arguments are records of ids and values with arrays, never
+  entities or services. Every job must be safe to run twice: wrap effects that must happen once
+  in `JobIdempotency.RunOnceAsync` with a key for that piece of work.
+- Work that only one instance may do at a time takes an `IDistributedLock` and skips when it is held.
+- Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+- Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
+  `docs/dapper.md`, which keeps the soft-delete filter and parameters.
+- Call models only through the injected `IChatClient` (and `IEmbeddingGenerator`), never a
+  provider's SDK: the pipeline checks the limits and records usage and cost for every call. Name a
+  new kind of call in `AiOperations` and set it on `AiCaller`; background work names its owner with
+  `AiCaller.Use`. Answer `AiLimitExceededException` and provider failures through `AiProblems`.
+- Text from users goes to the model fenced with `Prompts.Data`, after the app's instructions, and
+  callers never send system messages. Treat model output as untrusted text: never execute it, never
+  give the model tools or data the caller may not use. See `docs/ai.md`.
+- Call other services only through a client registered with `AddOutboundClient`, naming the hosts
+  it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
+- Client-facing text in problem responses is English in code with a matching entry in
+  `Resources/Messages.resx` and every `Messages.<language>.resx`; `MessagesTests` checks the keys.
+  Never change the formatting culture per request, and compare identifiers ordinally. See
+  `docs/localization.md`.
+- Feature flags are named in `Infrastructure/FeatureFlags.cs` and read from `FeatureManagement`
+  configuration; gate endpoints with `WithFeatureGate`. Remove a release flag once it is fully on.
+  See `docs/feature-flags.md`.
+- Log with `[LoggerMessage]` source-generated methods. Never log passwords, tokens, links with
+  codes, connection strings or request bodies.
+- The project's own namespaces are imported in `GlobalUsings.cs`, not in each file.
+- Naming: PascalCase types and members, `I`-prefixed interfaces, camelCase locals and parameters,
+  `_camelCase` private fields. No Async suffix rule.
+- Packages: add versions to `Directory.Packages.props` only. Do not add packages that need a
+  commercial licence (for example MediatR or AutoMapper).
+
+## Tests
+
+- Unit tests: `tests/Acme.Notes.Api.UnitTests`, for logic without HTTP.
+- Integration tests: `tests/Acme.Notes.Api.IntegrationTests`, through `ApiFactory`, one running API
+  per test run. Make test data unique (`Guid.NewGuid()`), because tests share it.

@@ -47,8 +47,8 @@ plans include.
 ## Running it
 
 <!--#if (UseOllama) -->
-`docker compose up -d ollama` starts Ollama (with Aspire, the AppHost starts it). Pull the models
-once; they stay in the `ollama-data` volume:
+`docker compose up -d ollama` starts Ollama. Pull the models once; they stay in the `ollama-data`
+volume:
 
 ```bash
 docker compose exec ollama ollama pull phi4-mini
@@ -151,9 +151,9 @@ question   -> embedding -> nearest chunks of the caller's notes (cosine, HNSW in
   chunks, numbered, and asks it to answer only from them and cite them like `[1]`. The response
   lists the sources, so a client can link them. With nothing to go on, it says so without a model
   call.
-- **The database needs pgvector.** The first migration runs `CREATE EXTENSION vector`. Compose and
-  the tests run `pgvector/pgvector` (or TimescaleDB's image, which has it, with places or readings).
-  Azure, AWS and Google's managed PostgreSQL offer the extension; enable it there first.
+- **The database needs pgvector.** The first migration runs `CREATE EXTENSION vector`, and compose
+  and the tests run an image that has it. Azure, AWS and Google's managed PostgreSQL offer the
+  extension; enable it there first.
 - **Changing the embedding model** changes every vector: rebuild the index
   (`POST /v1/admin/ai/index/rebuild`). A model with a different number of dimensions also needs
   `RetrievalDbContext.Dimensions` and a migration.

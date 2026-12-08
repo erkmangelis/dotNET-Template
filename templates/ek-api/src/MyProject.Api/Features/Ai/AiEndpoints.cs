@@ -47,7 +47,7 @@ internal static class AiSetup
         services.AddOptions<OutboundClientOptions>(ClientName).Configure<IOptions<AiOptions>>((client, ai) =>
             client.AllowedHosts = ai.Value.Endpoint is { } endpoint ? [.. client.AllowedHosts, endpoint.IdnHost] : client.AllowedHosts);
 
-        // One OpenAI client for the app. Ollama and every other OpenAI-compatible server are reached
+        // One OpenAI client for the app. Every OpenAI-compatible server (local or hosted) is reached
         // the same way, at another Endpoint.
         services.AddSingleton(provider =>
         {

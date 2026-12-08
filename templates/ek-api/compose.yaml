@@ -218,8 +218,19 @@ services:
 
   db:
 #if ((UseGeo && UseTimeseries) || (UseRag && UseGeo) || (UseRag && UseTimeseries))
+#if (UseGeo && UseTimeseries && UseRag)
     # TimescaleDB's own image, with PostGIS and pgvector added. It also ships TimescaleDB's Timescale
     # License features; the app uses only the Apache-2 ones (see docs/time-series.md).
+#elif (UseGeo && UseTimeseries)
+    # TimescaleDB's own image with PostGIS added. It also ships TimescaleDB's Timescale License
+    # features; the app uses only the Apache-2 ones (see docs/time-series.md).
+#elif (UseTimeseries)
+    # TimescaleDB's own image, with pgvector added. It also ships TimescaleDB's Timescale
+    # License features; the app uses only the Apache-2 ones (see docs/time-series.md).
+#else
+    # The one official image with both PostGIS and pgvector. It is TimescaleDB's, whose extension
+    # the app never creates.
+#endif
     image: timescale/timescaledb-ha:pg18-ts2.26
 #elif (UseTimeseries)
     # PostgreSQL with TimescaleDB, Apache-2 edition only (-oss).

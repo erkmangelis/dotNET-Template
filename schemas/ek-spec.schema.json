@@ -44,7 +44,8 @@
         "single-box",
         "service",
         "realtime",
-        "telemetry"
+        "telemetry",
+        "assistant"
       ]
     },
     "options": {
@@ -179,6 +180,20 @@
             "marten"
           ],
           "default": "none"
+        },
+        "ai": {
+          "description": "AI through Microsoft.Extensions.AI: chat with streaming, a note summary, and token and cost limits recorded per call. Needs a database for the usage records: it turns PostgreSQL on when --db is none.",
+          "enum": [
+            "none",
+            "openai",
+            "ollama"
+          ],
+          "default": "none"
+        },
+        "rag": {
+          "description": "Retrieval over notes: note text cut into chunks, embedded by a background loop and stored in PostgreSQL with pgvector, semantic search for similar notes, and answers grounded in the caller\u0027s own notes with their sources. Needs --ai (Ollama when it is none) and --db postgres.",
+          "type": "boolean",
+          "default": false
         },
         "cache": {
           "description": "Caching. \u0027memory\u0027 adds HybridCache in the process and output caching; \u0027redis\u0027 adds Redis (Valkey in compose) behind HybridCache as a cache shared by every instance.",

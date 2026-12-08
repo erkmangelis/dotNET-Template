@@ -67,7 +67,7 @@
     <!-- Microsoft.Extensions.AI (MIT): one IChatClient and IEmbeddingGenerator whatever the model's provider.
          The 10.x line builds on .NET 10's own libraries; 11.x moves them to 11. -->
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.1" />
-    <!-- The OpenAI SDK (MIT) behind it, for OpenAI and every OpenAI-compatible server, Ollama included. -->
+    <!-- The OpenAI SDK (MIT) behind it, for OpenAI and every OpenAI-compatible server. -->
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
 <!--#if (UseRag) -->
     <!-- pgvector's vector type and distance functions for EF Core and Npgsql (MIT). -->

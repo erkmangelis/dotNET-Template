@@ -75,7 +75,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
 #if (UsePostgres)
 #if ((UseGeo && UseTimeseries) || (UseRag && UseGeo) || (UseRag && UseTimeseries))
+#if (UseGeo && UseTimeseries && UseRag)
     // The same image compose runs: PostgreSQL with TimescaleDB, PostGIS and pgvector.
+#elif (UseGeo && UseTimeseries)
+    // The same image compose runs: PostgreSQL with TimescaleDB and PostGIS.
+#elif (UseTimeseries)
+    // The same image compose runs: PostgreSQL with TimescaleDB and pgvector.
+#else
+    // The same image compose runs: PostgreSQL with PostGIS and pgvector.
+#endif
     private const string PostgresImage = "timescale/timescaledb-ha:pg18-ts2.26";
 #elif (UseTimeseries)
     // The same image compose runs: PostgreSQL with the Apache-2 edition of TimescaleDB.

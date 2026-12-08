@@ -277,7 +277,7 @@ internal static class AiPricing
         return (long)Math.Round((inputTokens * price.InputPerMillion) + (outputTokens * price.OutputPerMillion), MidpointRounding.AwayFromZero);
     }
 
-    /// <summary>Providers answer with dated model ids ("gpt-5-mini-2025-08-07"): the price of "gpt-5-mini" applies.</summary>
+    /// <summary>Providers answer with dated model ids ("chat-model-2025-08-07"): the price of "chat-model" applies.</summary>
     private static bool TryFindByPrefix(IReadOnlyDictionary<string, AiModelPrice> prices, string model, out AiModelPrice price)
     {
         var match = prices

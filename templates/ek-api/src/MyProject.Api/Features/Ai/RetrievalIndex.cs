@@ -74,8 +74,8 @@ internal sealed class RetrievalDbContext(DbContextOptions<RetrievalDbContext> op
 
     /// <summary>
     /// The numbers in each embedding. The column is <c>vector(768)</c>, so every embedding model the
-    /// app uses must give this many: nomic-embed-text does, and OpenAI's text-embedding-3 models are
-    /// asked for it. Changing it needs a migration and a rebuild of the index.
+    /// app uses must give this many: the default models do, or are asked for it. Changing it needs a
+    /// migration and a rebuild of the index.
     /// </summary>
     public const int Dimensions = 768;
 
