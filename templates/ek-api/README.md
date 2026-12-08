@@ -49,6 +49,13 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 <!--#if (UseMarten) -->
 [docs/document-store.md](docs/document-store.md) covers JSON documents with Marten.
 <!--#endif -->
+<!--#if (UseOllama) -->
+[docs/ai.md](docs/ai.md) covers chat, streaming, usage limits and costs, and retrieval; run
+`docker compose up -d ollama` and pull the models first.
+<!--#elif (UseAi) -->
+[docs/ai.md](docs/ai.md) covers chat, streaming, usage limits and costs, and retrieval; set
+`Ai:Key` in user secrets first.
+<!--#endif -->
 <!--#if (UseDocuments) -->
 [docs/documents.md](docs/documents.md) covers CSV and Excel import and export and PDF reports.
 <!--#endif -->
@@ -332,6 +339,11 @@ src/MyProject.Api/
 <!--#endif -->
 <!--#if (UseMarten) -->
   Features/Checklists/    checklists as Marten JSON documents
+<!--#endif -->
+<!--#if (UseRag) -->
+  Features/Ai/            model clients, usage limits and costs, chat, summaries, pgvector retrieval
+<!--#elif (UseAi) -->
+  Features/Ai/            model clients, usage limits and costs, chat and summaries
 <!--#endif -->
 <!--#if (UseExternal) -->
   Features/Auth/          ASP.NET Core Identity setup, email senders, Google/Apple/Microsoft sign-in

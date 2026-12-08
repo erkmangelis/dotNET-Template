@@ -113,4 +113,21 @@
     <value>Bu organizasyon planının {0} {1} sınırına ulaştı. Daha fazlası için planı yükseltin.</value>
   </data>
   <!--#endif -->
+  <!--#if (UseAi) -->
+  <data name="AiLimitTitle" xml:space="preserve">
+    <value>Yapay zekâ sınırına ulaşıldı</value>
+  </data>
+  <data name="AiLimitDetail" xml:space="preserve">
+    <value>{0} yapay zekâ sınırı {1} tarihine kadar doldu.</value>
+  </data>
+  <data name="AiUnavailableTitle" xml:space="preserve">
+    <value>Yapay zekâ kullanılamıyor</value>
+  </data>
+  <data name="AiUnavailableDetail" xml:space="preserve">
+    <value>Yapay zekâ modeli yanıt vermedi. Daha sonra yeniden deneyin.</value>
+  </data>
+  <data name="AiPromptTooLongDetail" xml:space="preserve">
+    <value>Mesajların toplamı {0} karakterden uzun.</value>
+  </data>
+  <!--#endif -->
 </root>

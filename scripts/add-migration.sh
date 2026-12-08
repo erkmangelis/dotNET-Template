@@ -35,6 +35,8 @@ for db in postgres sqlserver sqlite; do
   SETS+=("$db/billing|--auth identity --db $db --tenancy shared --billing plans|BillingDbContext|Data/Migrations/Billing")
   # The search table that feeds Meilisearch; its model is the same whatever the sign-in and tenancy.
   SETS+=("$db/search-meilisearch|--auth none --db $db --fulltext meilisearch|SearchDbContext|Data/Migrations/Search")
+  # AI usage records; their model is the same whatever the provider, sign-in and tenancy.
+  SETS+=("$db/ai|--auth none --db $db --ai openai|AiDbContext|Data/Migrations/Ai")
 done
 # PostgreSQL only: full-text search, PostGIS places and TimescaleDB readings.
 # The readings sets' InitialCreate has a hand-written create_hypertable call: re-add it if you regenerate it.
@@ -43,6 +45,8 @@ SETS+=("postgres/places|--auth none --db postgres --geo true|PlacesDbContext|Dat
 SETS+=("postgres/places-auth|--auth identity --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")
 SETS+=("postgres/places-tenancy|--auth identity --db postgres --tenancy shared --geo true|PlacesDbContext|Data/Migrations/Places")
 SETS+=("postgres/readings|--auth none --db postgres --timeseries true|ReadingsDbContext|Data/Migrations/Readings")
+# pgvector retrieval: sources and chunks with embeddings; the same model whatever the sign-in and tenancy.
+SETS+=("postgres/retrieval|--auth none --db postgres --ai openai --rag true|RetrievalDbContext|Data/Migrations/Retrieval")
 SETS+=("postgres/readings-tenancy|--auth identity --db postgres --tenancy shared --timeseries true|ReadingsDbContext|Data/Migrations/Readings")
 
 # Every source folder must exist, or the template does not load.

@@ -20,6 +20,14 @@ internal static class FeatureFlags
     /// switch to turn off without a deploy if exports ever slow the database down.
     /// </summary>
     public const string NoteExport = "NoteExport";
+#if (UseAi)
+
+    /// <summary>
+    /// Every endpoint that calls a model. On by default; the switch that stops AI spending at once,
+    /// and with targeting the way to give AI to some users, organizations or plans first.
+    /// </summary>
+    public const string Ai = "Ai";
+#endif
 
     /// <summary>Flags from configuration, so environment variables and user secrets can switch them.</summary>
     public static WebApplicationBuilder AddFeatureFlags(this WebApplicationBuilder builder)

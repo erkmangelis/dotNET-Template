@@ -14,8 +14,16 @@ internal static class PlanFeatures
 {
     /// <summary><c>GET /notes/export</c>.</summary>
     public const string NoteExport = "note-export";
+#if (UseAi)
+
+    /// <summary>Every endpoint that calls a model: chat, summaries and questions over notes.</summary>
+    public const string Ai = "ai";
+
+    public static readonly string[] All = [NoteExport, Ai];
+#else
 
     public static readonly string[] All = [NoteExport];
+#endif
 }
 
 /// <summary>

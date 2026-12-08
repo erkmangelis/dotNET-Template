@@ -5,7 +5,7 @@
   "identity": "Erkmangelis.Templates.Api",
   "groupIdentity": "Erkmangelis.Templates.Api",
   "name": "Hardened ASP.NET Core HTTP API (ek)",
-  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, plans and billing with Stripe or iyzico, .NET Aspire, code analyzers and AI agent guidance.",
+  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, plans and billing with Stripe or iyzico, full-text search, places, readings, documents, AI chat with usage limits and retrieval over notes with pgvector, .NET Aspire, code analyzers and AI agent guidance.",
   "shortName": "ek-api",
   "sourceName": "MyProject",
   "guids": [ "0f6a3c1e-7d4b-4a52-9c1e-5b8d2f7a9e30" ],
@@ -172,6 +172,23 @@
       ],
       "defaultValue": "none"
     },
+    "ai": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "AI through Microsoft.Extensions.AI: chat with streaming, a note summary, and token and cost limits recorded per call. Needs a database for the usage records: it turns PostgreSQL on when --db is none.",
+      "choices": [
+        { "choice": "none", "description": "No AI." },
+        { "choice": "openai", "description": "An OpenAI-compatible API: OpenAI, Azure OpenAI, or any service or server that speaks its protocol. Needs an API key." },
+        { "choice": "ollama", "description": "Ollama (MIT) running open models on your own machine, in compose and Aspire, through its OpenAI-compatible API. No key, no data leaves the box." }
+      ],
+      "defaultValue": "none"
+    },
+    "rag": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Retrieval over notes: note text cut into chunks, embedded by a background loop and stored in PostgreSQL with pgvector, semantic search for similar notes, and answers grounded in the caller's own notes with their sources. Needs --ai (Ollama when it is none) and --db postgres.",
+      "defaultValue": "false"
+    },
     "cache": {
       "type": "parameter",
       "datatype": "choice",
@@ -246,7 +263,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\")))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag)))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -258,7 +275,7 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\")"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag)"
     },
     "UseJobs": {
       "type": "computed",
@@ -302,7 +319,7 @@
     },
     "UseAppEvents": {
       "type": "computed",
-      "value": "(realtime || webhooks || fulltext == \"meilisearch\" || (fulltext == \"postgres\" && (db == \"postgres\" || db == \"none\")))"
+      "value": "(realtime || webhooks || fulltext == \"meilisearch\" || ((fulltext == \"postgres\" || rag) && (db == \"postgres\" || db == \"none\")))"
     },
     "UseTenancy": {
       "type": "computed",
@@ -358,7 +375,23 @@
     },
     "UseModuleContexts": {
       "type": "computed",
-      "value": "(notifications || webhooks || billing != \"none\" || fulltext == \"meilisearch\" || ((fulltext == \"postgres\" || geo || timeseries) && (db == \"postgres\" || db == \"none\")))"
+      "value": "(notifications || webhooks || billing != \"none\" || fulltext == \"meilisearch\" || ai != \"none\" || rag || ((fulltext == \"postgres\" || geo || timeseries) && (db == \"postgres\" || db == \"none\")))"
+    },
+    "UseAi": {
+      "type": "computed",
+      "value": "(ai != \"none\" || rag)"
+    },
+    "UseOpenAi": {
+      "type": "computed",
+      "value": "(ai == \"openai\")"
+    },
+    "UseOllama": {
+      "type": "computed",
+      "value": "(ai == \"ollama\" || (ai == \"none\" && rag))"
+    },
+    "UseRag": {
+      "type": "computed",
+      "value": "(rag && (db == \"postgres\" || db == \"none\"))"
     },
     "UseCache": {
       "type": "computed",
@@ -638,6 +671,33 @@
         "cases": [
           { "condition": "(UseMarten)", "value": "marten" },
           { "condition": "(true)", "value": "none" }
+        ]
+      }
+    },
+    "AiValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_AI",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseOpenAi)", "value": "openai" },
+          { "condition": "(UseOllama)", "value": "ollama" },
+          { "condition": "(true)", "value": "none" }
+        ]
+      }
+    },
+    "RagValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_RAG\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseRag)", "value": "true" },
+          { "condition": "(true)", "value": "false" }
         ]
       }
     },
@@ -1026,6 +1086,23 @@
           ]
         },
         {
+          "condition": "(!UseAi)",
+          "exclude": [
+            "src/MyProject.Api/Features/Ai/**",
+            "tests/MyProject.Api.IntegrationTests/Ai/**",
+            "tests/MyProject.Api.UnitTests/Features/Ai/**",
+            "docs/ai.md"
+          ]
+        },
+        {
+          "condition": "(!UseRag)",
+          "exclude": [
+            "src/MyProject.Api/Features/Ai/Retrieval*.cs",
+            "tests/MyProject.Api.IntegrationTests/Ai/Retrieval*.cs",
+            "tests/MyProject.Api.UnitTests/Features/Ai/TextChunkerTests.cs"
+          ]
+        },
+        {
           "condition": "(!UseMeilisearch)",
           "exclude": [
             "src/MyProject.Api/Features/Search/Meilisearch.cs",
@@ -1069,7 +1146,7 @@
           ]
         },
         {
-          "condition": "(!UseJobs && !UseNotifications && !UseWebhooks && !UseMessaging && !UseSearch)",
+          "condition": "(!UseJobs && !UseNotifications && !UseWebhooks && !UseMessaging && !UseSearch && !UseRag)",
           "exclude": [
             "tests/MyProject.Api.IntegrationTests/Eventually.cs"
           ]
@@ -1429,6 +1506,26 @@
       "condition": "(UseTimeseries && UseTenancy)",
       "source": ".migrations/postgres/readings-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/Readings/"
+    },
+    {
+      "condition": "(UsePostgres && UseAi)",
+      "source": ".migrations/postgres/ai/",
+      "target": "src/MyProject.Api/Data/Migrations/Ai/"
+    },
+    {
+      "condition": "(UseSqlServer && UseAi)",
+      "source": ".migrations/sqlserver/ai/",
+      "target": "src/MyProject.Api/Data/Migrations/Ai/"
+    },
+    {
+      "condition": "(UseSqlite && UseAi)",
+      "source": ".migrations/sqlite/ai/",
+      "target": "src/MyProject.Api/Data/Migrations/Ai/"
+    },
+    {
+      "condition": "(UseRag)",
+      "source": ".migrations/postgres/retrieval/",
+      "target": "src/MyProject.Api/Data/Migrations/Retrieval/"
     }
   ],
   "SpecialCustomOperations": {

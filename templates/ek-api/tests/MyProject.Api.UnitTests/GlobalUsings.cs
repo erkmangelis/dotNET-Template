@@ -5,6 +5,9 @@ global using MyProject.Api.Common;
 #if (UseDatabase)
 global using MyProject.Api.Data;
 #endif
+#if (UseAi)
+global using MyProject.Api.Features.Ai;
+#endif
 #if (UseAuth)
 global using MyProject.Api.Features.ApiKeys;
 global using MyProject.Api.Features.Auth;

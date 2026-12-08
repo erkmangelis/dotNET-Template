@@ -23,6 +23,9 @@
     <Using Include="MyProject.Api.Common" />
 <!--#endif -->
     <Using Include="MyProject.Api.Data" />
+<!--#if (UseRag) -->
+    <Using Include="MyProject.Api.Features.Ai" />
+<!--#endif -->
     <Using Include="MyProject.Api.Features.Notes" />
 <!--#if (UseSearch) -->
     <Using Include="MyProject.Api.Features.Search" />

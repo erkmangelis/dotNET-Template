@@ -69,6 +69,11 @@ internal static class Permissions
     /// <summary>Rebuild the search table and index from the notes. Admins only.</summary>
     public const string SearchManage = "search.manage";
 #endif
+#if (UseAi)
+
+    /// <summary>Read what AI used and cost, and rebuild the retrieval index. Admins only.</summary>
+    public const string AiManage = "ai.manage";
+#endif
 
     public static readonly IReadOnlyDictionary<string, string[]> ByRole = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -105,6 +110,9 @@ internal static class Permissions
 #endif
 #if (UseSearch)
             SearchManage,
+#endif
+#if (UseAi)
+            AiManage,
 #endif
         ],
 #if (UseIdentity && UseTenancy)

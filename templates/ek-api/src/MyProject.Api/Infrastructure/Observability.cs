@@ -59,6 +59,9 @@ internal static class Observability
 #if (UseMessaging)
                 .AddSource("Wolverine")
 #endif
+#if (UseAi)
+                .AddSource(AiSetup.TelemetrySource)
+#endif
             )
 #if (UseMonitoring)
             .WithMetrics(metrics =>
@@ -72,6 +75,9 @@ internal static class Observability
 #endif
 #if (UseMessaging)
                 metrics.AddMeter("Wolverine");
+#endif
+#if (UseAi)
+                metrics.AddMeter(AiSetup.TelemetrySource);
 #endif
                 if (prometheus)
                 {
@@ -88,6 +94,9 @@ internal static class Observability
 #endif
 #if (UseMessaging)
                 .AddMeter("Wolverine")
+#endif
+#if (UseAi)
+                .AddMeter(AiSetup.TelemetrySource)
 #endif
             )
 #endif

@@ -96,6 +96,9 @@ internal static class NoteEndpoints
 #if (UseSearch)
         notes.MapNoteSearchEndpoints();
 #endif
+#if (UseAi)
+        notes.MapNoteAiEndpoints();
+#endif
 
         return notes;
     }

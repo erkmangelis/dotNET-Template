@@ -4,8 +4,8 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 #if (UsePostgres)
 // The resource is named after the connection string the apps read (ConnectionStrings:Default).
-#if (UseGeo && UseTimeseries)
-// TimescaleDB's image with PostGIS, as in compose. It keeps its data under /home/postgres/pgdata.
+#if ((UseGeo && UseTimeseries) || (UseRag && UseGeo) || (UseRag && UseTimeseries))
+// TimescaleDB's image with PostGIS and pgvector, as in compose. It keeps its data under /home/postgres/pgdata.
 var database = builder.AddPostgres("postgres")
     .WithImage("timescale/timescaledb-ha", "pg18-ts2.26")
     .WithVolume("ek-app-slug-postgres", "/home/postgres/pgdata")
@@ -20,6 +20,12 @@ var database = builder.AddPostgres("postgres")
 // PostgreSQL with PostGIS, as in compose.
 var database = builder.AddPostgres("postgres")
     .WithImage("postgis/postgis", "18-3.7-alpine")
+    .WithDataVolume()
+    .AddDatabase("Default", databaseName: "app");
+#elif (UseRag)
+// PostgreSQL with pgvector, as in compose.
+var database = builder.AddPostgres("postgres")
+    .WithImage("pgvector/pgvector", "1.0.0-pg18")
     .WithDataVolume()
     .AddDatabase("Default", databaseName: "app");
 #else
@@ -58,6 +64,18 @@ var search = builder.AddContainer("search", "getmeili/meilisearch", "v1.59")
     .WithHttpHealthCheck("/health");
 
 #endif
+#if (UseOllama)
+// Ollama, as in compose. Pull the models once, from the container's Exec in the dashboard or with
+// docker exec: ollama pull phi4-mini (and nomic-embed-text with retrieval).
+var ollama = builder.AddContainer("ollama", "ollama/ollama", "0.40.21")
+    .WithHttpEndpoint(targetPort: 11434, name: "http")
+    .WithVolume("ek-app-slug-ollama", "/root/.ollama");
+
+#elif (UseOpenAi)
+// The AI provider's key: the dashboard asks for it, or set Parameters:ai-key in the AppHost's user secrets.
+var aiKey = builder.AddParameter("ai-key", secret: true);
+
+#endif
 #if (UseDatabase)
 // In Development the API applies migrations when it starts.
 #endif
@@ -82,6 +100,11 @@ builder.AddProject<Projects.MyProject_Api>("api")
     .WithEnvironment("OutboundHttp__Meilisearch__BaseAddress", search.GetEndpoint("http"))
     .WithEnvironment("Search__Meilisearch__Key", searchKey)
     .WaitFor(search)
+#endif
+#if (UseOllama)
+    .WithEnvironment("Ai__Endpoint", ReferenceExpression.Create($"{ollama.GetEndpoint("http")}/v1"))
+#elif (UseOpenAi)
+    .WithEnvironment("Ai__Key", aiKey)
 #endif
     .WithHttpHealthCheck("/health/ready");
 #if (UseWorker)
