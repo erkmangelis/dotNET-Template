@@ -231,7 +231,23 @@ internal sealed partial class RetrievalIndexing(
         var claimed = await Outbox.ClaimDueAsync(db.Sources, time.GetUtcNow(), _lease, settings.BatchSize, cancellationToken);
         foreach (var source in claimed)
         {
-            await IndexAsync(source, settings, cancellationToken);
+            try
+            {
+                await IndexAsync(source, settings, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // One note's failure must not strand the rest of the batch until the lease runs out.
+                LogIndexingFailed(logger, source.Id, exception);
+                foreach (var entry in db.ChangeTracker.Entries().Where(entry => entry.Entity == source || entry.Entity is RetrievalChunk).ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+
+                var retryAt = time.GetUtcNow().AddSeconds(settings.RetryDelaysSeconds.FirstOrDefault());
+                await db.Sources.Where(item => item.Id == source.Id && item.ChangeId == source.ChangeId)
+                    .ExecuteUpdateAsync(update => update.SetProperty(item => item.LockedUntil, (DateTimeOffset?)null).SetProperty(item => item.NextAttemptAt, retryAt), cancellationToken);
+            }
         }
 
         return claimed.Count;
@@ -270,6 +286,20 @@ internal sealed partial class RetrievalIndexing(
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Lock the note's row until the chunks are written: a change or deletion that arrives now waits
+        // for this transaction, and one that came during the embedding call is seen here.
+        var current = await db.Sources
+            .FromSql($"SELECT * FROM \"RetrievalSources\" WHERE \"Id\" = {source.Id} FOR UPDATE")
+            .AsNoTracking()
+            .Select(item => (Guid?)item.ChangeId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (current != source.ChangeId)
+        {
+            // Changed or gone: the newer change is embedded in a later run, a deleted note never.
+            db.Entry(source).State = EntityState.Detached;
+            return;
+        }
+
         await db.Chunks.Where(chunk => chunk.SourceId == source.Id).ExecuteDeleteAsync(cancellationToken);
         for (var index = 0; index < parts.Count; index++)
         {
@@ -314,6 +344,9 @@ internal sealed partial class RetrievalIndexing(
             return false;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Indexing note {NoteId} failed; it is retried later")]
+    private static partial void LogIndexingFailed(ILogger logger, Guid noteId, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Embedding note {NoteId} failed; it is retried later")]
     private static partial void LogEmbeddingFailed(ILogger logger, Guid noteId, Exception exception);
