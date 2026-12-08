@@ -23,6 +23,9 @@ RUN dotnet tool restore
 RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
     && dotnet ef migrations bundle --project src/Acme.Notes.Api --configuration Release --context AppDbContext \
        --target-runtime "$RID" --self-contained --output /app/efbundle
+RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
+    && dotnet ef migrations bundle --project src/Acme.Notes.Api --configuration Release --context AiDbContext \
+       --target-runtime "$RID" --self-contained --output /app/efbundle-ai
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrator
 COPY --from=bundle /app/efbundle* /app/
