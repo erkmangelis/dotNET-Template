@@ -319,6 +319,10 @@ and graded answers run against a real model), which belongs to the product, not 
 - A fake embedding must look like a real one. The first fake put each word on one dimension: sparse
   vectors with many exact duplicates, on which HNSW's approximate search missed the obvious nearest
   note once the table grew in CI. Dense pseudo-random vectors per word behave like real embeddings.
+- A loop that claims batch after batch in one scope keeps one `DbContext`, and EF Core returns the
+  copy it already tracks instead of the row it just read. A note claimed a second time came back
+  with its old change id, the check above thought it had changed, and the note sat leased for five
+  minutes. `Outbox.ClaimDueAsync` now forgets tracked copies of what it claims before loading them.
 - A new module context needs its own migration bundle in the Dockerfile; compose's migrator runs
   only the bundles that exist, and with no `efbundle-*` file at all its loop fails.
 - Ollama's container needs the models pulled once (`ollama pull`); compose and CI never do it, so
