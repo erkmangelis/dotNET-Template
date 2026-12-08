@@ -97,17 +97,23 @@ internal sealed class FakeEmbeddingGenerator : IEmbeddingGenerator<string, Embed
 
     private static float[] Vector(string text)
     {
+        // Each word gets a dense pseudo-random direction, seeded by its FNV-1a hash so it is the same
+        // in every run, and a text is the sum of its words: texts that share words point the same way.
+        // Dense, like a real model's embeddings: sparse vectors make HNSW's approximate search miss.
         var vector = new float[RetrievalDbContext.Dimensions];
         foreach (var word in text.ToLowerInvariant().Split([' ', '\n', '.', ',', '?', '!'], StringSplitOptions.RemoveEmptyEntries))
         {
-            // FNV-1a: the same word lands on the same number in every run.
             var hash = 2166136261u;
             foreach (var character in word)
             {
                 hash = (hash ^ character) * 16777619u;
             }
 
-            vector[hash % RetrievalDbContext.Dimensions] += 1;
+            var random = new Random((int)hash);
+            for (var index = 0; index < vector.Length; index++)
+            {
+                vector[index] += (float)(random.NextDouble() - 0.5);
+            }
         }
 
         // Never all zeros: cosine distance needs a direction.

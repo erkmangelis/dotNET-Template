@@ -264,7 +264,7 @@ on pgvector's iterative index scans for the transaction:
 ```csharp
 // src/MyProject.Api/Features/Ai/RetrievalEndpoints.cs (NoteRetrieval.FindAsync, trimmed)
 await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-await db.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.iterative_scan = strict_order", cancellationToken);
+await db.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.iterative_scan = strict_order; SET LOCAL hnsw.ef_search = 100", cancellationToken);
 var rows = await db.Chunks.Where(chunk => chunk.OwnerId == ownerId)
     .OrderBy(chunk => chunk.Embedding.CosineDistance(query)).Take(count)...
 ```
@@ -272,7 +272,8 @@ var rows = await db.Chunks.Where(chunk => chunk.OwnerId == ownerId)
 **Why.** HNSW is a graph of neighbours: fast, approximate, and it finds the nearest vectors first,
 then applies the `WHERE`. With many users, the 40 nearest chunks may all be someone else's, and the
 query returns nothing. Iterative scans (pgvector 0.8 and later) keep walking the graph until enough
-rows pass the filter. Without them, filtered vector search quietly returns too little.
+rows pass the filter. Without them, filtered vector search quietly returns too little. A wider
+search list (`ef_search` 100 instead of 40) costs a little time and finds the true nearest more often.
 
 **Alternatives.** IVFFlat (needs training on existing data, worse recall at small sizes); exact
 search without an index (perfect, and fine up to tens of thousands of chunks); partial indexes per
@@ -311,6 +312,11 @@ and graded answers run against a real model), which belongs to the product, not 
 - On a concurrency conflict, detach only the conflicting entries. Clearing the whole change tracker
   also forgot the other notes of the batch, which then stayed claimed for the lease time.
 - Microsoft.Extensions.AI 11.x needs the .NET 11 libraries; stay on 10.x with .NET 10.
+- A fake embedding must look like a real one. The first fake put each word on one dimension: sparse
+  vectors with many exact duplicates, on which HNSW's approximate search missed the obvious nearest
+  note once the table grew in CI. Dense pseudo-random vectors per word behave like real embeddings.
+- A new module context needs its own migration bundle in the Dockerfile; compose's migrator runs
+  only the bundles that exist, and with no `efbundle-*` file at all its loop fails.
 - Ollama's container needs the models pulled once (`ollama pull`); compose and CI never do it, so
   the acceptance test only checks that the AI module starts and reports its usage.
 

@@ -29,9 +29,10 @@ internal sealed class NoteRetrieval(RetrievalDbContext db, IEmbeddingGenerator<s
 
         // HNSW finds the nearest chunks first and filters after, so a filter that keeps few of them
         // (one user's notes among everyone's) could leave too few. Iterative scans (pgvector 0.8) keep
-        // searching the graph until enough rows pass the filter. SET LOCAL lasts until the transaction ends.
+        // searching the graph until enough rows pass the filter, and a wider search list (ef_search,
+        // 40 by default) finds the true nearest more often. SET LOCAL lasts until the transaction ends.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.iterative_scan = strict_order", cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.iterative_scan = strict_order; SET LOCAL hnsw.ef_search = 100", cancellationToken);
         var chunks = db.Chunks.AsNoTracking().Where(chunk => chunk.OrganizationId == organizationId && chunk.OwnerId == ownerId);
         var rows = await chunks
             .OrderBy(chunk => chunk.Embedding.CosineDistance(query))

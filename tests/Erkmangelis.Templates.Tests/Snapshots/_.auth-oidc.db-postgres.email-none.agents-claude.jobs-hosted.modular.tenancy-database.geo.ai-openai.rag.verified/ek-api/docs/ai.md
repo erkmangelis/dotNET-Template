@@ -98,7 +98,8 @@ question   -> embedding -> nearest chunks of the caller's notes (cosine, HNSW in
   before. Each chunk is embedded with its note's title.
 - **Only the caller's notes.** Every query filters chunks by owner and organization. The HNSW index
   finds nearest neighbours first and filters after, so each query turns on pgvector's iterative
-  scans (`hnsw.iterative_scan`) to keep searching until enough chunks pass the filter.
+  scans (`hnsw.iterative_scan`) to keep searching until enough chunks pass the filter, with a wider
+  search list (`hnsw.ef_search` 100) for better recall.
 - **Answers cite their sources.** `/v1/ai/ask` gives the model the nearest `Ai:Retrieval:Sources`
   chunks, numbered, and asks it to answer only from them and cite them like `[1]`. The response
   lists the sources, so a client can link them. With nothing to go on, it says so without a model
@@ -119,7 +120,8 @@ The integration tests replace the model with `FakeChatClient` (`tests/.../Ai/Fak
 under `AiSetup.ProviderKey`, so the real pipeline (limits, usage, telemetry) runs around a model
 that answers at once and says what the test expects. It repeats the prompt it got, which is how
 the tests check what reaches the model. A message with `[provider-down]` makes it fail.
-`FakeEmbeddingGenerator` gives texts that share words similar vectors.
+`FakeEmbeddingGenerator` gives each word a fixed dense vector and a text the sum of its words, so
+texts that share words are near each other.
 
 ## Going further
 
