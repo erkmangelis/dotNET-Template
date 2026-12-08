@@ -312,6 +312,10 @@ and graded answers run against a real model), which belongs to the product, not 
 - On a concurrency conflict, detach only the conflicting entries. Clearing the whole change tracker
   also forgot the other notes of the batch, which then stayed claimed for the lease time.
 - Microsoft.Extensions.AI 11.x needs the .NET 11 libraries; stay on 10.x with .NET 10.
+- A note can be deleted while its embeddings are being made. Writing its chunks then fails on the
+  foreign key, and one failure must not strand the rest of the claimed batch until the lease
+  expires. The loop locks the note's row (`FOR UPDATE`) and checks its change id before writing,
+  and a failure releases only that note.
 - A fake embedding must look like a real one. The first fake put each word on one dimension: sparse
   vectors with many exact duplicates, on which HNSW's approximate search missed the obvious nearest
   note once the table grew in CI. Dense pseudo-random vectors per word behave like real embeddings.
