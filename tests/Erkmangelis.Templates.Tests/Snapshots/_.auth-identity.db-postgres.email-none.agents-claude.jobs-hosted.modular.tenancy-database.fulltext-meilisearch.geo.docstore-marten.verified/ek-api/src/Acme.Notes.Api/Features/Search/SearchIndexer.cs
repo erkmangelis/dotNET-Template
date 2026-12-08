@@ -66,6 +66,15 @@ internal sealed class SearchProjection(SearchDbContext db, TimeProvider time)
             db.ChangeTracker.Clear();
             await UpsertAsync(entries, cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A row went while this ran: its record was deleted, so it must not come back. Start over
+            // with the others.
+            db.ChangeTracker.Clear();
+            var known = existing.Keys.ToList();
+            var stillThere = await db.Documents.Where(document => known.Contains(document.Id)).Select(document => document.Id).ToListAsync(cancellationToken);
+            await UpsertAsync([.. entries.Where(entry => !existing.ContainsKey(entry.Id) || stillThere.Contains(entry.Id))], cancellationToken);
+        }
     }
 
     /// <summary>

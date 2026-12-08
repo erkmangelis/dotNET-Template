@@ -196,9 +196,12 @@ internal sealed class RetrievalProjection(RetrievalDbContext db, TimeProvider ti
         }
         catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || DatabaseErrors.IsUniqueViolation(exception))
         {
-            // Another request wrote one of the rows first. Start over from what is there now.
+            // Another request wrote one of the rows first. Start over from what is there now, without
+            // the rows that went meanwhile: their notes were deleted and must not come back.
             db.ChangeTracker.Clear();
-            await UpsertAsync(entries, cancellationToken);
+            var known = existing.Keys.ToList();
+            var stillThere = await db.Sources.Where(source => known.Contains(source.Id)).Select(source => source.Id).ToListAsync(cancellationToken);
+            await UpsertAsync([.. entries.Where(entry => !existing.ContainsKey(entry.Id) || stillThere.Contains(entry.Id))], cancellationToken);
         }
     }
 
