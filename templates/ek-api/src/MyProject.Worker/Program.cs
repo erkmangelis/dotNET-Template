@@ -23,12 +23,21 @@ builder.Services.AddScoped<IIdempotencyStore, EfIdempotencyStore>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.TryAddSingleton<ICurrentActor, HttpCurrentActor>();
 #endif
-#if (UseAppEvents)
+#if (UseAppEvents && UseRag && UseSearch)
+// Jobs that change notes publish the change; here only search and retrieval listen (see Common/AppEvents.cs).
+#elif (UseAppEvents && UseRag)
+// Jobs that change notes publish the change; here only retrieval listens (see Common/AppEvents.cs).
+#elif (UseAppEvents)
 // Jobs that change notes publish the change; here only search listens (see Common/AppEvents.cs).
+#endif
+#if (UseAppEvents)
 builder.Services.AddScoped<AppEvents>();
 #endif
 #if (UseSearch)
 builder.Services.AddSearchIndexing();
+#endif
+#if (UseRag)
+builder.Services.AddRetrievalIndexing();
 #endif
 builder.Services.AddNotes();
 

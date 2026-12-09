@@ -56,6 +56,13 @@
 <!--#if (UseMarten) -->
     <PackageReference Include="Marten" />
 <!--#endif -->
+<!--#if (UseAi) -->
+    <PackageReference Include="Microsoft.Extensions.AI" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
+<!--#if (UseRag) -->
+    <PackageReference Include="Pgvector.EntityFrameworkCore" />
+<!--#endif -->
+<!--#endif -->
 <!--#if (UseMessaging) -->
     <PackageReference Include="WolverineFx.EntityFrameworkCore" />
 <!--#if (UsePostgres) -->

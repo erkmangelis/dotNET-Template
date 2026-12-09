@@ -1,0 +1,159 @@
+﻿# Tenancy
+
+The API serves many **organizations** (tenants). Every organization people create gets a **database of
+its own**; personal organizations share the main database. Every row an organization owns also
+carries its `OrganizationId`, and EF Core keeps the other organizations' rows out of every query, in
+whichever database it runs. The code is in `src/Acme.Notes.Api/Features/Tenancy`.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Organizations | `Organization.cs` | an organization, its members (`Membership`) and pending `Invitation`s |
+| Roles | `OrganizationRoles` | `owner`, `admin`, `member`, inside one organization; separate from the app-wide admin and auditor roles |
+| The request's organization | `TenantContext.cs` | `TenantResolution` picks it from the `X-Organization-Id` header, or the caller's personal organization |
+| The filter | `AppDbContext` | the `Tenant` query filter on every `ITenantOwned` entity |
+| Stamping | `AuditableEntityInterceptor` | fills `OrganizationId` on new rows and refuses rows of another organization |
+| Settings | `OrganizationSettings` | each organization's language, time zone and more, as `ITenantContext.Settings` |
+| Databases | `TenantDatabases.cs` | names, creates, migrates and routes to each organization's database |
+| Endpoints | `OrganizationEndpoints.cs` | `/v1/organizations`, `/v1/invitations/accept`, `/v1/admin/organizations` |
+
+## Working in an organization
+
+Every user gets a **personal organization** the first time a request needs one, so a single user
+never has to create one first. To work in another organization, name it:
+
+```http
+GET /v1/notes
+Authorization: Bearer <token>
+X-Organization-Id: 00000000-0000-0000-0000-000000000000
+```
+
+A caller who is not a member gets 403. A malformed header gets 400. `GET /v1/organizations` lists the
+caller's organizations with their role in each, so a client can offer a switcher.
+
+## Members and invitations
+
+| Request | Who may |
+| --- | --- |
+| `POST /v1/organizations` | anyone signed in; they become its owner |
+| `PUT /v1/organizations/{id}` (rename) | owners and admins |
+| `GET /v1/organizations/{id}/members` | members |
+| `PUT /v1/organizations/{id}/members/{userId}` (change role) | owners and admins; only owners give or take the owner role |
+| `DELETE /v1/organizations/{id}/members/{userId}` | owners and admins, or the member themselves to leave |
+| `POST /v1/organizations/{id}/invitations` | owners and admins |
+| `POST /v1/invitations/accept` | the account whose email the invitation was sent to |
+| `GET /v1/organizations/{id}/settings` | members |
+| `PUT /v1/organizations/{id}/settings` | owners and admins |
+
+An organization always keeps one owner: removing or demoting the last one answers 409. An
+invitation's token is returned once, and only its SHA-256 hash is stored. It works for 7 days, once,
+and only for a signed-in account with the invited email, so a forwarded or leaked token is useless to
+anyone else. With `--email smtp` the token is also emailed to the person invited.
+
+People outside an organization get 404 for its organization endpoints, so ids tell them nothing.
+
+## How the data stays apart
+
+- **Queries.** `AppDbContext` adds a named query filter, `Tenant`, to every entity that implements
+  `ITenantOwned`. It compares rows with the request's organization; with no organization named it
+  matches **nothing**, so code that forgets to name one reads no one's data rather than everyone's.
+- **Writes.** On save, a new tenant-owned row gets the current organization. A row of another
+  organization, or one moved to another organization, throws instead of saving.
+- **Cache.** Note cache keys include the organization, because the cache sits in front of the filter.
+- **Jobs.** A job has no request, so its arguments carry the organization id and it calls
+  `TenantContext.Enter` before it touches data (see `ImportNotesJob`).
+- **Files.** File records are tenant-owned, so another organization's files answer 404 like any row.
+- **Idempotency keys** belong to the caller within one organization.
+- **Cross-tenant work** (cleanup, purges, platform admin lists) turns the filter off by name,
+  `IgnoreQueryFilters([TenantFilter.Name])`, so each place that crosses tenants is easy to find.
+
+`TenantIsolationTests` proves each of these with the same user in two organizations, because owner
+checks alone would let that user through.
+
+## Add a tenant-owned feature
+
+1. Implement `ITenantOwned` on the entity. The filter and the stamping apply on their own;
+   `Every_tenant_owned_entity_has_the_tenant_filter` fails if one is missed.
+2. Start the organization's index columns with `OrganizationId`: every query filters by it.
+3. Call `RequireOrganization()` on the endpoints' group.
+4. Carry the organization id in job arguments and in cache keys.
+5. Add a test like those in `TenantIsolationTests`.
+
+## Settings
+
+Each organization has its own settings, in the `OrganizationSettings` table (one row, made the first
+time an owner or admin saves them; until then every setting has its default):
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `language` | the app's (`Localization:DefaultLanguage`) | the language of responses to requests that send no `Accept-Language`; one of `Localization:Languages`. A caller's own `Accept-Language` always wins |
+| `timeZone` | UTC | an IANA zone such as `Europe/Istanbul`, for clients and for dates you render for the organization (emails, exports) |
+
+`TenantResolution` reads them with the membership, once per request, and hands them to code as
+`ITenantContext.Settings`. A job has no request, so it gets the defaults: read them with
+`OrganizationDirectory.SettingsAsync` when a job needs them. To add a setting, add it to
+`OrganizationSettings`, `TenantSettings` and the settings request and response, then add a migration.
+
+Feature flags can also differ by organization without a setting: the request's organization is the
+targeting group `organization:<id>`, so a flag can be on for named organizations only:
+
+```json
+"FeatureManagement": {
+  "NoteExport": {
+    "EnabledFor": [
+      { "Name": "Microsoft.Targeting", "Parameters": { "Audience": { "Groups": [ { "Name": "organization:00000000-0000-0000-0000-000000000000", "RolloutPercentage": 100 } ] } } }
+    ]
+  }
+}
+```
+
+## A database per organization
+
+`POST /v1/organizations` makes the new organization's database before the organization itself, and
+applies every migration to it. Personal organizations stay in the main database, so a sign-up costs
+no database; an organization someone creates, typically a customer, gets its own.
+
+| Database | Holds |
+| --- | --- |
+| Main (`ConnectionStrings:Default`) | accounts, roles, API keys, organizations, memberships, invitations, settings, support sessions, background jobs, and the data of personal organizations |
+| An organization's own | its notes, files, audit history and idempotency records |
+
+Each organization's database has every migration the main one has, so a new tenant-owned table
+needs nothing special; the tables it does not use just stay empty. It is named after the main
+database and the organization's id (`<main database>_<id without dashes>`).
+It lives on the server of `ConnectionStrings:Tenants` when you set it, or else of the main database.
+The database user needs the right to create databases.
+
+**Routing.** No code picks a database. `TenantConnectionInterceptor` sends each `AppDbContext`
+connection to the database of the organization its scope works for: until `TenantContext.Enter`
+runs, that is the main database, where the organization, its membership and its settings are looked
+up; from then on it is the organization's. A request names its organization in `TenantResolution`
+and a job calls `TenantContext.Enter`, exactly as with one shared database. So read what lives in the
+main database before entering an organization, or in a scope of its own.
+
+**Migrations.** With `Database:MigrateOnStartup` on, the app migrates the main database and then
+every organization's. In production, where the migration bundle runs instead, run it on the main
+database, then call `POST /v1/admin/organizations/databases/migrate` (permission
+`organizations.databases.manage`). `GET /v1/admin/organizations/databases` lists every
+organization's database with its applied and pending migrations. Migrations run one database after
+another; with hundreds of organizations, move this to a deployment job.
+
+**Work across organizations.** The note purge and file cleanup run once per database through
+`TenantDatabases.ForEachDatabaseAsync`, and the orphan sweep only deletes an object no database has a
+record of. `GET /v1/admin/notes` lists one database's notes: the main one, or with `organizationId`,
+that organization's. The audit history of an organization with its own database is in that database.
+
+**Backups.** Each database is backed up and restored on its own: that is the point of the model.
+`scripts/backup.sh` covers the main database; add one line per organization's database, or back up
+the whole server.
+
+## Support sessions
+
+Accounts live in your OpenID Connect provider, so acting as a user is the provider's job: Keycloak
+and Entra ID both offer impersonation or token exchange with an `act` claim. This API has no
+support session endpoints of its own.
+
+## Running organizations
+
+Owners and admins read their organization's audit history, owners export or delete it, and platform
+admins suspend organizations or ask for their deletion, which a second admin approves. All of it is
+in [compliance.md](compliance.md).

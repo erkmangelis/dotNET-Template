@@ -74,6 +74,16 @@ RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")"
     && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context ReadingsDbContext \
        --target-runtime "$RID" --self-contained --output /app/efbundle-readings
 #endif
+#if (UseAi)
+RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
+    && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context AiDbContext \
+       --target-runtime "$RID" --self-contained --output /app/efbundle-ai
+#endif
+#if (UseRag)
+RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
+    && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context RetrievalDbContext \
+       --target-runtime "$RID" --self-contained --output /app/efbundle-retrieval
+#endif
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrator
 #if (UseModuleContexts)

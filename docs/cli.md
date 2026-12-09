@@ -51,6 +51,7 @@ Running that command gives the same files (CI checks this for every preset). Oth
 | `realtime` | Live updates and notifications for signed-in users | `--auth identity --db postgres --jobs hosted --realtime --notifications --cache memory` |
 | `service` | One independently deployed service among several | `--architecture layered --auth oidc --db postgres --messaging rabbitmq --cache redis --monitoring --aspire` |
 | `telemetry` | Devices that report where they are and what they measure | `--auth identity --db postgres --jobs hosted --fulltext postgres --geo --timeseries --cache memory --monitoring` |
+| `assistant` | An app with an AI assistant over its users' own notes | `--auth identity --db postgres --jobs hosted --fulltext postgres --ai ollama --rag --cache memory` |
 
 `ek list` prints the options, rules and presets. Presets live in
 [catalog/presets.json](../catalog/presets.json); options given next to a preset win over its values.
@@ -99,6 +100,9 @@ error: This combination is not supported:
 | `geo-needs-postgres` | `--geo` | `--db postgres`, set for you if you chose none |
 | `timeseries-needs-postgres` | `--timeseries` | `--db postgres`, set for you if you chose none |
 | `docstore-needs-postgres` | `--docstore marten` | `--db postgres`, set for you if you chose none |
+| `ai-needs-database` | `--ai openai\|ollama` | a database; PostgreSQL if you chose none |
+| `rag-needs-ai` | `--rag` | `--ai openai\|ollama`; Ollama if you chose none |
+| `rag-needs-postgres` | `--rag` | `--db postgres`, set for you if you chose none |
 
 Plain `dotnet new` applies the same rules through the template's computed symbols but cannot reject
 anything: `dotnet new ek-api --auth identity --db none` quietly generates PostgreSQL. Tests check

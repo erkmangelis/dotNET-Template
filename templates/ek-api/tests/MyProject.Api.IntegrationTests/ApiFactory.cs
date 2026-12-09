@@ -18,17 +18,20 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 #endif
 using Microsoft.AspNetCore.Mvc.Testing;
-#if (UseAuth || UseJobs || UseWebhooks || UseMessaging || UseMeilisearch)
+#if (UseAuth || UseJobs || UseWebhooks || UseMessaging || UseMeilisearch || UseAi)
 using Microsoft.AspNetCore.TestHost;
 #endif
 #if (UseSqlite)
 using Microsoft.Data.Sqlite;
 #endif
+#if (UseAi)
+using Microsoft.Extensions.AI;
+#endif
 using Microsoft.Extensions.DependencyInjection;
 #if (UseHangfire)
 using Microsoft.Extensions.DependencyInjection.Extensions;
 #endif
-#if (UseWebhooks || UseNotifications || UseMeilisearch)
+#if (UseWebhooks || UseNotifications || UseMeilisearch || UseRag)
 using Microsoft.Extensions.Hosting;
 #endif
 using Microsoft.Extensions.Logging;
@@ -71,8 +74,16 @@ namespace MyProject.Api.IntegrationTests;
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
 #if (UsePostgres)
-#if (UseGeo && UseTimeseries)
+#if ((UseGeo && UseTimeseries) || (UseRag && UseGeo) || (UseRag && UseTimeseries))
+#if (UseGeo && UseTimeseries && UseRag)
+    // The same image compose runs: PostgreSQL with TimescaleDB, PostGIS and pgvector.
+#elif (UseGeo && UseTimeseries)
     // The same image compose runs: PostgreSQL with TimescaleDB and PostGIS.
+#elif (UseTimeseries)
+    // The same image compose runs: PostgreSQL with TimescaleDB and pgvector.
+#else
+    // The same image compose runs: PostgreSQL with PostGIS and pgvector.
+#endif
     private const string PostgresImage = "timescale/timescaledb-ha:pg18-ts2.26";
 #elif (UseTimeseries)
     // The same image compose runs: PostgreSQL with the Apache-2 edition of TimescaleDB.
@@ -80,6 +91,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #elif (UseGeo)
     // The same image compose runs: PostgreSQL with PostGIS.
     private const string PostgresImage = "postgis/postgis:18-3.7-alpine";
+#elif (UseRag)
+    // The same image compose runs: PostgreSQL with pgvector.
+    private const string PostgresImage = "pgvector/pgvector:1.0.0-pg18";
 #else
     private const string PostgresImage = "postgres:18-alpine";
 #endif
@@ -177,7 +191,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeProviderApi BillingApi { get; } = new();
 
 #endif
-#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch || UseRag)
     // Set once this app is up. Apps that tests start from it (WithWebHostBuilder) then run no
     // background workers of their own (see WithoutDeliveryLoops and Jobs:RunServer), so they never
     // claim this app's work and stop in the middle of it, leaving it leased until the claim expires.
@@ -210,7 +224,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Starts the host, which applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch || UseRag)
         _started = true;
 #endif
     }
@@ -255,7 +269,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Starts the host, which creates the file and applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch || UseRag)
         _started = true;
 #endif
     }
@@ -264,7 +278,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         // Starts the host, which creates the file and applies the migrations.
         _ = Server;
-#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch)
+#if (UseHangfire || UseWebhooks || UseNotifications || UseMessaging || UseMeilisearch || UseRag)
         _started = true;
 #endif
         return ValueTask.CompletedTask;
@@ -407,6 +421,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Billing:DefaultPlan", BillingTests.UnlimitedPlan);
         builder.UseSetting($"Billing:Plans:{BillingTests.UnlimitedPlan}:Name", "Unlimited");
         builder.UseSetting($"Billing:Plans:{BillingTests.UnlimitedPlan}:Features:0", PlanFeatures.NoteExport);
+#if (UseAi)
+        builder.UseSetting($"Billing:Plans:{BillingTests.UnlimitedPlan}:Features:1", PlanFeatures.Ai);
+#endif
         builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Name", "Tiny");
         builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Limits:{Meters.Notes}", "2");
         builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Limits:{Meters.Members}", "2");
@@ -422,8 +439,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Billing:Iyzico:BaseUrl", "https://sandbox-api.iyzipay.com");
         builder.UseSetting("Billing:Plans:pro:IyzicoPricingPlanReferenceCode", IyzicoBillingTests.ProPlanReference);
 #endif
+#if (UseOpenAi)
+        builder.UseSetting("Ai:Key", "test-key");
+#endif
+#if (UseAi)
+        // The fake model's price, so tests see costs: a millionth of the currency per input token, two per output token.
+        builder.UseSetting($"Ai:Prices:{FakeChatClient.Model}:InputPerMillion", "1");
+        builder.UseSetting($"Ai:Prices:{FakeChatClient.Model}:OutputPerMillion", "2");
+#endif
+#if (UseRag)
+        builder.UseSetting($"Ai:Prices:{FakeEmbeddingGenerator.Model}:InputPerMillion", "1");
+        builder.UseSetting("Ai:Retrieval:IndexIntervalSeconds", "1");
+#endif
         builder.ConfigureLogging(logging => logging.AddFakeLogging());
-#if (UseAuth || UseJobs || UseWebhooks || UseMessaging || UseMeilisearch)
+#if (UseAuth || UseJobs || UseWebhooks || UseMessaging || UseMeilisearch || UseAi)
         builder.ConfigureTestServices(services =>
         {
 #if (UseMessaging)
@@ -445,6 +474,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 });
             }
 #endif
+#if (UseAi)
+            // The model: a fake that answers at once and knows what it says (Ai/FakeAi.cs).
+            services.AddKeyedSingleton<IChatClient>(AiSetup.ProviderKey, new FakeChatClient());
+#endif
+#if (UseRag)
+            services.AddKeyedSingleton<IEmbeddingGenerator<string, Embedding<float>>>(AiSetup.ProviderKey, new FakeEmbeddingGenerator());
+#endif
 #if (UseJobs)
             services.AddScoped<FlakyJob>();
 #endif
@@ -454,7 +490,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #if (UseHangfire)
             WithoutHangfireLogs(services);
 #endif
-#if (UseWebhooks || UseNotifications || UseMeilisearch)
+#if (UseWebhooks || UseNotifications || UseMeilisearch || UseRag)
             if (_started)
             {
                 WithoutDeliveryLoops(services);
@@ -498,7 +534,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 #endif
-#if (UseWebhooks || UseNotifications || UseMeilisearch)
+#if (UseWebhooks || UseNotifications || UseMeilisearch || UseRag)
 
     /// <summary>Removes the loops that claim outbox rows, for apps a test starts next to the shared one.</summary>
     private static void WithoutDeliveryLoops(IServiceCollection services)
@@ -514,6 +550,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #endif
 #if (UseMeilisearch)
             typeof(MeilisearchSyncLoop),
+#endif
+#if (UseRag)
+            typeof(RetrievalIndexLoop),
+            typeof(RetrievalStartup),
 #endif
         ];
         foreach (var loop in services.Where(service => service.ServiceType == typeof(IHostedService) && loops.Contains(service.ImplementationType)).ToList())

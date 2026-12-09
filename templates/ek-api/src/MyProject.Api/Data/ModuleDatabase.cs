@@ -32,7 +32,7 @@ internal abstract class ModuleDbContextFactory<TContext>(string historyTable, Fu
         create(new DbContextOptionsBuilder<TContext>().UseAppDatabase(AppDbContextFactory.ConnectionString, historyTable).Options);
 }
 
-#if (UseNotifications || UseWebhooks || UseMeilisearch)
+#if (UseNotifications || UseWebhooks || UseMeilisearch || UseRag)
 internal enum OutboxStatus
 {
     /// <summary>Waiting for its next attempt at <see cref="IOutboxItem.NextAttemptAt"/>.</summary>
@@ -95,7 +95,20 @@ internal static class Outbox
             }
         }
 
-        return claimed.Count == 0 ? [] : await items.Where(item => claimed.Contains(item.Id)).ToListAsync(cancellationToken);
+        if (claimed.Count == 0)
+        {
+            return [];
+        }
+
+        // A context that claimed before (a loop that runs batch after batch) may still track an item
+        // as it was then. A query returns that copy rather than the row, so its change id or status
+        // could be stale: forget it and read the row as it is now.
+        foreach (var stale in items.Local.Where(item => claimed.Contains(item.Id)).ToList())
+        {
+            items.Entry(stale).State = EntityState.Detached;
+        }
+
+        return await items.Where(item => claimed.Contains(item.Id)).ToListAsync(cancellationToken);
     }
 
     public static void Succeeded(IOutboxItem item)

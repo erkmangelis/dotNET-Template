@@ -77,6 +77,17 @@ template with these options:
 <!--#if (UseMarten) -->
 - Documents: checklists stored as JSON documents with Marten (`src/MyProject.Api/Features/Checklists`).
 <!--#endif -->
+<!--#if (UseOllama) -->
+- AI: Microsoft.Extensions.AI over Ollama's OpenAI-compatible API, with usage limits and costs
+  recorded per call (`src/MyProject.Api/Features/Ai`).
+<!--#elif (UseOpenAi) -->
+- AI: Microsoft.Extensions.AI over an OpenAI-compatible API, with usage limits and costs recorded
+  per call (`src/MyProject.Api/Features/Ai`).
+<!--#endif -->
+<!--#if (UseRag) -->
+- Retrieval: note chunks embedded into pgvector by a background loop, for similar notes and
+  answers grounded in the caller's notes (`src/MyProject.Api/Features/Ai/Retrieval*.cs`).
+<!--#endif -->
 <!--#if (UseMonitoring) -->
 - Monitoring: Prometheus scrapes `/metrics` on port 9464; the `monitoring` compose profile adds
   Grafana, Tempo, Loki and alert rules (`monitoring/`).
@@ -210,6 +221,21 @@ Never edit a migration that has been merged.
   stays in EF Core tables. Get sessions from DI (`IDocumentSession`, `IQuerySession`), which are
   opened for the caller's organization where there is one; never open one with another tenant id.
   See `docs/document-store.md`.
+<!--#endif -->
+<!--#if (UseAi) -->
+- Call models only through the injected `IChatClient` (and `IEmbeddingGenerator`), never a
+  provider's SDK: the pipeline checks the limits and records usage and cost for every call. Name a
+  new kind of call in `AiOperations` and set it on `AiCaller`; background work names its owner with
+  `AiCaller.Use`. Answer `AiLimitExceededException` and provider failures through `AiProblems`.
+- Text from users goes to the model fenced with `Prompts.Data`, after the app's instructions, and
+  callers never send system messages. Treat model output as untrusted text: never execute it, never
+  give the model tools or data the caller may not use. See `docs/ai.md`.
+<!--#endif -->
+<!--#if (UseRag) -->
+- Retrieval reads only the retrieval tables, fed by `RetrievalIndexer` from `AppEvents`; embedding
+  runs in `RetrievalIndexLoop`, never in a request. Every retrieval query filters by owner and
+  organization. Embeddings have `RetrievalDbContext.Dimensions` numbers; changing the embedding
+  model needs a migration if that changes, and a rebuild of the index either way.
 <!--#endif -->
 <!--#if (UseDocuments) -->
 - Exports go through `Spreadsheets` so formula cells are defused; PDFs through `PdfReports`.

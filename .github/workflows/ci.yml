@@ -40,7 +40,7 @@ jobs:
         run: dotnet run --project src/Erkmangelis.Ek -c Release --no-build -- matrix --github >> "$GITHUB_OUTPUT"
       - name: Pack released versions for the update tests
         run: |
-          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0; do
+          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0; do
             git worktree add "$RUNNER_TEMP/v$version" "v$version"
             dotnet pack "$RUNNER_TEMP/v$version/Erkmangelis.Templates.csproj" -c Release -o released
           done
@@ -59,7 +59,7 @@ jobs:
     # Every preset, plus combinations that cover every pair of option values that can occur
     # together, computed from catalog/ by `ek matrix`. Anything the catalog's rules accept is
     # supported; the rules reject the rest with a reason.
-    name: Acceptance (${{ matrix.name }}, architecture ${{ matrix.architecture }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, email ${{ matrix.email }}, jobs ${{ matrix.jobs }}, storage ${{ matrix.storage }}, documents ${{ matrix.documents }}, realtime ${{ matrix.realtime }}, notifications ${{ matrix.notifications }}, webhooks ${{ matrix.webhooks }}, messaging ${{ matrix.messaging }}, tenancy ${{ matrix.tenancy }}, billing ${{ matrix.billing }}, fulltext ${{ matrix.fulltext }}, geo ${{ matrix.geo }}, timeseries ${{ matrix.timeseries }}, docstore ${{ matrix.docstore }}, cache ${{ matrix.cache }}, monitoring ${{ matrix.monitoring }}, worker ${{ matrix.worker }}, aspire ${{ matrix.aspire }}, agents ${{ matrix.agents }})
+    name: Acceptance (${{ matrix.name }}, architecture ${{ matrix.architecture }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, email ${{ matrix.email }}, jobs ${{ matrix.jobs }}, storage ${{ matrix.storage }}, documents ${{ matrix.documents }}, realtime ${{ matrix.realtime }}, notifications ${{ matrix.notifications }}, webhooks ${{ matrix.webhooks }}, messaging ${{ matrix.messaging }}, tenancy ${{ matrix.tenancy }}, billing ${{ matrix.billing }}, fulltext ${{ matrix.fulltext }}, geo ${{ matrix.geo }}, timeseries ${{ matrix.timeseries }}, docstore ${{ matrix.docstore }}, ai ${{ matrix.ai }}, rag ${{ matrix.rag }}, cache ${{ matrix.cache }}, monitoring ${{ matrix.monitoring }}, worker ${{ matrix.worker }}, aspire ${{ matrix.aspire }}, agents ${{ matrix.agents }})
     needs: pack
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -81,7 +81,7 @@ jobs:
           scripts/acceptance.sh
           --package "$(ls artifacts/Erkmangelis.Templates.*.nupkg)"
           --architecture ${{ matrix.architecture }} --auth ${{ matrix.auth }} --db ${{ matrix.db }} --email ${{ matrix.email }} --jobs ${{ matrix.jobs }}
-          --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --agents ${{ matrix.agents }}
+          --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --ai ${{ matrix.ai }} --rag ${{ matrix.rag }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --agents ${{ matrix.agents }}
           --compose
 
   update:
@@ -108,6 +108,7 @@ jobs:
           - { from: 0.11.0, architecture: modular, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: none, documents: false, realtime: false, notifications: false, webhooks: true, messaging: none, tenancy: database, billing: none, cache: none, monitoring: false, worker: false, aspire: false, agents: claude }
           - { from: 0.12.0, architecture: compact, auth: oidc, db: postgres, email: none, jobs: hosted, storage: s3, documents: false, realtime: false, notifications: true, webhooks: false, messaging: none, tenancy: shared, billing: plans, cache: none, monitoring: false, worker: false, aspire: false, agents: claude }
           - { from: 0.13.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: none, documents: false, realtime: false, notifications: true, webhooks: true, messaging: none, tenancy: shared, billing: stripe, cache: none, monitoring: false, worker: false, aspire: false, agents: claude }
+          - { from: 0.14.0, architecture: compact, auth: identity, db: postgres, email: none, jobs: hosted, storage: none, documents: false, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: none, billing: none, cache: memory, monitoring: false, worker: false, aspire: false, agents: claude }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5

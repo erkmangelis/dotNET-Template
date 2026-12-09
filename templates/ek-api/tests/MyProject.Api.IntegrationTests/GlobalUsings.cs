@@ -5,6 +5,9 @@ global using MyProject.Api.Common;
 #if (UseDatabase)
 global using MyProject.Api.Data;
 #endif
+#if (UseAi)
+global using MyProject.Api.Features.Ai;
+#endif
 #if (UseAuth)
 global using MyProject.Api.Features.ApiKeys;
 #endif
@@ -66,6 +69,9 @@ global using MyProject.Api.Infrastructure.Jobs;
 #endif
 #if (UseStorage)
 global using MyProject.Api.Infrastructure.Storage;
+#endif
+#if (UseAi)
+global using MyProject.Api.IntegrationTests.Ai;
 #endif
 #if (UseBilling)
 global using MyProject.Api.IntegrationTests.Billing;

@@ -2,7 +2,7 @@
   "specVersion": 1,
   "template": "Erkmangelis.Templates.Api",
   "package": "Erkmangelis.Templates",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "name": "Acme.Notes",
   "options": {
     "architecture": "modular",
@@ -22,6 +22,8 @@
     "geo": false,
     "timeseries": false,
     "docstore": "none",
+    "ai": "none",
+    "rag": false,
     "cache": "none",
     "monitoring": false,
     "worker": false,

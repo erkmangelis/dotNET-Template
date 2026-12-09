@@ -25,12 +25,12 @@
 #       --email none|smtp --jobs none|hosted|hangfire --storage none|s3 --documents false|true \
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
-#       --docstore none|marten --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
+#       --docstore none|marten --ai none|openai|ollama --rag false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
 #       --agents none|shared|claude [--package path/to/Erkmangelis.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Erkmangelis.Templates.*.nupkg]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -50,6 +50,8 @@ while [[ $# -gt 0 ]]; do
     --geo) GEO="$2"; shift 2 ;;
     --timeseries) TIMESERIES="$2"; shift 2 ;;
     --docstore) DOCSTORE="$2"; shift 2 ;;
+    --ai) AI="$2"; shift 2 ;;
+    --rag) RAG="$2"; shift 2 ;;
     --cache) CACHE="$2"; shift 2 ;;
     --monitoring) MONITORING="$2"; shift 2 ;;
     --worker) WORKER="$2"; shift 2 ;;
@@ -69,8 +71,10 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
+# Retrieval needs models, so --rag true means Ollama when --ai is none.
+if [[ "$RAG" == true && "$AI" == none ]]; then AI=ollama; fi
 # Notifications belong to users, so --notifications true means local accounts when --auth is none.
 if [[ "$NOTIFICATIONS" == true && "$AUTH" == none ]]; then AUTH=identity; fi
 # Plans belong to organizations, so --billing means --tenancy shared when --tenancy is none.
@@ -87,6 +91,8 @@ if [[ "$DB" == none && ( "$AUTH" != none || "$JOBS" == hangfire || "$STORAGE" ==
 # Search, places, readings and checklists keep their data in the database too; all but Meilisearch
 # need PostgreSQL itself, so the catalog only pairs them with --db postgres or none.
 if [[ "$DB" == none && ( "$FULLTEXT" != none || "$GEO" == true || "$TIMESERIES" == true || "$DOCSTORE" != none ) ]]; then EFFECTIVE_DB=postgres; fi
+# AI usage is recorded in the database, and retrieval's embeddings live in PostgreSQL with pgvector.
+if [[ "$DB" == none && ( "$AI" != none || "$RAG" == true ) ]]; then EFFECTIVE_DB=postgres; fi
 ACCOUNTS=false; [[ "$AUTH" == identity || "$AUTH" == external ]] && ACCOUNTS=true
 
 cleanup() {
@@ -120,7 +126,7 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
     if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
@@ -168,8 +174,9 @@ if [[ "$EFFECTIVE_DB" != sqlite ]]; then
 fi
 if [[ "$AUTH" == none ]]; then
   # The follow-up saga uses Wolverine's [SagaIdentityFrom], which has nothing to do with sign-in.
-  # The search table has one shape whatever the options, so its rows always have an (empty) owner.
-  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none" ':!**/NoteFollowUp.cs' ':!**/Features/Search/**'
+  # The search, AI usage and retrieval tables have one shape whatever the options, so their rows
+  # always have an (empty) owner; the OpenAI client's key type is ApiKeyCredential.
+  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none" ':!**/NoteFollowUp.cs' ':!**/Features/Search/**' ':!**/Ai/**'
   [[ ! -e src/$NAME.Api/Features/Auth && ! -e src/$NAME.Api/Features/ApiKeys ]] || fail "auth folders left with --auth none"
 fi
 if [[ "$ACCOUNTS" == false ]]; then
@@ -201,7 +208,8 @@ if [[ "$DOCUMENTS" == false ]]; then
   [[ ! -e src/$NAME.Api/Infrastructure/Documents && ! -e docs/documents.md ]] || fail "document folders left with --documents false"
 fi
 if [[ "$REALTIME" == false ]]; then
-  leftover 'SignalR|ServerSentEvents|IRealtimePublisher|/v1/realtime' "real-time code or settings left with --realtime false"
+  # AI streams its answers as server-sent events whatever --realtime is.
+  leftover 'SignalR|ServerSentEvents|IRealtimePublisher|/v1/realtime' "real-time code or settings left with --realtime false" ':!**/Ai/**' ':!docs/ai.md'
   [[ ! -e src/$NAME.Api/Features/Realtime && ! -e docs/realtime.md ]] || fail "real-time folders left with --realtime false"
 fi
 if [[ "$NOTIFICATIONS" == false ]]; then
@@ -218,14 +226,14 @@ if [[ "$WEBHOOKS" == false ]]; then
   fi
   [[ ! -e src/$NAME.Api/Features/Webhooks && ! -e docs/webhooks.md ]] || fail "webhook folders left with --webhooks false"
 fi
-if [[ "$REALTIME" == false && "$WEBHOOKS" == false && "$FULLTEXT" == none ]]; then
-  leftover 'IAppEventSink|AppEvents' "app event code left without real-time, webhooks or search"
+if [[ "$REALTIME" == false && "$WEBHOOKS" == false && "$FULLTEXT" == none && "$RAG" == false ]]; then
+  leftover 'IAppEventSink|AppEvents' "app event code left without real-time, webhooks, search or retrieval"
 fi
-if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$FULLTEXT" != meilisearch ]]; then
-  leftover 'IOutboxItem' "outbox code left without notifications, webhooks or Meilisearch"
+if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$FULLTEXT" != meilisearch && "$RAG" == false ]]; then
+  leftover 'IOutboxItem' "outbox code left without notifications, webhooks, Meilisearch or retrieval"
 fi
-if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$BILLING" == none && "$FULLTEXT" == none && "$GEO" == false && "$TIMESERIES" == false ]]; then
-  leftover 'ModuleDatabase|efbundle-' "module database code left without notifications, webhooks, billing, search, places or readings"
+if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$BILLING" == none && "$FULLTEXT" == none && "$GEO" == false && "$TIMESERIES" == false && "$AI" == none ]]; then
+  leftover 'ModuleDatabase|efbundle-' "module database code left without notifications, webhooks, billing, search, places, readings or AI"
 fi
 case "$ARCHITECTURE" in
   compact)
@@ -243,8 +251,9 @@ if [[ "$MESSAGING" == none ]]; then
   [[ ! -e docs/messaging.md ]] || fail "messaging guide left with --messaging none"
 fi
 if [[ "$TENANCY" == none ]]; then
-  # The search table has one shape whatever the options, so its rows always have an (empty) organization.
-  leftover 'ITenantOwned|TenantFilter|TenantContext|OrganizationDirectory|X-Organization-Id|/v1/organizations|OrganizationId' "tenancy code or settings left with --tenancy none" ':!**/Features/Search/**'
+  # The search, AI usage and retrieval tables have one shape whatever the options, so their rows
+  # always have an (empty) organization.
+  leftover 'ITenantOwned|TenantFilter|TenantContext|OrganizationDirectory|X-Organization-Id|/v1/organizations|OrganizationId' "tenancy code or settings left with --tenancy none" ':!**/Features/Search/**' ':!**/Ai/**'
   [[ ! -e src/$NAME.Api/Features/Tenancy && ! -e docs/tenancy.md ]] || fail "tenancy folders left with --tenancy none"
   leftover 'DataExport|DataDeletion|ApprovalWorkflow|IApprovalAction|"Compliance"|Compliance__|approvals\.decide|organizations\.manage' "compliance or approval code left with --tenancy none"
   [[ ! -e src/$NAME.Api/Features/Compliance && ! -e src/$NAME.Api/Features/Approvals && ! -e docs/compliance.md ]] || fail "compliance folders left with --tenancy none"
@@ -277,13 +286,32 @@ if [[ "$GEO" == false ]]; then
   leftover 'NetTopologySuite|postgis|PlacesDbContext|/v1/places' "geospatial code or settings left with --geo false"
   [[ ! -e src/$NAME.Api/Features/Places && ! -e docs/geospatial.md ]] || fail "geospatial folders left with --geo false"
 fi
-if [[ "$TIMESERIES" == false ]]; then
+if [[ "$TIMESERIES" == false && "$RAG" == true && "$GEO" == true ]]; then
+  # No official image has both PostGIS and pgvector, so places with retrieval run TimescaleDB's image,
+  # which has both, without using TimescaleDB itself.
+  leftover 'timescale' "time-series code or settings left with --timeseries false" ':!compose.yaml' ':!**/AppHost.cs' ':!**/ApiFactory.cs'
+  leftover 'ReadingsDbContext|time_bucket|/v1/readings' "time-series code or settings left with --timeseries false"
+elif [[ "$TIMESERIES" == false ]]; then
   leftover 'timescale|ReadingsDbContext|time_bucket|/v1/readings' "time-series code or settings left with --timeseries false"
   [[ ! -e src/$NAME.Api/Features/Readings && ! -e docs/time-series.md ]] || fail "time-series folders left with --timeseries false"
 fi
 if [[ "$DOCSTORE" == none ]]; then
   leftover 'Marten|/v1/checklists' "document store code or settings left with --docstore none"
   [[ ! -e src/$NAME.Api/Features/Checklists && ! -e docs/document-store.md ]] || fail "document store folders left with --docstore none"
+fi
+if [[ "$AI" == none ]]; then
+  leftover 'Microsoft\.Extensions\.AI|IChatClient|AiDbContext|/v1/ai|"Ai":|Ai__|ai\.manage|AI_KEY' "AI code or settings left with --ai none"
+  [[ ! -e src/$NAME.Api/Features/Ai && ! -e docs/ai.md ]] || fail "AI folders left with --ai none"
+fi
+if [[ "$AI" != ollama ]]; then
+  # The OpenAI guide names Ollama as one more OpenAI-compatible service.
+  leftover 'ollama|phi4|nomic-embed' "Ollama code or settings left with --ai $AI" ':!docs/ai.md'
+fi
+if [[ "$AI" != openai ]]; then
+  leftover 'AI_KEY|api\.openai\.com|gpt-5|text-embedding-3' "OpenAI settings left with --ai $AI"
+fi
+if [[ "$RAG" == false ]]; then
+  leftover 'Pgvector|pgvector|RetrievalDbContext|EmbeddingModel|/notes/similar|/ai/ask' "retrieval code or settings left with --rag false"
 fi
 if [[ "$CACHE" == none ]]; then
   leftover 'HybridCache|NoteCache|OutputCach|CacheOutput|Caching:|Valkey|CACHE_PASSWORD' "caching code or settings left with --cache none"
@@ -318,6 +346,7 @@ grep -q "\"architecture\": \"$ARCHITECTURE\"" template-origin.json && grep -q "\
   && grep -q "\"billing\": \"$BILLING\"" template-origin.json \
   && grep -q "\"fulltext\": \"$FULLTEXT\"" template-origin.json && grep -q "\"geo\": $GEO" template-origin.json \
   && grep -q "\"timeseries\": $TIMESERIES" template-origin.json && grep -q "\"docstore\": \"$DOCSTORE\"" template-origin.json \
+  && grep -q "\"ai\": \"$AI\"" template-origin.json && grep -q "\"rag\": $RAG" template-origin.json \
   && grep -q "\"cache\": \"$CACHE\"" template-origin.json && grep -q "\"monitoring\": $MONITORING" template-origin.json \
   && grep -q "\"worker\": $WORKER" template-origin.json && grep -q "\"aspire\": $ASPIRE" template-origin.json \
   || fail "template-origin.json does not record the options"
@@ -427,6 +456,10 @@ if [[ "$COMPOSE" == true ]]; then
   if [[ "$FULLTEXT" == meilisearch ]]; then
     echo "MEILI_MASTER_KEY=$(openssl rand -hex 24)" >> .env
   fi
+  if [[ "$AI" == openai ]]; then
+    # Never called here: the checks below make no model call.
+    echo "AI_KEY=acceptance-$(openssl rand -hex 12)" >> .env
+  fi
   PROFILES=()
   if [[ "$EMAIL" == smtp ]]; then
     printf 'EMAIL_FROM=noreply@example.com\nSMTP_HOST=mailpit\nSMTP_PORT=1025\nSMTP_SECURITY=None\n' >> .env
@@ -532,6 +565,13 @@ if [[ "$COMPOSE" == true ]]; then
     curl -fsS -o /dev/null -H 'Content-Type: application/json' -d "{\"title\":\"Acceptance\",\"items\":[{\"text\":\"Check\"}],\"tags\":[\"$tag\"]}" http://localhost:8080/v1/checklists \
       || { docker compose logs api; fail "creating a checklist failed"; }
     curl -fsS "http://localhost:8080/v1/checklists?tag=$tag" | grep -q '"Acceptance"' || fail "the checklist was not found by its tag"
+  fi
+
+  if [[ "$AI" != none && "$AUTH" == none ]]; then
+    # No model is pulled or paid for in CI: this checks the AI module starts, reaches its usage
+    # table and reports the limits, without a model call.
+    step "The AI usage report answers with its limits"
+    curl -fsS http://localhost:8080/v1/ai/usage | grep -q '"monthlyBudget"' || { docker compose logs api; fail "the AI usage report failed"; }
   fi
 
   step "k6 load test against the container"

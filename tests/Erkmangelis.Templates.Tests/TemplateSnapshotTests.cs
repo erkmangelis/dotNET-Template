@@ -307,6 +307,23 @@ public sealed partial class TemplateSnapshotTests
                 + (docstore == "none" ? "" : $".docstore-{docstore}"),
             auth, db, "none", "claude", "hosted", architecture: architecture, tenancy: tenancy, fulltext: fulltext, geo: geo, timeseries: timeseries, docstore: docstore);
 
+    /// <summary><c>--ai</c> and <c>--rag</c>, with the database, sign-in, tenancy, billing and data options they change.</summary>
+    public static TheoryData<string, bool, string, string, string, string, string, bool> AiCombinations => new()
+    {
+        { "openai", false, "none", "sqlite", "compact", "none", "none", false },
+        { "ollama", true, "identity", "postgres", "compact", "shared", "stripe", false },
+        { "openai", true, "oidc", "postgres", "modular", "database", "none", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(AiCombinations))]
+    public Task Ai_matches_its_snapshots(string ai, bool rag, string auth, string db, string architecture, string tenancy, string billing, bool geo) =>
+        VerifyAsync(
+            Scenario(auth, db, "none", "claude", "hosted") + (architecture == "compact" ? "" : $".{architecture}")
+                + (tenancy == "none" ? "" : $".tenancy-{tenancy}") + (billing == "none" ? "" : $".billing-{billing}") + (geo ? ".geo" : "")
+                + $".ai-{ai}" + (rag ? ".rag" : ""),
+            auth, db, "none", "claude", "hosted", architecture: architecture, tenancy: tenancy, billing: billing, geo: geo, ai: ai, rag: rag);
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -350,7 +367,9 @@ public sealed partial class TemplateSnapshotTests
         string fulltext = "none",
         bool geo = false,
         bool timeseries = false,
-        string docstore = "none")
+        string docstore = "none",
+        string ai = "none",
+        bool rag = false)
     {
         string[] templateArgs =
         [
@@ -359,6 +378,7 @@ public sealed partial class TemplateSnapshotTests
             "--realtime", realtime ? "true" : "false", "--notifications", notifications ? "true" : "false", "--webhooks", webhooks ? "true" : "false",
             "--messaging", messaging, "--tenancy", tenancy, "--billing", billing,
             "--fulltext", fulltext, "--geo", geo ? "true" : "false", "--timeseries", timeseries ? "true" : "false", "--docstore", docstore,
+            "--ai", ai, "--rag", rag ? "true" : "false",
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
             "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false", "--agents", agents,
         ];

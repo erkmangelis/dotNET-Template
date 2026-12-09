@@ -122,4 +122,21 @@
     <value>This organization reached its plan's limit of {0} {1}. Upgrade the plan for more.</value>
   </data>
   <!--#endif -->
+  <!--#if (UseAi) -->
+  <data name="AiLimitTitle" xml:space="preserve">
+    <value>AI limit reached</value>
+  </data>
+  <data name="AiLimitDetail" xml:space="preserve">
+    <value>The AI limit {0} is used up until {1}.</value>
+  </data>
+  <data name="AiUnavailableTitle" xml:space="preserve">
+    <value>AI unavailable</value>
+  </data>
+  <data name="AiUnavailableDetail" xml:space="preserve">
+    <value>The AI model did not answer. Try again later.</value>
+  </data>
+  <data name="AiPromptTooLongDetail" xml:space="preserve">
+    <value>The messages are longer than {0} characters in all.</value>
+  </data>
+  <!--#endif -->
 </root>

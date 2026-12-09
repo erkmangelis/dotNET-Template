@@ -76,6 +76,13 @@ services:
       OutboundHttp__Meilisearch__AllowHttp: "true"
       Search__Meilisearch__Key: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
 #endif
+#if (UseOllama)
+      # Plain HTTP stays inside the compose network; the model server is never published beyond this machine.
+      Ai__Endpoint: ${AI_ENDPOINT:-http://ollama:11434/v1}
+#elif (UseOpenAi)
+      Ai__Endpoint: ${AI_ENDPOINT:-https://api.openai.com/v1}
+      Ai__Key: ${AI_KEY:?set AI_KEY in .env}
+#endif
 #if (UseMessaging)
       ConnectionStrings__Messaging: amqp://app:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@broker:5672
 #endif
@@ -123,6 +130,10 @@ services:
 #if (UseMeilisearch)
       search:
         condition: service_healthy
+#endif
+#if (UseOllama)
+      ollama:
+        condition: service_started
 #endif
 #elif (UseRedis)
     depends_on:
@@ -206,9 +217,20 @@ services:
 #if (UsePostgres)
 
   db:
-#if (UseGeo && UseTimeseries)
+#if ((UseGeo && UseTimeseries) || (UseRag && UseGeo) || (UseRag && UseTimeseries))
+#if (UseGeo && UseTimeseries && UseRag)
+    # TimescaleDB's own image, with PostGIS and pgvector added. It also ships TimescaleDB's Timescale
+    # License features; the app uses only the Apache-2 ones (see docs/time-series.md).
+#elif (UseGeo && UseTimeseries)
     # TimescaleDB's own image with PostGIS added. It also ships TimescaleDB's Timescale License
     # features; the app uses only the Apache-2 ones (see docs/time-series.md).
+#elif (UseTimeseries)
+    # TimescaleDB's own image, with pgvector added. It also ships TimescaleDB's Timescale
+    # License features; the app uses only the Apache-2 ones (see docs/time-series.md).
+#else
+    # The one official image with both PostGIS and pgvector. It is TimescaleDB's, whose extension
+    # the app never creates.
+#endif
     image: timescale/timescaledb-ha:pg18-ts2.26
 #elif (UseTimeseries)
     # PostgreSQL with TimescaleDB, Apache-2 edition only (-oss).
@@ -216,6 +238,9 @@ services:
 #elif (UseGeo)
     # PostgreSQL with PostGIS.
     image: postgis/postgis:18-3.7-alpine
+#elif (UseRag)
+    # PostgreSQL with pgvector.
+    image: pgvector/pgvector:1.0.0-pg18
 #else
     image: postgres:18-alpine
 #endif
@@ -228,7 +253,7 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-#if (UseGeo && UseTimeseries)
+#if ((UseGeo && UseTimeseries) || (UseRag && UseGeo) || (UseRag && UseTimeseries))
       - db-data:/home/postgres/pgdata
 #else
       - db-data:/var/lib/postgresql
@@ -291,6 +316,21 @@ services:
     restart: unless-stopped
     volumes:
       - clamav-data:/var/lib/clamav
+
+#endif
+#if (UseOllama)
+  # Open models on this machine (Ollama, MIT). Pull the models once after the first start:
+  #   docker compose exec ollama ollama pull phi4-mini
+  #   docker compose exec ollama ollama pull nomic-embed-text   (with retrieval)
+  # On CPU a small model answers in seconds; a GPU makes it much faster (see docs/ai.md).
+  ollama:
+    image: ollama/ollama:0.40.21
+    restart: unless-stopped
+    # Loopback only: reachable from `dotnet run` on this machine, never from the network.
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama-data:/root/.ollama
 
 #endif
 #if (UseOidc)
@@ -501,6 +541,9 @@ volumes:
 #endif
 #if (UseMeilisearch)
   search-data:
+#endif
+#if (UseOllama)
+  ollama-data:
 #endif
 #if (UseMonitoring)
   prometheus-data:

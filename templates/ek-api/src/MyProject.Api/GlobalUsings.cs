@@ -3,6 +3,9 @@ global using MyProject.Api.Common;
 #if (UseDatabase)
 global using MyProject.Api.Data;
 #endif
+#if (UseAi)
+global using MyProject.Api.Features.Ai;
+#endif
 #if (UseAuth)
 global using MyProject.Api.Features.ApiKeys;
 #endif
@@ -65,7 +68,7 @@ global using MyProject.Api.Infrastructure.Documents;
 #if (UseSmtp)
 global using MyProject.Api.Infrastructure.Email;
 #endif
-#if (UseNotifications || UseWebhooks || UseBillingProvider || UseMeilisearch)
+#if (UseNotifications || UseWebhooks || UseBillingProvider || UseMeilisearch || UseAi)
 global using MyProject.Api.Infrastructure.Http;
 #endif
 global using MyProject.Api.Infrastructure.Idempotency;
