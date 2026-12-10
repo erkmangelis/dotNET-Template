@@ -1,0 +1,23 @@
+﻿apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "app.fullname" . }}-api
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "app.selector" (dict "context" . "component" "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+    - name: grpc
+      port: {{ .Values.service.grpcPort }}
+      targetPort: grpc
+      # Tells ingress controllers and meshes that this port speaks HTTP/2 without TLS.
+      appProtocol: kubernetes.io/h2c
+    - name: metrics
+      port: 9464
+      targetPort: metrics

@@ -10,6 +10,7 @@ builder.Services.AddTenancy();
 builder.Services.AddCompliance();
 builder.AddBilling();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 
 var app = builder.Build();
 

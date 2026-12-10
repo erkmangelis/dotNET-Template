@@ -2,7 +2,7 @@
   "specVersion": 1,
   "template": "Erkmangelis.Templates.Api",
   "package": "Erkmangelis.Templates",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "name": "Acme.Notes",
   "options": {
     "architecture": "compact",
@@ -24,10 +24,14 @@
     "docstore": "none",
     "ai": "none",
     "rag": false,
+    "grpc": false,
+    "graphql": false,
     "cache": "redis",
     "monitoring": true,
     "worker": false,
     "aspire": false,
+    "helm": false,
+    "iac": "none",
     "agents": "claude"
   }
 }

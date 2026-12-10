@@ -195,6 +195,16 @@
           "type": "boolean",
           "default": false
         },
+        "grpc": {
+          "description": "A gRPC service for notes from a .proto contract (Grpc.AspNetCore): create, get, update, delete, a paged list and a streamed export, with the same sign-in, organization, validation and limits as the REST API, the gRPC health service, and reflection in Development. Served over HTTP/2 on a port of its own (8081).",
+          "type": "boolean",
+          "default": false
+        },
+        "graphql": {
+          "description": "A GraphQL endpoint at /graphql with Hot Chocolate: notes with cursor paging, filtering, sorting and projections run in the database, a DataLoader, mutations through the same rules as the REST API, depth and cost limits, and introspection and the Nitro IDE in Development only. Needs a database: it turns PostgreSQL on when --db is none.",
+          "type": "boolean",
+          "default": false
+        },
         "cache": {
           "description": "Caching. \u0027memory\u0027 adds HybridCache in the process and output caching; \u0027redis\u0027 adds Redis (Valkey in compose) behind HybridCache as a cache shared by every instance.",
           "enum": [
@@ -218,6 +228,19 @@
           "description": "Add a .NET Aspire AppHost that starts the API, the worker and the database for local development.",
           "type": "boolean",
           "default": false
+        },
+        "helm": {
+          "description": "A Helm chart in deploy/helm: the API, the worker, a migration job before each install or upgrade, ingress, autoscaling, a disruption budget, network policies, non-root pods and probes on the health endpoints. Databases and other services stay outside the chart; their connection strings come from a Secret.",
+          "type": "boolean",
+          "default": false
+        },
+        "iac": {
+          "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. \u0027hetzner\u0027 turns --helm on.",
+          "enum": [
+            "none",
+            "hetzner"
+          ],
+          "default": "none"
         },
         "agents": {
           "description": "Guidance files for AI coding agents.",

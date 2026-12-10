@@ -11,6 +11,7 @@ builder.Services.AddCompliance();
 builder.AddBilling();
 builder.Services.AddScoped<AppEvents>();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 builder.AddAi();
 
 var app = builder.Build();

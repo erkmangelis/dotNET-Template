@@ -1,0 +1,11 @@
+﻿{{ .Chart.Name }} is installed as release {{ .Release.Name }}.
+
+{{- if .Values.ingress.enabled }}
+The API: https://{{ .Values.ingress.host }}
+{{- else }}
+The API, from this machine:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "app.fullname" . }}-api 8080:{{ .Values.service.port }}
+  curl http://localhost:8080/health/ready
+{{- end }}
+
+Check it: helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

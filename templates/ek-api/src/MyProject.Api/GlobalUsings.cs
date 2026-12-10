@@ -30,6 +30,12 @@ global using MyProject.Api.Features.Compliance;
 #if (UseStorage)
 global using MyProject.Api.Features.Files;
 #endif
+#if (UseGraphql)
+global using MyProject.Api.Features.GraphQL;
+#endif
+#if (UseGrpc)
+global using MyProject.Api.Features.Grpc;
+#endif
 #if (UseAuth && UseJobs)
 global using MyProject.Api.Features.Jobs;
 #endif

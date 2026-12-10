@@ -124,8 +124,14 @@ ENTRYPOINT ["dotnet", "MyProject.Worker.dll"]
 #endif
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
+#if (UseGrpc)
+# 8080 for HTTP/1.1 and 8081 for gRPC (HTTP/2 without TLS); see docs/grpc.md.
+ENV ASPNETCORE_HTTP_PORTS=8080;8081
+EXPOSE 8080 8081
+#else
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
+#endif
 COPY --from=build /app/publish .
 #if (UseSqlite)
 RUN mkdir /data && chown $APP_UID /data

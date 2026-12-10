@@ -1,0 +1,51 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>Acme.Notes.Api</RootNamespace>
+    <UserSecretsId>Acme.Notes-00000000-0000-0000-0000-000000000000</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets the test projects use internal types. -->
+    <InternalsVisibleTo Include="Acme.Notes.Api.UnitTests" />
+    <InternalsVisibleTo Include="Acme.Notes.Api.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Http" />
+    <PackageReference Include="Asp.Versioning.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <PackageReference Include="Microsoft.FeatureManagement.AspNetCore" />
+    <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="HotChocolate.AspNetCore" />
+    <PackageReference Include="HotChocolate.AspNetCore.Authorization" />
+    <PackageReference Include="HotChocolate.Data.EntityFramework" />
+    <PackageReference Include="Cronos" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The host composes the modules; each module brings the shared kernel with it. -->
+    <ProjectReference Include="../Modules/Notes/Acme.Notes.Modules.Notes/Acme.Notes.Modules.Notes.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The modules' namespaces. MSBuild Using items rather than GlobalUsings.cs: which of them the API
+      needs depends on the options, and generated usings are never reported as unused.
+    -->
+    <Using Include="Acme.Notes.Modules.Notes" />
+    <Using Include="Acme.Notes.SharedKernel" />
+  </ItemGroup>
+
+</Project>

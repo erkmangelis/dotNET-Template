@@ -324,6 +324,28 @@ public sealed partial class TemplateSnapshotTests
                 + $".ai-{ai}" + (rag ? ".rag" : ""),
             auth, db, "none", "claude", "hosted", architecture: architecture, tenancy: tenancy, billing: billing, geo: geo, ai: ai, rag: rag);
 
+    /// <summary>
+    /// <c>--grpc</c>, <c>--graphql</c>, <c>--helm</c> and <c>--iac</c>, with the database, sign-in,
+    /// architecture, tenancy, worker and monitoring code they change.
+    /// </summary>
+    public static TheoryData<bool, bool, bool, string, string, string, string, string, bool> ApiStyleAndDeploymentCombinations => new()
+    {
+        { true, true, false, "none", "none", "postgres", "compact", "none", false },
+        { true, true, true, "none", "identity", "postgres", "compact", "shared", true },
+        { true, false, true, "none", "oidc", "sqlserver", "layered", "none", false },
+        { false, true, true, "hetzner", "identity", "postgres", "modular", "none", false },
+    };
+
+    [Theory]
+    [MemberData(nameof(ApiStyleAndDeploymentCombinations))]
+    public Task Api_styles_and_deployment_match_their_snapshots(bool grpc, bool graphql, bool helm, string iac, string auth, string db, string architecture, string tenancy, bool workerAndMonitoring) =>
+        VerifyAsync(
+            Scenario(auth, db, "none", "claude", workerAndMonitoring ? "hangfire" : "hosted") + (architecture == "compact" ? "" : $".{architecture}")
+                + (tenancy == "none" ? "" : $".tenancy-{tenancy}") + (grpc ? ".grpc" : "") + (graphql ? ".graphql" : "")
+                + (helm ? ".helm" : "") + (iac == "none" ? "" : $".iac-{iac}") + (workerAndMonitoring ? ".worker.monitoring" : ""),
+            auth, db, "none", "claude", workerAndMonitoring ? "hangfire" : "hosted", architecture: architecture, tenancy: tenancy,
+            grpc: grpc, graphql: graphql, helm: helm, iac: iac, worker: workerAndMonitoring, monitoring: workerAndMonitoring);
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -369,7 +391,11 @@ public sealed partial class TemplateSnapshotTests
         bool timeseries = false,
         string docstore = "none",
         string ai = "none",
-        bool rag = false)
+        bool rag = false,
+        bool grpc = false,
+        bool graphql = false,
+        bool helm = false,
+        string iac = "none")
     {
         string[] templateArgs =
         [
@@ -379,8 +405,10 @@ public sealed partial class TemplateSnapshotTests
             "--messaging", messaging, "--tenancy", tenancy, "--billing", billing,
             "--fulltext", fulltext, "--geo", geo ? "true" : "false", "--timeseries", timeseries ? "true" : "false", "--docstore", docstore,
             "--ai", ai, "--rag", rag ? "true" : "false",
+            "--grpc", grpc ? "true" : "false", "--graphql", graphql ? "true" : "false",
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
-            "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false", "--agents", agents,
+            "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false",
+            "--helm", helm ? "true" : "false", "--iac", iac, "--agents", agents,
         ];
         var options = new TemplateVerifierOptions(templateName: "ek-api")
         {

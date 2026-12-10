@@ -63,6 +63,18 @@
     <PackageReference Include="Pgvector.EntityFrameworkCore" />
 <!--#endif -->
 <!--#endif -->
+<!--#if (UseGrpc) -->
+    <PackageReference Include="Grpc.AspNetCore" />
+    <PackageReference Include="Grpc.AspNetCore.HealthChecks" />
+    <PackageReference Include="Grpc.AspNetCore.Server.Reflection" />
+<!--#endif -->
+<!--#if (UseGraphql) -->
+    <PackageReference Include="HotChocolate.AspNetCore" />
+<!--#if (UseAuth) -->
+    <PackageReference Include="HotChocolate.AspNetCore.Authorization" />
+<!--#endif -->
+    <PackageReference Include="HotChocolate.Data.EntityFramework" />
+<!--#endif -->
 <!--#if (UseMessaging) -->
     <PackageReference Include="WolverineFx.EntityFrameworkCore" />
 <!--#if (UsePostgres) -->
@@ -113,6 +125,13 @@
     <PackageReference Include="tusdotnet" />
 <!--#endif -->
   </ItemGroup>
+<!--#if (UseGrpc) -->
+
+  <ItemGroup>
+    <!-- The gRPC contract: messages, the server base class and a client are generated from it on build. -->
+    <Protobuf Include="Features/Grpc/notes.proto" GrpcServices="Both" />
+  </ItemGroup>
+<!--#endif -->
 <!--#if (UseLayered) -->
 
   <ItemGroup>

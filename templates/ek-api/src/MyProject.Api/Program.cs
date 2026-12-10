@@ -45,6 +45,7 @@ builder.AddWebhooks();
 builder.AddNotifications();
 #endif
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 #if (UseSearch)
 builder.AddSearch();
 #endif
@@ -59,6 +60,12 @@ builder.AddChecklists();
 #endif
 #if (UseAi)
 builder.AddAi();
+#endif
+#if (UseGrpc)
+builder.AddGrpcApi();
+#endif
+#if (UseGraphql)
+builder.AddGraphQLApi();
 #endif
 #if (UseMessaging)
 builder.AddMessaging();
@@ -152,6 +159,14 @@ admin.MapAiAdminEndpoints();
 #if (UseRealtime)
 
 app.MapRealtimeHub();
+#endif
+#if (UseGrpc)
+
+app.MapGrpcApi();
+#endif
+#if (UseGraphql)
+
+app.MapGraphQLApi();
 #endif
 
 #if (UseHangfire)

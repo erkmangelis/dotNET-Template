@@ -304,6 +304,20 @@
       "description": "Retrieval over notes: note text cut into chunks, embedded by a background loop and stored in PostgreSQL with pgvector, semantic search for similar notes, and answers grounded in the caller's own notes with their sources. Needs --ai (Ollama when it is none) and --db postgres."
     },
     {
+      "name": "grpc",
+      "type": "bool",
+      "default": false,
+      "question": "Serve notes over gRPC too?",
+      "description": "A gRPC service for notes from a .proto contract (Grpc.AspNetCore): create, get, update, delete, a paged list and a streamed export, with the same sign-in, organization, validation and limits as the REST API, the gRPC health service, and reflection in Development. Served over HTTP/2 on a port of its own (8081)."
+    },
+    {
+      "name": "graphql",
+      "type": "bool",
+      "default": false,
+      "question": "Serve notes over GraphQL too (Hot Chocolate)?",
+      "description": "A GraphQL endpoint at /graphql with Hot Chocolate: notes with cursor paging, filtering, sorting and projections run in the database, a DataLoader, mutations through the same rules as the REST API, depth and cost limits, and introspection and the Nitro IDE in Development only. Needs a database: it turns PostgreSQL on when --db is none."
+    },
+    {
       "name": "cache",
       "type": "choice",
       "default": "none",
@@ -344,6 +358,30 @@
       "default": false,
       "question": "Add a .NET Aspire AppHost for local development?",
       "description": "Add a .NET Aspire AppHost that starts the API, the worker and the database for local development."
+    },
+    {
+      "name": "helm",
+      "type": "bool",
+      "default": false,
+      "question": "Add a Helm chart for Kubernetes?",
+      "description": "A Helm chart in deploy/helm: the API, the worker, a migration job before each install or upgrade, ingress, autoscaling, a disruption budget, network policies, non-root pods and probes on the health endpoints. Databases and other services stay outside the chart; their connection strings come from a Secret."
+    },
+    {
+      "name": "iac",
+      "type": "choice",
+      "default": "none",
+      "question": "Create the servers with OpenTofu?",
+      "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. 'hetzner' turns --helm on.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "No infrastructure code."
+        },
+        {
+          "value": "hetzner",
+          "description": "A Hetzner Cloud server with a firewall and a volume, running k3s, PostgreSQL through CloudNativePG and the app's Helm chart, from one tofu apply."
+        }
+      ]
     },
     {
       "name": "agents",
@@ -699,6 +737,93 @@
         "db": "postgres"
       },
       "reason": "Embeddings are stored and searched with pgvector, a PostgreSQL extension."
+    },
+    {
+      "id": "graphql-needs-database",
+      "when": {
+        "graphql": [
+          true
+        ]
+      },
+      "requires": {
+        "db": [
+          "postgres",
+          "sqlserver",
+          "sqlite"
+        ]
+      },
+      "fallback": {
+        "db": "postgres"
+      },
+      "reason": "GraphQL queries are paged, filtered, sorted and projected by EF Core in the database."
+    },
+    {
+      "id": "helm-without-sqlite",
+      "when": {
+        "helm": [
+          true
+        ]
+      },
+      "excludes": {
+        "db": [
+          "sqlite"
+        ]
+      },
+      "reason": "SQLite is a file on one machine, and Kubernetes runs the API as several pods that may move between machines."
+    },
+    {
+      "id": "iac-needs-helm",
+      "when": {
+        "iac": [
+          "hetzner"
+        ]
+      },
+      "requires": {
+        "helm": [
+          true
+        ]
+      },
+      "fallback": {
+        "helm": true
+      },
+      "reason": "The recipe installs the app on the server's k3s with its Helm chart."
+    },
+    {
+      "id": "hetzner-runs-postgres",
+      "when": {
+        "iac": [
+          "hetzner"
+        ]
+      },
+      "requires": {
+        "db": [
+          "none",
+          "postgres"
+        ]
+      },
+      "excludes": {
+        "timeseries": [
+          true
+        ]
+      },
+      "reason": "The recipe runs PostgreSQL with CloudNativePG, whose images have no TimescaleDB."
+    },
+    {
+      "id": "hetzner-one-postgres-image",
+      "when": {
+        "iac": [
+          "hetzner"
+        ],
+        "geo": [
+          true
+        ]
+      },
+      "excludes": {
+        "rag": [
+          true
+        ]
+      },
+      "reason": "CloudNativePG's PostGIS image has no pgvector, and its pgvector image has no PostGIS."
     }
   ]
 }

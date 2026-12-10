@@ -5,7 +5,7 @@
   "identity": "Erkmangelis.Templates.Api",
   "groupIdentity": "Erkmangelis.Templates.Api",
   "name": "Hardened ASP.NET Core HTTP API (ek)",
-  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, plans and billing with Stripe or iyzico, full-text search, places, readings, documents, AI chat with usage limits and retrieval over notes with pgvector, .NET Aspire, code analyzers and AI agent guidance.",
+  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, plans and billing with Stripe or iyzico, full-text search, places, readings, documents, AI chat with usage limits and retrieval over notes with pgvector, gRPC and GraphQL, a Helm chart and OpenTofu infrastructure, .NET Aspire, code analyzers and AI agent guidance.",
   "shortName": "ek-api",
   "sourceName": "MyProject",
   "guids": [ "0f6a3c1e-7d4b-4a52-9c1e-5b8d2f7a9e30" ],
@@ -189,6 +189,18 @@
       "description": "Retrieval over notes: note text cut into chunks, embedded by a background loop and stored in PostgreSQL with pgvector, semantic search for similar notes, and answers grounded in the caller's own notes with their sources. Needs --ai (Ollama when it is none) and --db postgres.",
       "defaultValue": "false"
     },
+    "grpc": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "A gRPC service for notes from a .proto contract (Grpc.AspNetCore): create, get, update, delete, a paged list and a streamed export, with the same sign-in, organization, validation and limits as the REST API, the gRPC health service, and reflection in Development. Served over HTTP/2 on a port of its own (8081).",
+      "defaultValue": "false"
+    },
+    "graphql": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "A GraphQL endpoint at /graphql with Hot Chocolate: notes with cursor paging, filtering, sorting and projections run in the database, a DataLoader, mutations through the same rules as the REST API, depth and cost limits, and introspection and the Nitro IDE in Development only. Needs a database: it turns PostgreSQL on when --db is none.",
+      "defaultValue": "false"
+    },
     "cache": {
       "type": "parameter",
       "datatype": "choice",
@@ -217,6 +229,22 @@
       "datatype": "bool",
       "description": "Add a .NET Aspire AppHost that starts the API, the worker and the database for local development.",
       "defaultValue": "false"
+    },
+    "helm": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "A Helm chart in deploy/helm: the API, the worker, a migration job before each install or upgrade, ingress, autoscaling, a disruption budget, network policies, non-root pods and probes on the health endpoints. Databases and other services stay outside the chart; their connection strings come from a Secret.",
+      "defaultValue": "false"
+    },
+    "iac": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. 'hetzner' turns --helm on.",
+      "choices": [
+        { "choice": "none", "description": "No infrastructure code." },
+        { "choice": "hetzner", "description": "A Hetzner Cloud server with a firewall and a volume, running k3s, PostgreSQL through CloudNativePG and the app's Helm chart, from one tofu apply." }
+      ],
+      "defaultValue": "none"
     },
     "agents": {
       "type": "parameter",
@@ -263,7 +291,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag)))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql)))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -275,7 +303,7 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag)"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql)"
     },
     "UseJobs": {
       "type": "computed",
@@ -393,6 +421,14 @@
       "type": "computed",
       "value": "(rag && (db == \"postgres\" || db == \"none\"))"
     },
+    "UseGrpc": {
+      "type": "computed",
+      "value": "(grpc)"
+    },
+    "UseGraphql": {
+      "type": "computed",
+      "value": "(graphql)"
+    },
     "UseCache": {
       "type": "computed",
       "value": "(cache != \"none\")"
@@ -404,6 +440,18 @@
     "UseMonitoring": {
       "type": "computed",
       "value": "(monitoring)"
+    },
+    "UseHelm": {
+      "type": "computed",
+      "value": "(helm || iac != \"none\")"
+    },
+    "UseIac": {
+      "type": "computed",
+      "value": "(iac != \"none\")"
+    },
+    "UseHetzner": {
+      "type": "computed",
+      "value": "(iac == \"hetzner\")"
     },
     "UseSmtp": {
       "type": "computed",
@@ -701,6 +749,32 @@
         ]
       }
     },
+    "GrpcValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_GRPC\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseGrpc)", "value": "true" },
+          { "condition": "(true)", "value": "false" }
+        ]
+      }
+    },
+    "GraphqlValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_GRAPHQL\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseGraphql)", "value": "true" },
+          { "condition": "(true)", "value": "false" }
+        ]
+      }
+    },
     "CacheValue": {
       "type": "generated",
       "generator": "switch",
@@ -728,6 +802,32 @@
         ]
       }
     },
+    "HelmValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_HELM\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseHelm)", "value": "true" },
+          { "condition": "(true)", "value": "false" }
+        ]
+      }
+    },
+    "IacValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_IAC",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseHetzner)", "value": "hetzner" },
+          { "condition": "(true)", "value": "none" }
+        ]
+      }
+    },
     "AgentsValue": {
       "type": "generated",
       "generator": "switch",
@@ -747,6 +847,7 @@
       "valueSource": "name",
       "valueTransform": "slug",
       "replaces": "ek-app-slug",
+      "fileRename": "ek-app-slug",
       "description": "The project name made safe for Docker Compose project and image names."
     },
     "ProjectsPrefix": {
@@ -761,7 +862,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.15.0"
+        "value": "0.16.0"
       }
     }
   },
@@ -1100,6 +1201,55 @@
             "src/MyProject.Api/Features/Ai/Retrieval*.cs",
             "tests/MyProject.Api.IntegrationTests/Ai/Retrieval*.cs",
             "tests/MyProject.Api.UnitTests/Features/Ai/TextChunkerTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseGrpc)",
+          "exclude": [
+            "src/MyProject.Api/Features/Grpc/**",
+            "tests/MyProject.Api.IntegrationTests/Grpc/**",
+            "docs/grpc.md"
+          ]
+        },
+        {
+          "condition": "(!UseGraphql)",
+          "exclude": [
+            "src/MyProject.Api/Features/GraphQL/**",
+            "tests/MyProject.Api.IntegrationTests/GraphQL/**",
+            "docs/graphql.md"
+          ]
+        },
+        {
+          "condition": "(!UseHelm)",
+          "exclude": [
+            "deploy/helm/**",
+            "docs/kubernetes.md",
+            "scripts/kind-deploy.sh"
+          ]
+        },
+        {
+          "condition": "(!UseWorker)",
+          "exclude": [
+            "deploy/helm/ek-app-slug/templates/worker-deployment.yaml"
+          ]
+        },
+        {
+          "condition": "(!UseDatabase)",
+          "exclude": [
+            "deploy/helm/ek-app-slug/templates/migrations-job.yaml"
+          ]
+        },
+        {
+          "condition": "(!UseMonitoring)",
+          "exclude": [
+            "deploy/helm/ek-app-slug/templates/servicemonitor.yaml"
+          ]
+        },
+        {
+          "condition": "(!UseIac)",
+          "exclude": [
+            "deploy/tofu/**",
+            "docs/infrastructure.md"
           ]
         },
         {
@@ -1529,6 +1679,36 @@
     }
   ],
   "SpecialCustomOperations": {
+    "**/*.tf": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [ "#if" ],
+            "else": [ "#else" ],
+            "elseif": [ "#elseif", "#elif" ],
+            "endif": [ "#endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
+    "**/*.tftpl": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [ "#if" ],
+            "else": [ "#else" ],
+            "elseif": [ "#elseif", "#elif" ],
+            "endif": [ "#endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
     "**/Dockerfile": {
       "operations": [
         {

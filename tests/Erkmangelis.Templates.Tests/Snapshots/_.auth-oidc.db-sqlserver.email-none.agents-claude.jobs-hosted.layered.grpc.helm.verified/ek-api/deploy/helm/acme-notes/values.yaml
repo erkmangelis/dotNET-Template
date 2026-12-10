@@ -1,0 +1,89 @@
+﻿# Settings for one installation. Copy the parts you change into your own values file and pass it with
+# `helm upgrade --install ... -f my-values.yaml`; see docs/kubernetes.md.
+
+image:
+  # The images the Container workflow publishes (ghcr.io/<owner>/<repo>). The migration job and the
+  # worker use the same name with -migrator and -worker after it.
+  repository: ghcr.io/your-org/acme-notes
+  # Empty means the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# The Secret the pods read their settings from, one environment variable per key, created before
+# installing (kubectl create secret generic ... --from-env-file). The chart never holds secrets.
+# Its keys are the same settings as the api service's environment in compose.yaml:
+#   ConnectionStrings__Default
+#   Oidc__Authority, Oidc__Audience
+existingSecret: acme-notes
+
+# Settings that are not secret, as environment variables (Section__Key: value).
+env:
+  # TLS ends at the ingress; the pods speak plain HTTP inside the cluster.
+  Api__UseHttpsRedirection: "false"
+  # Trust X-Forwarded-For from the cluster's pod network (k3s 10.42.0.0/16, kind 10.244.0.0/16), so
+  # rate limits and logs see the caller's address, not the ingress controller's.
+  ForwardedHeaders__KnownNetworks__0: 10.0.0.0/8
+  RateLimiting__Enabled: "true"
+
+api:
+  replicas: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    # Average CPU use, as a share of the requests above, that adds a pod.
+    targetCPUUtilizationPercentage: 70
+  # Keeps this many API pods up while nodes are drained.
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+migrations:
+  # Runs the migration bundles before each install and upgrade; the release fails if they fail.
+  enabled: true
+  # How long the job may run before the release fails.
+  activeDeadlineSeconds: 600
+
+service:
+  type: ClusterIP
+  port: 80
+  grpcPort: 8081
+
+ingress:
+  enabled: false
+  # For example nginx or traefik (k3s); empty uses the cluster's default class.
+  className: ""
+  annotations: {}
+  # cert-manager.io/cluster-issuer: letsencrypt
+  host: api.example.com
+  # The Secret with the host's certificate; cert-manager fills it when the annotation above is set.
+  tlsSecretName: ""
+  # Routes gRPC on its own host, over HTTP/2 to the pods (see docs/kubernetes.md).
+  grpc:
+    enabled: false
+    host: grpc.example.com
+    annotations:
+      nginx.ingress.kubernetes.io/backend-protocol: GRPC
+    tlsSecretName: ""
+
+networkPolicy:
+  # Pods accept traffic only on their own ports; set `from` to limit who may call them, for example
+  # the ingress controller's namespace:
+  #   - namespaceSelector:
+  #       matchLabels:
+  #         kubernetes.io/metadata.name: ingress-nginx
+  enabled: true
+  from: []
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,46 @@
+﻿{{- if .Values.migrations.enabled }}
+# Applies pending migrations before the new pods start: Helm runs this job before every install and
+# upgrade, and fails the release (old pods keep running) if it fails. Migrations must therefore work
+# with the version still running: add before you remove (see docs/database.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "app.fullname" . }}-migrations
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrations
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "app.labels" . | nindent 8 }}
+        app.kubernetes.io/component: migrations
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        {{- include "app.podSecurityContext" . | nindent 8 }}
+      {{- include "app.scheduling" . | nindent 6 }}
+      containers:
+        - name: migrations
+          image: {{ include "app.image" (dict "context" . "suffix" "-migrator") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "app.containerSecurityContext" . | nindent 12 }}
+          {{- include "app.environment" . | nindent 10 }}
+            # The bundles are single files that unpack themselves; the root file system is read-only.
+            - name: DOTNET_BUNDLE_EXTRACT_BASE_DIR
+              value: {TempPath}
+          volumeMounts:
+            - name: tmp
+              mountPath: {TempPath}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

@@ -1,0 +1,90 @@
+// The Notes API over gRPC: the same notes, rules and limits as /v1/notes.
+// Change it like a public API: add fields and methods with new numbers; never renumber, rename
+// the package or reuse a removed field's number (mark it `reserved`). A breaking change gets a
+// new package (notes.v2), served next to this one. See docs/grpc.md.
+syntax = "proto3";
+
+package notes.v1;
+
+option csharp_namespace = "Acme.Notes.Api.Features.Grpc.V1";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+service Notes {
+  // Creates a note. ALREADY_EXISTS when the caller has a note with that title.
+  rpc CreateNote(CreateNoteRequest) returns (Note);
+
+  // NOT_FOUND for a missing note, and for another user's.
+  rpc GetNote(GetNoteRequest) returns (Note);
+
+  // Replaces a note's title and content. ABORTED when `version` is no longer current.
+  rpc UpdateNote(UpdateNoteRequest) returns (Note);
+
+  // ABORTED when `version` is set and no longer current.
+  rpc DeleteNote(DeleteNoteRequest) returns (google.protobuf.Empty);
+
+  // One page of notes, filtered and sorted like GET /v1/notes.
+  rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
+
+  // Every matching note, streamed as it is read, so a large export never sits in memory whole.
+  rpc ExportNotes(NoteFilter) returns (stream Note);
+}
+
+message Note {
+  string id = 1;
+  string title = 2;
+  optional string content = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  // Changes on every save: send it back with an update or delete so it cannot overwrite someone else's change.
+  uint64 version = 6;
+}
+
+message CreateNoteRequest {
+  string title = 1;
+  optional string content = 2;
+}
+
+message GetNoteRequest {
+  string id = 1;
+}
+
+message UpdateNoteRequest {
+  string id = 1;
+  string title = 2;
+  optional string content = 3;
+  // The version you read. Left out, the update overwrites whatever is there.
+  optional uint64 version = 4;
+}
+
+message DeleteNoteRequest {
+  string id = 1;
+  optional uint64 version = 2;
+}
+
+message NoteFilter {
+  // Only notes whose title contains this text, ignoring case.
+  optional string search = 1;
+  // Only notes created at or after this time.
+  google.protobuf.Timestamp created_from = 2;
+  // Only notes created before this time.
+  google.protobuf.Timestamp created_before = 3;
+  // Comma-separated fields (createdAt, updatedAt, title), each optionally prefixed with '-' for descending.
+  optional string sort = 4;
+}
+
+message ListNotesRequest {
+  NoteFilter filter = 1;
+  // From 1; 0 means the first page.
+  int32 page = 2;
+  // 0 means the default page size.
+  int32 page_size = 3;
+}
+
+message ListNotesResponse {
+  repeated Note notes = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int64 total_count = 4;
+}

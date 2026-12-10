@@ -10,6 +10,7 @@ builder.Services.AddTenancy();
 builder.Services.AddCompliance();
 builder.Services.AddScoped<AppEvents>();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 builder.AddPlaces();
 builder.AddAi();
 

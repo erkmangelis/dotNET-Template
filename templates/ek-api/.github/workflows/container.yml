@@ -61,3 +61,24 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}${{ matrix.suffix }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+#if (UseHelm)
+
+  chart:
+    # The Helm chart, versioned like the images, as an OCI artifact next to them:
+    # oci://ghcr.io/<owner>/charts/ek-app-slug. Clusters install it from there.
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+      - name: Package and push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
+          helm package deploy/helm/ek-app-slug --version "$version" --app-version "$version"
+          helm push "ek-app-slug-$version.tgz" "oci://ghcr.io/$owner/charts"
+#endif
