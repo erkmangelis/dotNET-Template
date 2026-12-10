@@ -182,6 +182,12 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
   </ItemGroup>
 <!--#endif -->
+<!--#if (UseOidc || UseExternal || (UseAspire && UseSqlServer)) -->
+  <ItemGroup Label="Security pins">
+    <!-- Microsoft.IdentityModel.Tokens and Aspire.Hosting.SqlServer bring versions with a known vulnerability. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+<!--#endif -->
   <ItemGroup Label="Analyzers">
     <!-- 4.14 loads in every compiler from the .NET 9 SDK on; a newer one would not load in older ones. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />

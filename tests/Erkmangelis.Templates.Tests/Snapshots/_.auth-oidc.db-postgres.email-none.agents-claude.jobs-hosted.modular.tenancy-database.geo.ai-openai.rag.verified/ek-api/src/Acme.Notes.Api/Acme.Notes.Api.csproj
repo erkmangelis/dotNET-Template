@@ -32,6 +32,8 @@
     <PackageReference Include="Pgvector.EntityFrameworkCore" />
     <PackageReference Include="Cronos" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <!-- Microsoft.IdentityModel.Tokens brings a vulnerable version; the pin is in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup>

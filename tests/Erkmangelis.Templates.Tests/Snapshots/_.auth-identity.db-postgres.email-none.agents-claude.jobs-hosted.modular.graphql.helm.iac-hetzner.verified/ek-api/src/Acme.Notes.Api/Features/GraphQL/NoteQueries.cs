@@ -1,5 +1,8 @@
 ﻿using System.Security.Claims;
+using GreenDonut;
 using HotChocolate.Authorization;
+using HotChocolate.Data;
+using HotChocolate.Types;
 using Microsoft.EntityFrameworkCore;
 
 namespace Acme.Notes.Api.Features.GraphQL;

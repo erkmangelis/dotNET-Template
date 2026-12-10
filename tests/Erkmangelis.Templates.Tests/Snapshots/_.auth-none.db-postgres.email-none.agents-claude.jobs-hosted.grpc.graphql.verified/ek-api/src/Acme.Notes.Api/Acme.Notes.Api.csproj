@@ -3,6 +3,8 @@
   <PropertyGroup>
     <RootNamespace>Acme.Notes.Api</RootNamespace>
     <UserSecretsId>Acme.Notes-00000000-0000-0000-0000-000000000000</UserSecretsId>
+    <!-- Hot Chocolate's global usings bring types such as HotChocolate.Path into every file; the GraphQL files name their usings. -->
+    <HotChocolateImplicitUsings>disable</HotChocolateImplicitUsings>
   </PropertyGroup>
 
   <ItemGroup>

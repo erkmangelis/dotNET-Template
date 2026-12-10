@@ -1,5 +1,6 @@
 ﻿using HotChocolate.AspNetCore;
 using HotChocolate.Execution;
+using HotChocolate.Types;
 
 namespace Acme.Notes.Api.Features.GraphQL;
 

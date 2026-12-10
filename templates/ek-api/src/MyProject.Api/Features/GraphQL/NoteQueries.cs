@@ -1,7 +1,12 @@
 #if (UseAuth)
 using System.Security.Claims;
+#endif
+using GreenDonut;
+#if (UseAuth)
 using HotChocolate.Authorization;
 #endif
+using HotChocolate.Data;
+using HotChocolate.Types;
 using Microsoft.EntityFrameworkCore;
 
 namespace MyProject.Api.Features.GraphQL;

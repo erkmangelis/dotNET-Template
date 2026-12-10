@@ -172,10 +172,10 @@ jobs:
           # The saas-api preset with both new API styles and the Hetzner recipe on top.
           - name: saas-api with gRPC, GraphQL and the Hetzner recipe
             preset: saas-api
-            extra: --grpc true --graphql true --iac hetzner
+            options: '{"grpc": true, "graphql": true, "iac": "hetzner"}'
           - name: SQL Server, worker, RabbitMQ and gRPC
             preset: ""
-            extra: --auth oidc --db sqlserver --jobs hangfire --worker true --messaging rabbitmq --grpc true --helm true
+            options: '{"auth": "oidc", "db": "sqlserver", "jobs": "hangfire", "worker": true, "messaging": "rabbitmq", "grpc": true, "helm": true}'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -193,18 +193,17 @@ jobs:
       - name: Generate
         run: |
           dotnet new install "$(ls artifacts/Erkmangelis.Templates.*.nupkg)"
-          options=""
-          if [[ -n "${{ matrix.preset }}" ]]; then
-            options="$(jq -r --arg name "${{ matrix.preset }}" '.presets[] | select(.name == $name) | .options | to_entries | map("--\(.key) \(.value)") | join(" ")' catalog/presets.json)"
-          fi
+          # The preset's options with the row's own on top, as one set of dotnet new arguments.
+          options="$(jq -r --arg preset "${{ matrix.preset }}" --argjson own '${{ matrix.options }}' \
+            '((.presets[] | select(.name == $preset) | .options) // {}) + $own | to_entries | map("--\(.key) \(.value)") | join(" ")' catalog/presets.json)"
           # shellcheck disable=SC2086
-          dotnet new ek-api -n Acme.Notes -o "$RUNNER_TEMP/acme" $options ${{ matrix.extra }}
+          dotnet new ek-api -n Acme.Notes -o "$RUNNER_TEMP/acme" $options
       - name: Lint the chart
         working-directory: ${{ runner.temp }}/acme
         run: helm lint --strict deploy/helm/acme-notes
       - name: Deploy to kind and run helm test
         working-directory: ${{ runner.temp }}/acme
-        run: scripts/kind-deploy.sh
+        run: bash scripts/kind-deploy.sh
       - name: Format and validate the OpenTofu recipe
         working-directory: ${{ runner.temp }}/acme
         run: |

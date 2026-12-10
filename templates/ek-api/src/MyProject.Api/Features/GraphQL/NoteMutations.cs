@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 #if (UseAuth)
 using System.Security.Claims;
 #endif
+using HotChocolate;
 #if (UseAuth)
 using HotChocolate.Authorization;
 #endif

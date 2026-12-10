@@ -1,5 +1,6 @@
 using HotChocolate.Data.Filters;
 using HotChocolate.Data.Sorting;
+using HotChocolate.Types;
 
 namespace MyProject.Api.Features.GraphQL;
 

@@ -72,4 +72,4 @@ jobs:
       - name: Lint the chart
         run: helm lint --strict deploy/helm/acme-notes
       - name: Deploy to kind and test
-        run: scripts/kind-deploy.sh
+        run: bash scripts/kind-deploy.sh

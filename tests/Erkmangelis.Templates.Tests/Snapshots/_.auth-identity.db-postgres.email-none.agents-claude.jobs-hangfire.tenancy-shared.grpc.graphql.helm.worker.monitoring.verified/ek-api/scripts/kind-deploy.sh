@@ -3,7 +3,7 @@
 # runs the backing services from compose.yaml as pods with the same names (so the api's settings
 # from compose work unchanged), installs the chart and runs `helm test`. Needs docker, kind,
 # kubectl, helm and python3. See docs/kubernetes.md.
-#   scripts/kind-deploy.sh [--keep]
+#   bash scripts/kind-deploy.sh [--keep]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

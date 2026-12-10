@@ -94,7 +94,7 @@ as pods with the same names (so the API's settings from compose work unchanged),
 Secret, installs the chart and runs `helm test`. It needs Docker, kind, kubectl, helm and python3.
 
 ```bash
-scripts/kind-deploy.sh --keep      # keep the cluster afterwards
+bash scripts/kind-deploy.sh --keep      # keep the cluster afterwards
 kubectl -n app port-forward svc/acme-notes 8080:80
 ```
 

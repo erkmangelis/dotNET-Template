@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using HotChocolate;
 
 namespace Acme.Notes.Api.Features.GraphQL;
 

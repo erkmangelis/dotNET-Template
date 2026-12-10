@@ -421,7 +421,9 @@ cluster), `service` gets `--grpc` (a service among several is the case gRPC is f
   ("Unable to infer or resolve a schema type"). The resolvers are instance methods on internal
   classes, wrapped in `ObjectType<T>` types.
 - Hot Chocolate adds its own global usings (`HotChocolate`, `HotChocolate.Types`, `GreenDonut`,
-  `HotChocolate.Data`); writing them again fails the build with IDE0005.
+  `HotChocolate.Data`) to the whole project, and `HotChocolate.Path` then clashes with
+  `System.IO.Path` in every file that handles files. The API turns them off
+  (`HotChocolateImplicitUsings=disable`) and the GraphQL files name their usings.
 - Generated gRPC types (`CreateNoteRequest`) clash with the REST contracts' names: the tests alias the
   generated namespace (`V1`).
 - `#if` in `.tf` and `.tftpl` files needs the template engine to be told about the file types
@@ -429,8 +431,12 @@ cluster), `service` gets `--grpc` (a service among several is the case gRPC is f
 - The acceptance test greps for leftovers case-insensitively, comments included: a comment in a shared
   file that says "REST, gRPC and GraphQL" fails every project without them. Shared comments stay
   neutral ("each API style").
-- A new advisory for a Microsoft package (10.0.15) failed the vulnerability check in the middle of
-  the release; the packages moved to 10.0.16.
+- New advisories for Microsoft packages (10.0.15, and Microsoft.Bcl.Cryptography, which
+  Microsoft.IdentityModel.Tokens and Aspire.Hosting.SqlServer bring in old versions of) failed the
+  vulnerability check in the middle of the release; the packages moved to 10.0.16 and
+  Microsoft.Bcl.Cryptography is pinned where it comes in.
+- `dotnet new` doesn't keep a script's executable bit, so CI and the guides run
+  `bash scripts/kind-deploy.sh`.
 
 ## Try it
 
@@ -443,7 +449,7 @@ curl -s -H 'Content-Type: application/json' \
   -d '{"query":"{ notes(first: 5) { totalCount nodes { id title } } }"}' \
   -H "Authorization: Bearer $TOKEN" http://localhost:8080/graphql
 
-scripts/kind-deploy.sh --keep     # needs docker, kind, kubectl, helm
+bash scripts/kind-deploy.sh --keep     # needs docker, kind, kubectl, helm
 kubectl -n app get pods
 
 # A server on Hetzner Cloud (costs money; read docs/infrastructure.md first)
