@@ -184,7 +184,7 @@
 <!--#endif -->
 <!--#if (UseOidc || UseExternal || (UseAspire && UseSqlServer)) -->
   <ItemGroup Label="Security pins">
-    <!-- Microsoft.IdentityModel.Tokens and Aspire.Hosting.SqlServer bring versions with a known vulnerability. -->
+    <!-- Token validation and Aspire's database hosting bring in versions with a known vulnerability. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 <!--#endif -->

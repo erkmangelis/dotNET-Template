@@ -45,17 +45,20 @@ config = json.load(sys.stdin)
 services = config["services"]
 documents = []
 
-# The services the api waits for, and theirs, except compose's one-off setup job: the chart has its own.
-needed, pending = set(), ["api"]
+# The services the api waits for, and theirs, except the one-off setup job in compose (the chart has
+# its own), through which the database comes in.
+needed, seen, pending = set(), set(), ["api"]
 while pending:
     for name in services[pending.pop()].get("depends_on") or {}:
-        if name not in needed and name != "migrate":
-            needed.add(name)
+        if name not in seen:
+            seen.add(name)
             pending.append(name)
+            if name != "migrate":
+                needed.add(name)
 
 for name in sorted(needed):
     service = services[name]
-    ports = sorted({int(port["target"]) for port in service.get("ports", [])})
+    ports = sorted({int(port["target"]) for port in service.get("ports", [])} | {int(port) for port in service.get("expose", [])})
     container = {
         "name": name,
         "image": service["image"],
