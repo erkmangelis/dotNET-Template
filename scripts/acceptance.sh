@@ -25,12 +25,12 @@
 #       --email none|smtp --jobs none|hosted|hangfire --storage none|s3 --documents false|true \
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
-#       --docstore none|marten --ai none|openai|ollama --rag false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
-#       --agents none|shared|claude [--package path/to/Erkmangelis.Templates.*.nupkg] [--compose] [--keep] \
+#       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
+#       --helm false|true --iac none|hetzner --agents none|shared|claude [--package path/to/Erkmangelis.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Erkmangelis.Templates.*.nupkg]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false CACHE=none MONITORING=false WORKER=false ASPIRE=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -52,10 +52,14 @@ while [[ $# -gt 0 ]]; do
     --docstore) DOCSTORE="$2"; shift 2 ;;
     --ai) AI="$2"; shift 2 ;;
     --rag) RAG="$2"; shift 2 ;;
+    --grpc) GRPC="$2"; shift 2 ;;
+    --graphql) GRAPHQL="$2"; shift 2 ;;
     --cache) CACHE="$2"; shift 2 ;;
     --monitoring) MONITORING="$2"; shift 2 ;;
     --worker) WORKER="$2"; shift 2 ;;
     --aspire) ASPIRE="$2"; shift 2 ;;
+    --helm) HELM="$2"; shift 2 ;;
+    --iac) IAC="$2"; shift 2 ;;
     --agents) AGENTS="$2"; shift 2 ;;
     --package) PACKAGE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --compose) COMPOSE=true; shift ;;
@@ -71,7 +75,7 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Retrieval needs models, so --rag true means Ollama when --ai is none.
 if [[ "$RAG" == true && "$AI" == none ]]; then AI=ollama; fi
@@ -93,6 +97,12 @@ if [[ "$DB" == none && ( "$AUTH" != none || "$JOBS" == hangfire || "$STORAGE" ==
 if [[ "$DB" == none && ( "$FULLTEXT" != none || "$GEO" == true || "$TIMESERIES" == true || "$DOCSTORE" != none ) ]]; then EFFECTIVE_DB=postgres; fi
 # AI usage is recorded in the database, and retrieval's embeddings live in PostgreSQL with pgvector.
 if [[ "$DB" == none && ( "$AI" != none || "$RAG" == true ) ]]; then EFFECTIVE_DB=postgres; fi
+# GraphQL queries the notes table itself, so --graphql true means PostgreSQL when --db is none.
+if [[ "$DB" == none && "$GRAPHQL" == true ]]; then EFFECTIVE_DB=postgres; fi
+# The infrastructure recipe installs the Helm chart on a server that runs PostgreSQL, so any --iac
+# means --helm true, and PostgreSQL when --db is none.
+if [[ "$IAC" != none ]]; then HELM=true; fi
+if [[ "$DB" == none && "$IAC" != none ]]; then EFFECTIVE_DB=postgres; fi
 ACCOUNTS=false; [[ "$AUTH" == identity || "$AUTH" == external ]] && ACCOUNTS=true
 
 cleanup() {
@@ -126,7 +136,7 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
     if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
@@ -159,7 +169,7 @@ leftover() { if git grep -nIiE "$1" -- . ':!template-origin.json' ':!**/Data/Mig
 if [[ "$EFFECTIVE_DB" == none ]]; then
   # load-testing.md names the database its measured number was taken with, whatever the API uses.
   leftover 'Npgsql|EntityFramework|ConnectionStrings(:|__)Default|GetConnectionString\("Default|postgres|Testcontainers\.PostgreSql|migration' "database files or settings left with --db none" ':!docs/load-testing.md'
-  [[ ! -e src/$NAME.Api/Data && ! -e .config && ! -e docs/database.md && ! -e scripts ]] || fail "database folders left with --db none"
+  [[ ! -e src/$NAME.Api/Data && ! -e .config && ! -e docs/database.md && ! -e scripts/backup.sh ]] || fail "database folders left with --db none"
 fi
 if [[ "$EFFECTIVE_DB" != postgres ]]; then
   # The SSO guide's Keycloak runs on its own PostgreSQL, and load-testing.md names the database its
@@ -333,6 +343,23 @@ if [[ "$ASPIRE" == false ]]; then
   leftover 'Aspire|\.AppHost' "Aspire AppHost or settings left with --aspire false"
   [[ ! -e src/$NAME.AppHost ]] || fail "AppHost folder left with --aspire false"
 fi
+if [[ "$GRPC" == false ]]; then
+  # OpenTelemetry's collector speaks OTLP over gRPC whatever the API does.
+  leftover '(^|[^_])Grpc|protobuf|\.proto\b|h2c' "gRPC code or settings left with --grpc false" ':!monitoring/**'
+  [[ ! -e src/$NAME.Api/Features/Grpc && ! -e docs/grpc.md ]] || fail "gRPC folders left with --grpc false"
+fi
+if [[ "$GRAPHQL" == false ]]; then
+  leftover 'HotChocolate|GraphQL|Nitro' "GraphQL code or settings left with --graphql false"
+  [[ ! -e src/$NAME.Api/Features/GraphQL && ! -e docs/graphql.md ]] || fail "GraphQL folders left with --graphql false"
+fi
+if [[ "$HELM" == false ]]; then
+  leftover 'deploy/helm|kind-deploy|helm |Kubernetes' "Helm chart or settings left with --helm false"
+  [[ ! -e deploy/helm && ! -e scripts/kind-deploy.sh && ! -e docs/kubernetes.md ]] || fail "Helm chart left with --helm false"
+fi
+if [[ "$IAC" == none ]]; then
+  leftover 'deploy/tofu|OpenTofu|hcloud|Hetzner' "infrastructure recipe left with --iac none"
+  [[ ! -e deploy/tofu && ! -e docs/infrastructure.md ]] || fail "infrastructure recipe left with --iac none"
+fi
 case "$AGENTS" in
   none) [[ ! -e AGENTS.md && ! -e CLAUDE.md ]] || fail "agent files left with --agents none" ;;
   shared) [[ -e AGENTS.md && ! -e CLAUDE.md ]] || fail "--agents shared must give AGENTS.md only" ;;
@@ -349,6 +376,8 @@ grep -q "\"architecture\": \"$ARCHITECTURE\"" template-origin.json && grep -q "\
   && grep -q "\"ai\": \"$AI\"" template-origin.json && grep -q "\"rag\": $RAG" template-origin.json \
   && grep -q "\"cache\": \"$CACHE\"" template-origin.json && grep -q "\"monitoring\": $MONITORING" template-origin.json \
   && grep -q "\"worker\": $WORKER" template-origin.json && grep -q "\"aspire\": $ASPIRE" template-origin.json \
+  && grep -q "\"grpc\": $GRPC" template-origin.json && grep -q "\"graphql\": $GRAPHQL" template-origin.json \
+  && grep -q "\"helm\": $HELM" template-origin.json && grep -q "\"iac\": \"$IAC\"" template-origin.json \
   || fail "template-origin.json does not record the options"
 
 step "Restore"

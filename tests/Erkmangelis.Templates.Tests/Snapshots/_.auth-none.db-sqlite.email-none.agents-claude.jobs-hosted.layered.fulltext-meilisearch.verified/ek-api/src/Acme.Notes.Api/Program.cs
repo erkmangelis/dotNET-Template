@@ -6,6 +6,7 @@ builder.AddDatabase();
 builder.AddJobs();
 builder.Services.AddScoped<AppEvents>();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 builder.AddSearch();
 
 var app = builder.Build();

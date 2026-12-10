@@ -24,10 +24,14 @@
     "docstore": "EK_DOCSTORE",
     "ai": "EK_AI",
     "rag": "EK_RAG",
+    "grpc": "EK_GRPC",
+    "graphql": "EK_GRAPHQL",
     "cache": "EK_CACHE",
     "monitoring": "EK_MONITORING",
     "worker": "EK_WORKER",
     "aspire": "EK_ASPIRE",
+    "helm": "EK_HELM",
+    "iac": "EK_IAC",
     "agents": "EK_AGENTS"
   }
 }

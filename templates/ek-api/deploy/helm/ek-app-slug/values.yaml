@@ -1,0 +1,153 @@
+# Settings for one installation. Copy the parts you change into your own values file and pass it with
+# `helm upgrade --install ... -f my-values.yaml`; see docs/kubernetes.md.
+
+image:
+  # The image the Container workflow publishes (ghcr.io/<owner>/<repo>).
+#if (UseDatabase)
+  # The migration job uses the same name with -migrator after it.
+#endif
+#if (UseWorker)
+  # The worker uses the same name with -worker after it.
+#endif
+  repository: ghcr.io/your-org/ek-app-slug
+  # Empty means the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# The Secret the pods read their settings from, one environment variable per key, created before
+# installing (kubectl create secret generic ... --from-env-file). The chart never holds secrets.
+# Its keys are the same settings as the api service's environment in compose.yaml:
+#if (UseDatabase)
+#   ConnectionStrings__Default
+#endif
+#if (UseRedis)
+#   ConnectionStrings__Cache
+#endif
+#if (UseMessaging)
+#   ConnectionStrings__Messaging
+#endif
+#if (UseOidc)
+#   Oidc__Authority, Oidc__Audience
+#endif
+#if (UseExternal)
+#   ExternalAuth__Providers__<Google|Apple|Microsoft>__ClientIds__0
+#endif
+#if (UseSmtp)
+#   Email__FromAddress, Email__Smtp__Host, Email__Smtp__Port, Email__Smtp__UserName, Email__Smtp__Password
+#endif
+#if (UseStorage)
+#   Storage__ServiceUrl, Storage__PublicServiceUrl, Storage__Bucket, Storage__AccessKey, Storage__SecretKey
+#endif
+#if (UseStripe)
+#   Billing__Stripe__SecretKey, Billing__Stripe__WebhookSecrets__0 and the Billing__Stripe__*Url settings
+#endif
+#if (UseIyzico)
+#   Billing__Iyzico__ApiKey, Billing__Iyzico__SecretKey, Billing__Iyzico__MerchantId and the *Url settings
+#endif
+#if (UseMeilisearch)
+#   OutboundHttp__Meilisearch__BaseAddress, Search__Meilisearch__Key
+#endif
+#if (UseOpenAi)
+#   Ai__Endpoint, Ai__Key
+#endif
+#if (UseOllama)
+#   Ai__Endpoint
+#endif
+existingSecret: ek-app-slug
+
+# Settings that are not secret, as environment variables (Section__Key: value).
+env:
+  # TLS ends at the ingress; the pods speak plain HTTP inside the cluster.
+  Api__UseHttpsRedirection: "false"
+  # Trust X-Forwarded-For from the cluster's pod network (k3s 10.42.0.0/16, kind 10.244.0.0/16), so
+  # rate limits and logs see the caller's address, not the ingress controller's.
+  ForwardedHeaders__KnownNetworks__0: 10.0.0.0/8
+  RateLimiting__Enabled: "true"
+
+api:
+  replicas: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    # Average CPU use, as a share of the requests above, that adds a pod.
+    targetCPUUtilizationPercentage: 70
+  # Keeps this many API pods up while nodes are drained.
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+#if (UseWorker)
+
+worker:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+#endif
+#if (UseDatabase)
+
+migrations:
+  # Runs the migration bundles before each install and upgrade; the release fails if they fail.
+  enabled: true
+  # How long the job may run before the release fails.
+  activeDeadlineSeconds: 600
+#endif
+
+service:
+  type: ClusterIP
+  port: 80
+#if (UseGrpc)
+  grpcPort: 8081
+#endif
+
+ingress:
+  enabled: false
+  # For example nginx or traefik (k3s); empty uses the cluster's default class.
+  className: ""
+  annotations: {}
+  # cert-manager.io/cluster-issuer: letsencrypt
+  host: api.example.com
+  # The Secret with the host's certificate; cert-manager fills it when the annotation above is set.
+  tlsSecretName: ""
+#if (UseGrpc)
+  # Routes gRPC on its own host, over HTTP/2 to the pods (see docs/kubernetes.md).
+  grpc:
+    enabled: false
+    host: grpc.example.com
+    annotations:
+      nginx.ingress.kubernetes.io/backend-protocol: GRPC
+    tlsSecretName: ""
+#endif
+
+networkPolicy:
+  # Pods accept traffic only on their own ports; set `from` to limit who may call them, for example
+  # the ingress controller's namespace:
+  #   - namespaceSelector:
+  #       matchLabels:
+  #         kubernetes.io/metadata.name: ingress-nginx
+  enabled: true
+  from: []
+#if (UseMonitoring)
+
+metrics:
+  # A ServiceMonitor for the Prometheus Operator, scraping /metrics on port 9464. Needs its CRDs.
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+#endif
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

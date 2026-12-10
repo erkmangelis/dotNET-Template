@@ -40,7 +40,7 @@ jobs:
         run: dotnet run --project src/Erkmangelis.Ek -c Release --no-build -- matrix --github >> "$GITHUB_OUTPUT"
       - name: Pack released versions for the update tests
         run: |
-          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0; do
+          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0 0.15.0; do
             git worktree add "$RUNNER_TEMP/v$version" "v$version"
             dotnet pack "$RUNNER_TEMP/v$version/Erkmangelis.Templates.csproj" -c Release -o released
           done
@@ -59,7 +59,7 @@ jobs:
     # Every preset, plus combinations that cover every pair of option values that can occur
     # together, computed from catalog/ by `ek matrix`. Anything the catalog's rules accept is
     # supported; the rules reject the rest with a reason.
-    name: Acceptance (${{ matrix.name }}, architecture ${{ matrix.architecture }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, email ${{ matrix.email }}, jobs ${{ matrix.jobs }}, storage ${{ matrix.storage }}, documents ${{ matrix.documents }}, realtime ${{ matrix.realtime }}, notifications ${{ matrix.notifications }}, webhooks ${{ matrix.webhooks }}, messaging ${{ matrix.messaging }}, tenancy ${{ matrix.tenancy }}, billing ${{ matrix.billing }}, fulltext ${{ matrix.fulltext }}, geo ${{ matrix.geo }}, timeseries ${{ matrix.timeseries }}, docstore ${{ matrix.docstore }}, ai ${{ matrix.ai }}, rag ${{ matrix.rag }}, cache ${{ matrix.cache }}, monitoring ${{ matrix.monitoring }}, worker ${{ matrix.worker }}, aspire ${{ matrix.aspire }}, agents ${{ matrix.agents }})
+    name: Acceptance (${{ matrix.name }}, architecture ${{ matrix.architecture }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, email ${{ matrix.email }}, jobs ${{ matrix.jobs }}, storage ${{ matrix.storage }}, documents ${{ matrix.documents }}, realtime ${{ matrix.realtime }}, notifications ${{ matrix.notifications }}, webhooks ${{ matrix.webhooks }}, messaging ${{ matrix.messaging }}, tenancy ${{ matrix.tenancy }}, billing ${{ matrix.billing }}, fulltext ${{ matrix.fulltext }}, geo ${{ matrix.geo }}, timeseries ${{ matrix.timeseries }}, docstore ${{ matrix.docstore }}, ai ${{ matrix.ai }}, rag ${{ matrix.rag }}, grpc ${{ matrix.grpc }}, graphql ${{ matrix.graphql }}, cache ${{ matrix.cache }}, monitoring ${{ matrix.monitoring }}, worker ${{ matrix.worker }}, aspire ${{ matrix.aspire }}, helm ${{ matrix.helm }}, iac ${{ matrix.iac }}, agents ${{ matrix.agents }})
     needs: pack
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -81,7 +81,7 @@ jobs:
           scripts/acceptance.sh
           --package "$(ls artifacts/Erkmangelis.Templates.*.nupkg)"
           --architecture ${{ matrix.architecture }} --auth ${{ matrix.auth }} --db ${{ matrix.db }} --email ${{ matrix.email }} --jobs ${{ matrix.jobs }}
-          --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --ai ${{ matrix.ai }} --rag ${{ matrix.rag }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --agents ${{ matrix.agents }}
+          --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --ai ${{ matrix.ai }} --rag ${{ matrix.rag }} --grpc ${{ matrix.grpc }} --graphql ${{ matrix.graphql }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --helm ${{ matrix.helm }} --iac ${{ matrix.iac }} --agents ${{ matrix.agents }}
           --compose
 
   update:
@@ -109,6 +109,7 @@ jobs:
           - { from: 0.12.0, architecture: compact, auth: oidc, db: postgres, email: none, jobs: hosted, storage: s3, documents: false, realtime: false, notifications: true, webhooks: false, messaging: none, tenancy: shared, billing: plans, cache: none, monitoring: false, worker: false, aspire: false, agents: claude }
           - { from: 0.13.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: none, documents: false, realtime: false, notifications: true, webhooks: true, messaging: none, tenancy: shared, billing: stripe, cache: none, monitoring: false, worker: false, aspire: false, agents: claude }
           - { from: 0.14.0, architecture: compact, auth: identity, db: postgres, email: none, jobs: hosted, storage: none, documents: false, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: none, billing: none, cache: memory, monitoring: false, worker: false, aspire: false, agents: claude }
+          - { from: 0.15.0, architecture: modular, auth: oidc, db: sqlite, email: none, jobs: hosted, storage: none, documents: false, realtime: true, notifications: false, webhooks: false, messaging: none, tenancy: none, billing: none, cache: memory, monitoring: false, worker: false, aspire: false, agents: shared }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -157,12 +158,67 @@ jobs:
           docker buildx build --platform linux/amd64,linux/arm64 --target worker .
           docker buildx build --platform linux/amd64,linux/arm64 --target final .
 
+  kubernetes:
+    # The Helm chart installs on a throwaway kind cluster and passes `helm test`, through the
+    # generated project's own scripts/kind-deploy.sh, and the OpenTofu recipe formats and validates.
+    name: Helm chart on kind (${{ matrix.name }})
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The saas-api preset with both new API styles and the Hetzner recipe on top.
+          - name: saas-api with gRPC, GraphQL and the Hetzner recipe
+            preset: saas-api
+            options: '{"grpc": true, "graphql": true, "iac": "hetzner"}'
+          - name: SQL Server, worker, RabbitMQ and gRPC
+            preset: ""
+            options: '{"auth": "oidc", "db": "sqlserver", "jobs": "hangfire", "worker": true, "messaging": "rabbitmq", "grpc": true, "helm": true}'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v5
+        with:
+          name: package
+          path: artifacts
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with:
+          install_only: true
+      - uses: opentofu/setup-opentofu@v1
+      - name: Generate
+        run: |
+          dotnet new install "$(ls artifacts/Erkmangelis.Templates.*.nupkg)"
+          # The preset's options with the row's own on top, as one set of dotnet new arguments.
+          options="$(jq -r --arg preset "${{ matrix.preset }}" --argjson own '${{ matrix.options }}' \
+            '((.presets[] | select(.name == $preset) | .options) // {}) + $own | to_entries | map("--\(.key) \(.value)") | join(" ")' catalog/presets.json)"
+          # shellcheck disable=SC2086
+          dotnet new ek-api -n Acme.Notes -o "$RUNNER_TEMP/acme" $options
+      - name: Lint the chart
+        working-directory: ${{ runner.temp }}/acme
+        run: helm lint --strict deploy/helm/acme-notes
+      - name: Deploy to kind and run helm test
+        working-directory: ${{ runner.temp }}/acme
+        run: bash scripts/kind-deploy.sh
+      - name: Format and validate the OpenTofu recipe
+        working-directory: ${{ runner.temp }}/acme
+        run: |
+          if [[ -d deploy/tofu ]]; then
+            tofu fmt -check -recursive deploy/tofu
+            tofu -chdir=deploy/tofu init -backend=false
+            tofu -chdir=deploy/tofu validate
+          fi
+
   supported:
     # One required check for branch protection.
     name: All supported combinations pass
     if: always()
-    needs: [pack, acceptance, update, images]
+    needs: [pack, acceptance, update, images, kubernetes]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          [[ "${{ needs.pack.result }}" == success && "${{ needs.acceptance.result }}" == success && "${{ needs.update.result }}" == success && "${{ needs.images.result }}" == success ]]
+          [[ "${{ needs.pack.result }}" == success && "${{ needs.acceptance.result }}" == success && "${{ needs.update.result }}" == success && "${{ needs.images.result }}" == success && "${{ needs.kubernetes.result }}" == success ]]

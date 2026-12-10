@@ -7,6 +7,7 @@ builder.AddStorage();
 builder.AddOidcAuth();
 builder.Services.AddApiKeys();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 builder.Services.AddFiles();
 
 var app = builder.Build();

@@ -5,6 +5,7 @@ builder.AddObservability();
 builder.AddDatabase();
 builder.AddEmail();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 
 var app = builder.Build();
 

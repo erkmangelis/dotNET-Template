@@ -6,6 +6,7 @@ builder.AddDatabase();
 builder.Services.AddScoped<AppEvents>();
 builder.AddWebhooks();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 
 var app = builder.Build();
 

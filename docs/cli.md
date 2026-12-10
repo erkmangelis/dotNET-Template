@@ -44,12 +44,12 @@ Running that command gives the same files (CI checks this for every preset). Oth
 | Preset | For | Options |
 | --- | --- | --- |
 | `minimal` | The hardened API alone, notes in memory | everything `none`/`false` |
-| `saas-api` | A product sold to organizations | `--auth identity --db postgres --email smtp --jobs hangfire --storage s3 --documents --notifications --webhooks --tenancy shared --fulltext postgres --cache redis --monitoring --agents claude` |
+| `saas-api` | A product sold to organizations | `--auth identity --db postgres --email smtp --jobs hangfire --storage s3 --documents --notifications --webhooks --tenancy shared --fulltext postgres --cache redis --monitoring --helm --agents claude` |
 | `api-worker` (alias `ek-worker`) | An API plus a worker that runs its jobs | `--db postgres --jobs hangfire --monitoring --worker --aspire` |
 | `sso-api` | Accounts in your identity provider | `--auth oidc --db postgres` |
 | `single-box` | One small machine such as a Raspberry Pi | `--auth identity --db sqlite --email smtp --jobs hosted --storage s3 --cache memory` |
 | `realtime` | Live updates and notifications for signed-in users | `--auth identity --db postgres --jobs hosted --realtime --notifications --cache memory` |
-| `service` | One independently deployed service among several | `--architecture layered --auth oidc --db postgres --messaging rabbitmq --cache redis --monitoring --aspire` |
+| `service` | One independently deployed service among several | `--architecture layered --auth oidc --db postgres --messaging rabbitmq --grpc --cache redis --monitoring --aspire` |
 | `telemetry` | Devices that report where they are and what they measure | `--auth identity --db postgres --jobs hosted --fulltext postgres --geo --timeseries --cache memory --monitoring` |
 | `assistant` | An app with an AI assistant over its users' own notes | `--auth identity --db postgres --jobs hosted --fulltext postgres --ai ollama --rag --cache memory` |
 
@@ -103,6 +103,11 @@ error: This combination is not supported:
 | `ai-needs-database` | `--ai openai\|ollama` | a database; PostgreSQL if you chose none |
 | `rag-needs-ai` | `--rag` | `--ai openai\|ollama`; Ollama if you chose none |
 | `rag-needs-postgres` | `--rag` | `--db postgres`, set for you if you chose none |
+| `graphql-needs-database` | `--graphql` | a database; PostgreSQL if you chose none |
+| `helm-without-sqlite` | `--helm` | a database server or none: a SQLite file can't be shared by several pods |
+| `iac-needs-helm` | `--iac hetzner` | `--helm`, set for you |
+| `hetzner-runs-postgres` | `--iac hetzner` | `--db postgres`, set for you if you chose none, and no `--timeseries` (CloudNativePG's images have no TimescaleDB) |
+| `hetzner-one-postgres-image` | `--iac hetzner` with `--geo` | no `--rag`: CloudNativePG has no image with both PostGIS and pgvector |
 
 Plain `dotnet new` applies the same rules through the template's computed symbols but cannot reject
 anything: `dotnet new ek-api --auth identity --db none` quietly generates PostgreSQL. Tests check

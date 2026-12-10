@@ -3,6 +3,10 @@
   <PropertyGroup>
     <RootNamespace>MyProject.Api</RootNamespace>
     <UserSecretsId>MyProject-0f6a3c1e-7d4b-4a52-9c1e-5b8d2f7a9e30</UserSecretsId>
+<!--#if (UseGraphql) -->
+    <!-- Hot Chocolate's global usings bring types such as HotChocolate.Path into every file; the GraphQL files name their usings. -->
+    <HotChocolateImplicitUsings>disable</HotChocolateImplicitUsings>
+<!--#endif -->
   </PropertyGroup>
 
   <ItemGroup>
@@ -63,6 +67,18 @@
     <PackageReference Include="Pgvector.EntityFrameworkCore" />
 <!--#endif -->
 <!--#endif -->
+<!--#if (UseGrpc) -->
+    <PackageReference Include="Grpc.AspNetCore" />
+    <PackageReference Include="Grpc.AspNetCore.HealthChecks" />
+    <PackageReference Include="Grpc.AspNetCore.Server.Reflection" />
+<!--#endif -->
+<!--#if (UseGraphql) -->
+    <PackageReference Include="HotChocolate.AspNetCore" />
+<!--#if (UseAuth) -->
+    <PackageReference Include="HotChocolate.AspNetCore.Authorization" />
+<!--#endif -->
+    <PackageReference Include="HotChocolate.Data.EntityFramework" />
+<!--#endif -->
 <!--#if (UseMessaging) -->
     <PackageReference Include="WolverineFx.EntityFrameworkCore" />
 <!--#if (UsePostgres) -->
@@ -102,6 +118,10 @@
 <!--#if (UseOidc) -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
 <!--#endif -->
+<!--#if (UseOidc || UseExternal) -->
+    <!-- Microsoft.IdentityModel.Tokens brings a vulnerable version; the pin is in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+<!--#endif -->
 <!--#if (UseDocuments) -->
     <PackageReference Include="MiniExcel" />
     <PackageReference Include="PdfPig" />
@@ -113,6 +133,13 @@
     <PackageReference Include="tusdotnet" />
 <!--#endif -->
   </ItemGroup>
+<!--#if (UseGrpc) -->
+
+  <ItemGroup>
+    <!-- The gRPC contract: messages, the server base class and a client are generated from it on build. -->
+    <Protobuf Include="Features/Grpc/notes.proto" GrpcServices="Both" />
+  </ItemGroup>
+<!--#endif -->
 <!--#if (UseLayered) -->
 
   <ItemGroup>

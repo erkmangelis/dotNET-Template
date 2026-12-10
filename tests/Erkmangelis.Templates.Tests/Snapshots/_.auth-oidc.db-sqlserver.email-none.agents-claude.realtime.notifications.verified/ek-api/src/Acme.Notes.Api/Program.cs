@@ -9,6 +9,7 @@ builder.Services.AddScoped<AppEvents>();
 builder.AddRealtime();
 builder.AddNotifications();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 
 var app = builder.Build();
 

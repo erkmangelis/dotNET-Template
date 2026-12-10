@@ -77,7 +77,7 @@ public sealed class SpecResolverTests
     public void An_option_next_to_a_preset_that_breaks_one_of_its_values_is_rejected_with_the_reason()
     {
         // saas-api searches with PostgreSQL's own full-text search, which SQLite does not have.
-        var result = SpecResolver.Resolve(Catalog, "Acme.Notes", "saas-api", new Dictionary<string, string> { ["db"] = "sqlite" });
+        var result = SpecResolver.Resolve(Catalog, "Acme.Notes", "saas-api", new Dictionary<string, string> { ["fulltext"] = "postgres", ["helm"] = "false", ["db"] = "sqlite" });
 
         Assert.Contains("[postgres-search-needs-postgres]", Assert.Single(result.Errors));
     }

@@ -43,16 +43,20 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 | `--docstore` | `none`, `marten` | `none` | Checklists stored as JSON documents in PostgreSQL with Marten (MIT): nested items and tags with no migration for their shape, LINQ queries into the JSON with a GIN index, optimistic concurrency, and one tenant per organization with `--tenancy`. Needs `--db postgres`. |
 | `--ai` | `none`, `openai`, `ollama` | `none` | Chat (`POST /v1/ai/chat`), streamed answers as server-sent events and note summaries through Microsoft.Extensions.AI (MIT), with OpenTelemetry. Every call's tokens and cost are recorded, and limits per user per day, per organization per month and an app-wide monthly budget answer 429 before a call is made. `openai`: an OpenAI-compatible API (OpenAI, Azure OpenAI and others) with a key. `ollama`: open models (phi4-mini) in Ollama (MIT) in compose and Aspire, nothing leaves the machine. Turns PostgreSQL on when `--db` is `none`. |
 | `--rag` | `false`, `true` | `false` | Retrieval over the caller's own notes with pgvector: notes are cut into chunks and embedded by a background loop fed by the app's events, stored in a `vector(768)` column with an HNSW index; similar notes (`GET /v1/notes/similar`) and answers with numbered sources (`POST /v1/ai/ask`). Means `--ai ollama` when `--ai` is `none`; needs `--db postgres`. |
+| `--grpc` | `false`, `true` | `false` | A gRPC service for the notes next to REST (Grpc.AspNetCore, Apache-2.0): `notes.proto` with create, get, update and delete with optimistic concurrency, a paged list and a server-streamed export, on its own HTTP/2 port (8081), with gRPC health checks tied to readiness, reflection in development and integration tests through the generated client. |
+| `--graphql` | `false`, `true` | `false` | A GraphQL API for the notes with Hot Chocolate 16 (MIT; its Nitro IDE package is under the ChilliCream License and only served in development): cursor paging, filtering, sorting and projections over the notes table, a DataLoader, mutations through the same service as REST, error codes, a depth limit and introspection only in development. Turns PostgreSQL on when `--db` is `none`. |
 | `--cache` | `none`, `memory`, `redis` | `none` | HybridCache (MIT) for values, with stampede protection and tags, plus output caching for same-for-everyone responses; the notes read path is the example, with removal after every save. `memory`: each instance's memory. `redis`: Redis as a shared second level (Valkey 9 in compose, Aspire and tests), with a readiness check. |
 | `--monitoring` | `false`, `true` | `false` | A `monitoring` compose profile: an OpenTelemetry Collector, Prometheus scraping `/metrics` on a separate port, Alertmanager with four tested alert rules, Tempo for traces, Loki for logs and Grafana with the data sources and an API dashboard provisioned. |
 | `--worker` | `false`, `true` | `false` | A worker project and image that runs the jobs while the API only queues them. Means `--jobs hangfire`. |
 | `--aspire` | `false`, `true` | `false` | A .NET Aspire AppHost (MIT) that starts the database, the API and the worker for local development, with the Aspire dashboard. |
+| `--helm` | `false`, `true` | `false` | A Helm chart for Kubernetes: the API, the worker, migrations as a Job before each install and upgrade, Service, Ingress (with a gRPC host), autoscaling, a disruption budget, a NetworkPolicy, a ServiceMonitor and `helm test`, all pods under the restricted security standard. `scripts/kind-deploy.sh` and a CI job install it on a throwaway kind cluster; the Container workflow publishes it to GHCR. Not with `--db sqlite`. |
+| `--iac` | `none`, `hetzner` | `none` | An OpenTofu (MPL-2.0) recipe that creates one Hetzner Cloud server with a firewall and a volume, and on first boot k3s, PostgreSQL through CloudNativePG and the app's chart with Let's Encrypt certificates. Means `--helm`; needs `--db postgres` (set for you when `--db` is `none`). |
 | `--agents` | `none`, `shared`, `claude` | `shared` | `AGENTS.md` written for the chosen options; `claude` adds a `CLAUDE.md` that imports it. |
 
 Every `--auth` mode but `none`, `--jobs hangfire`, `--storage s3`, `--notifications`, `--webhooks` and `--messaging rabbitmq` need a
 database, so with `--db none` they generate the PostgreSQL output, as do `--fulltext`, `--geo`, `--timeseries`, `--docstore`, `--ai` and `--rag` (all but
 `--fulltext meilisearch` and `--ai` need PostgreSQL itself, and `ek` turns `--db` to `postgres` for them); `--rag` means `--ai ollama` when `--ai` is `none`; `--notifications` and `--tenancy shared|database` mean `--auth identity`
-when `--auth` is `none`; `--worker` means `--jobs hangfire`; `--tenancy database` means `--messaging none`; `--billing` means `--tenancy shared` when `--tenancy` is `none`. Every project gets outbound HTTP clients with
+when `--auth` is `none`; `--worker` means `--jobs hangfire`; `--tenancy database` means `--messaging none`; `--billing` means `--tenancy shared` when `--tenancy` is `none`; `--graphql` needs a database (PostgreSQL when `--db` is `none`); `--iac hetzner` means `--helm` and `--db postgres`, and `--helm` doesn't go with `--db sqlite`. Every project gets outbound HTTP clients with
 timeouts, retries, a circuit breaker and a host allowlist (Microsoft.Extensions.Http.Resilience), and the template's own
 Roslyn analyzers (EK0001 time from `TimeProvider`, EK0002 no blocking on tasks, EK0003 no `async void`). These rules live in
 [catalog/modules.json](catalog/modules.json): `ek` applies them and rejects a combination that
@@ -63,7 +67,7 @@ breaks one, with the reason. Presets (`minimal`, `saas-api`, `api-worker` alias 
 
 Every combination the catalog's rules accept is supported, and CI tests a set chosen from the
 catalog by `ek matrix`: every preset, plus combinations that cover every pair of option values that
-can occur together (34 in all, instead of the tens of millions of possible combinations). For each, CI runs
+can occur together (43 in all, instead of the tens of millions of possible combinations). For each, CI runs
 the acceptance test ([scripts/acceptance.sh](scripts/acceptance.sh)):
 
 1. generates the project outside the source tree from the packed `.nupkg`,
@@ -82,6 +86,11 @@ the acceptance test ([scripts/acceptance.sh](scripts/acceptance.sh)):
    containers, and with `--monitoring` checks that Grafana shows the API's metrics, traces and logs.
 
 It also fails on any package with a known vulnerability.
+
+A `kubernetes` job installs the Helm chart on a throwaway kind cluster with the generated
+`scripts/kind-deploy.sh` and runs `helm test`, for the `saas-api` preset with gRPC, GraphQL and the
+Hetzner recipe (whose OpenTofu code it formats and validates) and for SQL Server with a worker and
+RabbitMQ.
 
 CI also generates projects with released versions (0.1.0, 0.3.0, 0.4.0, 0.5.0, 0.6.0 and 0.7.0), commits a file of
 the team's own, runs `ek update` to the current version and runs the same acceptance test on the

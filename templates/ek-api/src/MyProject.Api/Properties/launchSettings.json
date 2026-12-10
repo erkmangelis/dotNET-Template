@@ -6,20 +6,36 @@
       "dotnetRunMessages": true,
       "launchBrowser": true,
       "launchUrl": "scalar",
+//#if (UseGrpc)
+      "applicationUrl": "http://localhost:5080;http://localhost:5081",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Grpc__Port": "5081"
+      }
+//#else
       "applicationUrl": "http://localhost:5080",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
+//#endif
     },
     "https": {
       "commandName": "Project",
       "dotnetRunMessages": true,
       "launchBrowser": true,
       "launchUrl": "scalar",
+//#if (UseGrpc)
+      "applicationUrl": "https://localhost:7080;http://localhost:5080;http://localhost:5081",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Grpc__Port": "5081"
+      }
+//#else
       "applicationUrl": "https://localhost:7080;http://localhost:5080",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
+//#endif
     }
   }
 }

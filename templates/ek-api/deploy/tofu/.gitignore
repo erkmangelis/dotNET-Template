@@ -1,0 +1,6 @@
+# State holds every secret the recipe handled: keep it in a remote backend or a safe place, never in git.
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+*.auto.tfvars

@@ -56,6 +56,9 @@ Never edit a migration that has been merged.
   through a `SearchKinds` value and a case in `SearchIndexer`, which reacts to `AppEvents`; code
   that changes notes outside the endpoints must publish the same events. Search queries always
   filter by owner and organization. See `docs/search.md`.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

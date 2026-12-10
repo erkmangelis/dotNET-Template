@@ -16,6 +16,13 @@ internal static class NoteEndpoints
         return services;
     }
 
+    /// <summary>
+    /// The note operations the API's endpoints share, whichever API style calls them.
+    /// Only the API registers it: the worker changes notes in jobs, without a caller.
+    /// </summary>
+    public static IServiceCollection AddNoteApi(this IServiceCollection services) =>
+        services.AddScoped<NoteService>();
+
     public static RouteGroupBuilder MapNoteEndpoints(this IEndpointRouteBuilder routes)
     {
         var notes = routes.MapGroup("/notes").WithTags("Notes");
@@ -35,27 +42,15 @@ internal static class NoteEndpoints
 
     private static async Task<Results<Created<NoteResponse>, ProblemHttpResult>> CreateAsync(
         CreateNoteRequest request,
-        INoteStore store,
-        TimeProvider time,
+        NoteService notes,
         HttpContext http,
-        NoteCache cache,
         CancellationToken cancellationToken)
     {
-        // The store fills in the record metadata when it saves.
-        var note = new Note
-        {
-            Id = Guid.CreateVersion7(time.GetUtcNow()),
-            Title = request.Title.Trim(),
-            Content = request.Content,
-        };
-
-        if (!await store.TryAddAsync(note, cancellationToken))
+        var result = await notes.CreateAsync(request.Title, request.Content, cancellationToken);
+        if (result.Note is not { } note)
         {
             return DuplicateTitle();
         }
-
-        // A read of this id before it existed may have cached "not found".
-        await cache.ForgetAsync(note.Id, cancellationToken);
 
         http.Response.Headers.ETag = ETags.For(note.Version);
         return TypedResults.Created(ApiVersions.PathFor(http, $"notes/{note.Id}"), NoteResponse.From(note));
@@ -74,13 +69,11 @@ internal static class NoteEndpoints
 
     private static async Task<Results<Ok<NoteResponse>, NotFound, StatusCodeHttpResult>> GetAsync(
         Guid id,
-        INoteStore store,
+        NoteService notes,
         HttpContext http,
-        NoteCache cache,
         CancellationToken cancellationToken)
     {
-        // Through the cache: see NoteCache and docs/caching.md for how fresh it is.
-        var note = await cache.FindAsync(id, store, cancellationToken);
+        var note = await notes.FindAsync(id, cancellationToken);
         if (note is null)
         {
             return TypedResults.NotFound();
@@ -95,12 +88,11 @@ internal static class NoteEndpoints
     private static async Task<Results<Ok<NoteResponse>, NotFound, ProblemHttpResult>> UpdateAsync(
         Guid id,
         UpdateNoteRequest request,
-        INoteStore store,
+        NoteService notes,
         HttpContext http,
-        NoteCache cache,
         CancellationToken cancellationToken)
     {
-        var note = await store.FindAsync(id, cancellationToken);
+        var note = await notes.FindForChangeAsync(id, cancellationToken);
         if (note is null)
         {
             return TypedResults.NotFound();
@@ -120,30 +112,28 @@ internal static class NoteEndpoints
             note.Version = request.Version ?? note.Version;
         }
 
-        var result = await store.TryUpdateAsync(note, cancellationToken);
-        if (result == NoteSaveResult.Saved)
+        var result = await notes.UpdateAsync(note, cancellationToken);
+        if (result.Outcome == NoteOutcome.Done)
         {
-            await cache.ForgetAsync(note.Id, cancellationToken);
             http.Response.Headers.ETag = ETags.For(note.Version);
         }
 
-        return result switch
+        return result.Outcome switch
         {
-            NoteSaveResult.Saved => TypedResults.Ok(NoteResponse.From(note)),
-            NoteSaveResult.Stale when ifMatch == IfMatch.Matches => PreconditionFailed(),
-            NoteSaveResult.Stale => EditConflict(),
+            NoteOutcome.Done => TypedResults.Ok(NoteResponse.From(note)),
+            NoteOutcome.Stale when ifMatch == IfMatch.Matches => PreconditionFailed(),
+            NoteOutcome.Stale => EditConflict(),
             _ => DuplicateTitle(),
         };
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(
         Guid id,
-        INoteStore store,
+        NoteService notes,
         HttpRequest request,
-        NoteCache cache,
         CancellationToken cancellationToken)
     {
-        var note = await store.FindAsync(id, cancellationToken);
+        var note = await notes.FindForChangeAsync(id, cancellationToken);
         if (note is null)
         {
             return TypedResults.NotFound();
@@ -155,15 +145,9 @@ internal static class NoteEndpoints
             return PreconditionFailed();
         }
 
-        var result = await store.TryDeleteAsync(note, cancellationToken);
-        if (result == NoteSaveResult.Saved)
+        return (await notes.DeleteAsync(note, cancellationToken)).Outcome switch
         {
-            await cache.ForgetAsync(note.Id, cancellationToken);
-        }
-
-        return result switch
-        {
-            NoteSaveResult.Saved => TypedResults.NoContent(),
+            NoteOutcome.Done => TypedResults.NoContent(),
             _ when ifMatch == IfMatch.Matches => PreconditionFailed(),
             _ => EditConflict(),
         };
@@ -171,13 +155,13 @@ internal static class NoteEndpoints
 
     private static async Task<Results<Ok<PagedResult<AuditEntryResponse>>, NotFound>> HistoryAsync(
         Guid id,
-        INoteStore store,
+        NoteService notes,
         AuditLog log,
         CancellationToken cancellationToken,
         [Range(1, Paging.MaxPage)] int page = 1,
         [Range(1, Paging.MaxPageSize)] int pageSize = Paging.DefaultPageSize)
     {
-        var note = await store.FindAsync(id, cancellationToken);
+        var note = await notes.FindForChangeAsync(id, cancellationToken);
         if (note is null)
         {
             return TypedResults.NotFound();

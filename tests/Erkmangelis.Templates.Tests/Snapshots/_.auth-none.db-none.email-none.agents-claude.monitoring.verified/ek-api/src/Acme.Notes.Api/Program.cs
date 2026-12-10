@@ -3,6 +3,7 @@
 builder.AddApiDefaults();
 builder.AddObservability();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 
 var app = builder.Build();
 

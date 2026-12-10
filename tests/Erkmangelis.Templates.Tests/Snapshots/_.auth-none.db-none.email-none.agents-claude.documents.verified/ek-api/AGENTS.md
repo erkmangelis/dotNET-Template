@@ -35,6 +35,9 @@ dotnet test
   Never block on a task (EK0002) or write `async void` (EK0003); see `docs/analyzers.md`.
 - Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
   timer. See `docs/background-work.md`.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
 - Exports go through `Spreadsheets` so formula cells are defused; PDFs through `PdfReports`.
   Check a document library's licence before adding or upgrading it. See `docs/documents.md`.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts

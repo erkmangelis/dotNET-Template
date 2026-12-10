@@ -10,6 +10,7 @@ builder.AddRealtime();
 builder.AddWebhooks();
 builder.AddNotifications();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 
 var app = builder.Build();
 

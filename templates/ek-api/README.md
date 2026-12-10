@@ -85,6 +85,13 @@ approvals.
 <!--#if (UseBilling) -->
 [docs/billing.md](docs/billing.md) covers plans, feature gates and quotas, and paying for a plan.
 <!--#endif -->
+<!--#if (UseGrpc) -->
+[docs/grpc.md](docs/grpc.md) covers the notes gRPC service, its port, health checks and changing
+the `.proto` contract.
+<!--#endif -->
+<!--#if (UseGraphql) -->
+[docs/graphql.md](docs/graphql.md) covers the GraphQL schema, its errors and safety limits.
+<!--#endif -->
 <!--#if (!UseCompact) -->
 [docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
 dependencies pointing the right way.
@@ -328,6 +335,12 @@ src/MyProject.Api/
 <!--#if (UseBilling) -->
   Features/Billing/       plans, entitlements, usage counters, subscriptions and the payment provider
 <!--#endif -->
+<!--#if (UseGrpc) -->
+  Features/Grpc/          notes.proto and the gRPC service, its own HTTP/2 port and health checks
+<!--#endif -->
+<!--#if (UseGraphql) -->
+  Features/GraphQL/       the GraphQL schema: note type, queries, mutations, DataLoader
+<!--#endif -->
 <!--#if (UseSearch) -->
   Features/Search/        the search table, its indexer and rebuild, and the search endpoint
 <!--#endif -->
@@ -384,6 +397,12 @@ loadtest/                 k6 load test
 <!--#if (UseMonitoring) -->
 monitoring/               collector, Prometheus, alert rules, Alertmanager, Tempo, Loki, Grafana dashboards
 <!--#endif -->
+<!--#if (UseHelm) -->
+deploy/helm/              the Helm chart for Kubernetes
+<!--#endif -->
+<!--#if (UseIac) -->
+deploy/tofu/              OpenTofu: one Hetzner Cloud server with k3s, PostgreSQL and the chart
+<!--#endif -->
 ```
 
 <!--#if (UseCompact) -->
@@ -400,6 +419,14 @@ Add a module by copying `src/Modules/Notes`: see [docs/architecture.md](docs/arc
 
 `docker compose up -d --build` runs the production image locally. [docs/deployment.md](docs/deployment.md)
 covers the Raspberry Pi or VPS setup with HTTPS through a Cloudflare Tunnel.
+<!--#if (UseHelm) -->
+[docs/kubernetes.md](docs/kubernetes.md) covers installing the Helm chart on a cluster, and
+`scripts/kind-deploy.sh` tries it on a throwaway local one.
+<!--#endif -->
+<!--#if (UseIac) -->
+[docs/infrastructure.md](docs/infrastructure.md) covers creating a production server on Hetzner
+Cloud with OpenTofu, in one `tofu apply`.
+<!--#endif -->
 <!--#if (UseMonitoring) -->
 `docker compose --profile monitoring up -d` adds Prometheus, Grafana, Tempo, Loki and alerts; see
 [docs/monitoring.md](docs/monitoring.md).

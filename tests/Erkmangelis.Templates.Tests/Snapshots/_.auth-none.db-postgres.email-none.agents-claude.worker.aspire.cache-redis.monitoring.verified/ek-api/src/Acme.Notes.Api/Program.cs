@@ -6,6 +6,7 @@ builder.AddDatabase();
 builder.AddCaching();
 builder.AddJobs();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 
 var app = builder.Build();
 

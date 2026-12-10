@@ -1,0 +1,145 @@
+#cloud-config
+# First boot of the server: rendered by main.tf. It runs once; see docs/infrastructure.md for changes later.
+package_update: true
+packages: [curl]
+
+write_files:
+  # Traefik, which k3s installs, gets certificates from Let's Encrypt for the app's ingress.
+  - path: /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
+    permissions: "0600"
+    content: |
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChartConfig
+      metadata:
+        name: traefik
+        namespace: kube-system
+      spec:
+        valuesContent: |-
+          certificatesResolvers:
+            letsencrypt:
+              acme:
+                email: ${acme_email}
+                storage: /data/acme.json
+                httpChallenge:
+                  entryPoint: web
+          persistence:
+            enabled: true
+
+  - path: /opt/app/database.yaml
+    permissions: "0600"
+    content: |
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: db
+        namespace: app
+      spec:
+        instances: 1
+        imageName: ${postgres_image}
+        storage:
+          size: ${database_size}Gi
+        bootstrap:
+          initdb:
+            database: app
+            owner: app
+
+  - path: /opt/app/settings.env
+    permissions: "0600"
+    content: |
+%{ for key, value in app_settings ~}
+      ${key}=${value}
+%{ endfor ~}
+
+  - path: /opt/app/release.yaml
+    permissions: "0600"
+    content: |
+      # The app, installed and upgraded by k3s's Helm controller. To upgrade, change this object's
+      # spec.version with kubectl (this file is only read on first boot).
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChart
+      metadata:
+        name: ${name}
+        namespace: kube-system
+      spec:
+        chart: ${chart}
+        version: "${chart_version}"
+        targetNamespace: app
+%{ if registry_username != "" ~}
+        dockerRegistrySecret:
+          name: ghcr
+%{ endif ~}
+        valuesContent: |-
+          image:
+            repository: ${image_repository}
+          existingSecret: ${name}
+%{ if registry_username != "" ~}
+          imagePullSecrets:
+            - name: ghcr
+%{ endif ~}
+          api:
+            # One server: one pod, and no disruption budget that would block draining it.
+            replicas: 1
+            podDisruptionBudget:
+              enabled: false
+          ingress:
+            enabled: true
+            className: traefik
+            host: ${domain}
+            annotations:
+              traefik.ingress.kubernetes.io/router.entrypoints: websecure
+              traefik.ingress.kubernetes.io/router.tls: "true"
+              traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+
+  - path: /opt/app/bootstrap.sh
+    permissions: "0700"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      exec >> /var/log/app-bootstrap.log 2>&1
+
+      echo "Waiting for the data volume"
+      until [ -e "${volume_device}" ]; do sleep 2; done
+      # PostgreSQL's files live on the volume, under k3s's local storage folder.
+      mkdir -p /var/lib/rancher/k3s/storage
+      echo "${volume_device} /var/lib/rancher/k3s/storage ext4 discard,nofail,defaults 0 0" >> /etc/fstab
+      mount /var/lib/rancher/k3s/storage
+
+      echo "Installing k3s ${k3s_version}"
+      curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - server \
+        --tls-san "${public_ip}" --write-kubeconfig-mode 600 --secrets-encryption
+      export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+      until kubectl get nodes >/dev/null 2>&1; do sleep 2; done
+
+      echo "Installing CloudNativePG ${cloudnative_pg_version}"
+      kubectl apply --server-side -f "https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-$(echo ${cloudnative_pg_version} | cut -d. -f1,2)/releases/cnpg-${cloudnative_pg_version}.yaml"
+      kubectl rollout status deployment -n cnpg-system cnpg-controller-manager --timeout=10m
+
+      echo "Creating the database"
+      kubectl create namespace app --dry-run=client -o yaml | kubectl apply -f -
+      kubectl apply -f /opt/app/database.yaml
+      until kubectl get secret db-app -n app >/dev/null 2>&1; do sleep 5; done
+      kubectl wait --for=condition=Ready cluster/db -n app --timeout=15m
+
+      echo "Writing the app's settings"
+      password="$(kubectl get secret db-app -n app -o jsonpath='{.data.password}' | base64 -d)"
+      kubectl create secret generic "${name}" -n app \
+        --from-literal=ConnectionStrings__Default="Host=db-rw;Database=app;Username=app;Password=$password" \
+        --from-env-file=/opt/app/settings.env \
+        --dry-run=client -o yaml | kubectl apply -f -
+%{ if registry_username != "" ~}
+      kubectl create secret docker-registry ghcr -n app --docker-server=ghcr.io \
+        --docker-username="${registry_username}" --docker-password="${registry_token}" \
+        --dry-run=client -o yaml | kubectl apply -f -
+      kubectl create secret docker-registry ghcr -n kube-system --docker-server=ghcr.io \
+        --docker-username="${registry_username}" --docker-password="${registry_token}" \
+        --dry-run=client -o yaml | kubectl apply -f -
+%{ endif ~}
+      # The secrets now live in Kubernetes (encrypted at rest); remove the copies on disk.
+      shred -u /opt/app/settings.env
+
+      echo "Installing the app"
+      cp /opt/app/release.yaml /var/lib/rancher/k3s/server/manifests/${name}.yaml
+      echo "Done: the Helm controller installs the chart; kubectl get helmchart,pods -A shows progress"
+
+runcmd:
+  - [/opt/app/bootstrap.sh]

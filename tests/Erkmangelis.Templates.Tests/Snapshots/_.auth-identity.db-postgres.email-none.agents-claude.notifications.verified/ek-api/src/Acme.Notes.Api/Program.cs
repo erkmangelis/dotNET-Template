@@ -7,6 +7,7 @@ builder.AddIdentityAuth();
 builder.Services.AddApiKeys();
 builder.AddNotifications();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 
 var app = builder.Build();
 

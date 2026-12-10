@@ -7,9 +7,6 @@ using Microsoft.AspNetCore.Authorization;
 #endif
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.FeatureManagement.AspNetCore;
-#if (UseMessaging)
-using Wolverine.EntityFrameworkCore;
-#endif
 
 namespace MyProject.Api.Features.Notes;
 
@@ -44,6 +41,13 @@ internal static class NoteEndpoints
 #endif
         return services;
     }
+
+    /// <summary>
+    /// The note operations the API's endpoints share, whichever API style calls them.
+    /// Only the API registers it: the worker changes notes in jobs, without a caller.
+    /// </summary>
+    public static IServiceCollection AddNoteApi(this IServiceCollection services) =>
+        services.AddScoped<NoteService>();
 
     public static RouteGroupBuilder MapNoteEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -119,75 +123,30 @@ internal static class NoteEndpoints
 
     private static async Task<Results<Created<NoteResponse>, ProblemHttpResult>> CreateAsync(
         CreateNoteRequest request,
-        INoteStore store,
-        TimeProvider time,
+        NoteService notes,
         HttpContext http,
 #if (UseAuth)
         ClaimsPrincipal user,
 #endif
-#if (UseAppEvents)
-        AppEvents events,
-#endif
-#if (UseCache)
-        NoteCache cache,
-#endif
-#if (UseMessaging)
-        IDbContextOutbox<AppDbContext> outbox,
-#endif
-#if (UseBilling)
-        Entitlements entitlements,
-#endif
         CancellationToken cancellationToken)
     {
-#if (UseBilling)
-        // Counted before the note exists, so two requests at once cannot both take the plan's last note.
-        if (!await entitlements.TryUseAsync(Meters.Notes, 1, cancellationToken))
-        {
-            return PlanProblems.LimitReached(Meters.Notes, (await entitlements.PlanAsync(cancellationToken)).LimitFor(Meters.Notes));
-        }
-
-#endif
-        // The store fills in the record metadata when it saves.
-        var note = new Note
-        {
-            Id = Guid.CreateVersion7(time.GetUtcNow()),
 #if (UseAuth)
-            OwnerId = user.GetUserId(),
+        var result = await notes.CreateAsync(user, request.Title, request.Content, cancellationToken);
+#else
+        var result = await notes.CreateAsync(request.Title, request.Content, cancellationToken);
 #endif
-            Title = request.Title.Trim(),
-            Content = request.Content,
-        };
-
-#if (UseMessaging)
-        // The change and its event commit in one transaction, and the event is sent once it has (see docs/messaging.md).
-        await using var transaction = await outbox.DbContext.Database.BeginTransactionAsync(cancellationToken);
-#endif
-        if (!await store.TryAddAsync(note, cancellationToken))
+        if (result.Note is not { } note)
         {
 #if (UseBilling)
-#if (UseMessaging)
-            // End the transaction first: where the database allows one writer at a time, the release would wait for it.
-            await transaction.RollbackAsync(cancellationToken);
-#endif
-            await entitlements.ReleaseAsync(Meters.Notes, 1, cancellationToken);
-#endif
+            return result.Outcome == NoteOutcome.LimitReached
+                ? PlanProblems.LimitReached(Meters.Notes, result.Limit)
+                : DuplicateTitle();
+#else
             return DuplicateTitle();
+#endif
         }
-
-#if (UseMessaging)
-        await outbox.PublishAsync(Created(note));
-        await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
-
-#endif
-#if (UseCache)
-        // A read of this id before it existed may have cached "not found".
-        await cache.ForgetAsync(note.Id, cancellationToken);
-#endif
 
         http.Response.Headers.ETag = ETags.For(note.Version);
-#if (UseAppEvents)
-        await events.PublishAsync(NoteEvent(AppEventTypes.NoteCreated, note), cancellationToken);
-#endif
         return TypedResults.Created(ApiVersions.PathFor(http, $"notes/{note.Id}"), NoteResponse.From(note));
     }
 
@@ -237,27 +196,17 @@ internal static class NoteEndpoints
 #endif
     private static async Task<Results<Ok<NoteResponse>, NotFound, StatusCodeHttpResult>> GetAsync(
         Guid id,
-        INoteStore store,
+        NoteService notes,
         HttpContext http,
 #if (UseAuth)
         ClaimsPrincipal user,
-        IAuthorizationService authorization,
-#endif
-#if (UseCache)
-        NoteCache cache,
 #endif
         CancellationToken cancellationToken)
     {
-#if (UseCache)
-        // Through the cache: see NoteCache and docs/caching.md for how fresh it is.
-        var note = await cache.FindAsync(id, store, cancellationToken);
 #if (UseAuth)
-        note = await OwnedOrNullAsync(note, user, authorization);
-#endif
-#elif (UseAuth)
-        var note = await FindOwnAsync(id, store, user, authorization, cancellationToken);
+        var note = await notes.FindAsync(user, id, cancellationToken);
 #else
-        var note = await store.FindAsync(id, cancellationToken);
+        var note = await notes.FindAsync(id, cancellationToken);
 #endif
         if (note is null)
         {
@@ -273,27 +222,17 @@ internal static class NoteEndpoints
     private static async Task<Results<Ok<NoteResponse>, NotFound, ProblemHttpResult>> UpdateAsync(
         Guid id,
         UpdateNoteRequest request,
-        INoteStore store,
+        NoteService notes,
         HttpContext http,
 #if (UseAuth)
         ClaimsPrincipal user,
-        IAuthorizationService authorization,
-#endif
-#if (UseAppEvents)
-        AppEvents events,
-#endif
-#if (UseCache)
-        NoteCache cache,
-#endif
-#if (UseMessaging)
-        IDbContextOutbox<AppDbContext> outbox,
 #endif
         CancellationToken cancellationToken)
     {
 #if (UseAuth)
-        var note = await FindOwnAsync(id, store, user, authorization, cancellationToken);
+        var note = await notes.FindForChangeAsync(user, id, cancellationToken);
 #else
-        var note = await store.FindAsync(id, cancellationToken);
+        var note = await notes.FindForChangeAsync(id, cancellationToken);
 #endif
         if (note is null)
         {
@@ -314,58 +253,34 @@ internal static class NoteEndpoints
             note.Version = request.Version ?? note.Version;
         }
 
-#if (UseMessaging)
-        // The change and its event commit in one transaction, and the event is sent once it has (see docs/messaging.md).
-        await using var transaction = await outbox.DbContext.Database.BeginTransactionAsync(cancellationToken);
-#endif
-        var result = await store.TryUpdateAsync(note, cancellationToken);
-        if (result == NoteSaveResult.Saved)
+        var result = await notes.UpdateAsync(note, cancellationToken);
+        if (result.Outcome == NoteOutcome.Done)
         {
-#if (UseMessaging)
-            await outbox.PublishAsync(Updated(note));
-            await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
-#endif
-#if (UseCache)
-            await cache.ForgetAsync(note.Id, cancellationToken);
-#endif
             http.Response.Headers.ETag = ETags.For(note.Version);
-#if (UseAppEvents)
-            await events.PublishAsync(NoteEvent(AppEventTypes.NoteUpdated, note), cancellationToken);
-#endif
         }
 
-        return result switch
+        return result.Outcome switch
         {
-            NoteSaveResult.Saved => TypedResults.Ok(NoteResponse.From(note)),
-            NoteSaveResult.Stale when ifMatch == IfMatch.Matches => PreconditionFailed(),
-            NoteSaveResult.Stale => EditConflict(),
+            NoteOutcome.Done => TypedResults.Ok(NoteResponse.From(note)),
+            NoteOutcome.Stale when ifMatch == IfMatch.Matches => PreconditionFailed(),
+            NoteOutcome.Stale => EditConflict(),
             _ => DuplicateTitle(),
         };
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(
         Guid id,
-        INoteStore store,
+        NoteService notes,
         HttpRequest request,
 #if (UseAuth)
         ClaimsPrincipal user,
-        IAuthorizationService authorization,
-#endif
-#if (UseAppEvents)
-        AppEvents events,
-#endif
-#if (UseCache)
-        NoteCache cache,
-#endif
-#if (UseMessaging)
-        IDbContextOutbox<AppDbContext> outbox,
 #endif
         CancellationToken cancellationToken)
     {
 #if (UseAuth)
-        var note = await FindOwnAsync(id, store, user, authorization, cancellationToken);
+        var note = await notes.FindForChangeAsync(user, id, cancellationToken);
 #else
-        var note = await store.FindAsync(id, cancellationToken);
+        var note = await notes.FindForChangeAsync(id, cancellationToken);
 #endif
         if (note is null)
         {
@@ -378,80 +293,30 @@ internal static class NoteEndpoints
             return PreconditionFailed();
         }
 
-#if (UseMessaging)
-        // The change and its event commit in one transaction, and the event is sent once it has (see docs/messaging.md).
-        await using var transaction = await outbox.DbContext.Database.BeginTransactionAsync(cancellationToken);
-#endif
-#if (UseAppEvents || UseCache || UseMessaging)
-        var result = await store.TryDeleteAsync(note, cancellationToken);
-        if (result == NoteSaveResult.Saved)
+        return (await notes.DeleteAsync(note, cancellationToken)).Outcome switch
         {
-#if (UseMessaging)
-            await outbox.PublishAsync(Deleted(note));
-            await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
-#endif
-#if (UseCache)
-            await cache.ForgetAsync(note.Id, cancellationToken);
-#endif
-#if (UseAppEvents && UseAuth)
-            await events.PublishAsync(new AppEvent(AppEventTypes.NoteDeleted, note.OwnerId, new NoteDeletedEvent(note.Id)), cancellationToken);
-#elif (UseAppEvents)
-            await events.PublishAsync(new AppEvent(AppEventTypes.NoteDeleted, UserId: null, new NoteDeletedEvent(note.Id)), cancellationToken);
-#endif
-        }
-
-        return result switch
-#else
-        return await store.TryDeleteAsync(note, cancellationToken) switch
-#endif
-        {
-            NoteSaveResult.Saved => TypedResults.NoContent(),
+            NoteOutcome.Done => TypedResults.NoContent(),
             _ when ifMatch == IfMatch.Matches => PreconditionFailed(),
             _ => EditConflict(),
         };
     }
-#if (UseMessaging)
-
-#if (UseAuth)
-    private static NoteCreated Created(Note note) => new(note.Id, note.OwnerId, note.Title, note.CreatedAt);
-
-    private static NoteUpdated Updated(Note note) => new(note.Id, note.OwnerId, note.Title, note.UpdatedAt);
-
-    private static NoteDeleted Deleted(Note note) => new(note.Id, note.OwnerId);
-#else
-    private static NoteCreated Created(Note note) => new(note.Id, note.Title, note.CreatedAt);
-
-    private static NoteUpdated Updated(Note note) => new(note.Id, note.Title, note.UpdatedAt);
-
-    private static NoteDeleted Deleted(Note note) => new(note.Id);
-#endif
-#endif
-#if (UseAppEvents)
-
-#if (UseAuth)
-    private static AppEvent NoteEvent(string type, Note note) => new(type, note.OwnerId, NoteResponse.From(note));
-#else
-    private static AppEvent NoteEvent(string type, Note note) => new(type, UserId: null, NoteResponse.From(note));
-#endif
-#endif
 #if (UseDatabase)
 
     private static async Task<Results<Ok<PagedResult<AuditEntryResponse>>, NotFound>> HistoryAsync(
         Guid id,
-        INoteStore store,
+        NoteService notes,
         AuditLog log,
 #if (UseAuth)
         ClaimsPrincipal user,
-        IAuthorizationService authorization,
 #endif
         CancellationToken cancellationToken,
         [Range(1, Paging.MaxPage)] int page = 1,
         [Range(1, Paging.MaxPageSize)] int pageSize = Paging.DefaultPageSize)
     {
 #if (UseAuth)
-        var note = await FindOwnAsync(id, store, user, authorization, cancellationToken);
+        var note = await notes.FindForChangeAsync(user, id, cancellationToken);
 #else
-        var note = await store.FindAsync(id, cancellationToken);
+        var note = await notes.FindForChangeAsync(id, cancellationToken);
 #endif
         if (note is null)
         {
@@ -465,21 +330,6 @@ internal static class NoteEndpoints
 #endif
         return TypedResults.Ok(entries.Map(AuditEntryResponse.From));
     }
-#endif
-#if (UseAuth)
-
-    /// <summary>The note, when it exists and <paramref name="user"/> owns it. Another user's note is not found, so ids cannot be probed.</summary>
-    private static async Task<Note?> FindOwnAsync(
-        Guid id,
-        INoteStore store,
-        ClaimsPrincipal user,
-        IAuthorizationService authorization,
-        CancellationToken cancellationToken) =>
-        await OwnedOrNullAsync(await store.FindAsync(id, cancellationToken), user, authorization);
-
-    /// <summary><paramref name="note"/> when <paramref name="user"/> owns it, otherwise null.</summary>
-    private static async Task<Note?> OwnedOrNullAsync(Note? note, ClaimsPrincipal user, IAuthorizationService authorization) =>
-        note is not null && (await authorization.AuthorizeAsync(user, note, NotePolicies.Owner)).Succeeded ? note : null;
 #endif
 
     private static ProblemHttpResult PreconditionFailed() => TypedResults.Problem(

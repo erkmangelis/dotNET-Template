@@ -83,3 +83,35 @@ jobs:
       - name: Alertmanager configuration
         run: docker run --rm -v ./monitoring/alertmanager:/etc/alertmanager:ro --entrypoint amtool prom/alertmanager:v0.35.0 check-config /etc/alertmanager/alertmanager.yml
 #endif
+#if (UseHelm)
+
+  kubernetes:
+    # Lints the chart, then installs it on a throwaway kind cluster and runs `helm test`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with:
+          install_only: true
+      - name: Lint the chart
+        run: helm lint --strict deploy/helm/ek-app-slug
+      - name: Deploy to kind and test
+        run: bash scripts/kind-deploy.sh
+#endif
+#if (UseIac)
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+      - name: Format
+        run: tofu fmt -check -recursive deploy/tofu
+      - name: Validate (no cloud account needed)
+        run: |
+          tofu -chdir=deploy/tofu init -backend=false
+          tofu -chdir=deploy/tofu validate
+#endif

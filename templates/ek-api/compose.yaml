@@ -86,12 +86,23 @@ services:
 #if (UseMessaging)
       ConnectionStrings__Messaging: amqp://app:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@broker:5672
 #endif
-#if (UseMonitoring)
+#if (UseMonitoring && UseGrpc)
+      # Metrics for Prometheus on port 9464, which is not published: only the compose network reaches it.
+      # 8081 is gRPC (HTTP/2 without TLS).
+      ASPNETCORE_HTTP_PORTS: "8080;8081;9464"
+      Monitoring__Prometheus__Enabled: "true"
+      # Traces and logs go to the monitoring profile's collector. Set it empty in .env to send nothing.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-http://otel-collector:4317}
+#elif (UseMonitoring)
       # Metrics for Prometheus on port 9464, which is not published: only the compose network reaches it.
       ASPNETCORE_HTTP_PORTS: "8080;9464"
       Monitoring__Prometheus__Enabled: "true"
       # Traces and logs go to the monitoring profile's collector. Set it empty in .env to send nothing.
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-http://otel-collector:4317}
+#elif (UseGrpc)
+      # 8081 is gRPC (HTTP/2 without TLS).
+      ASPNETCORE_HTTP_PORTS: "8080;8081"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 #else
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 #endif
@@ -99,6 +110,12 @@ services:
       RateLimiting__Enabled: ${RATE_LIMITING_ENABLED:-true}
     ports:
       - "${API_PORT:-8080}:8080"
+#if (UseGrpc && UseOidc)
+      # gRPC; on 8082 on this machine, because the dev Keycloak has 8081.
+      - "${GRPC_PORT:-8082}:8081"
+#elif (UseGrpc)
+      - "${GRPC_PORT:-8081}:8081"
+#endif
     stop_grace_period: 35s
 #if (UseSqlite && UseStorage)
     volumes:

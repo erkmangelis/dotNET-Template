@@ -7,6 +7,7 @@ builder.AddJobs();
 builder.AddOidcAuth();
 builder.Services.AddApiKeys();
 builder.Services.AddNotes();
+builder.Services.AddNoteApi();
 builder.AddMessaging();
 
 var app = builder.Build();
