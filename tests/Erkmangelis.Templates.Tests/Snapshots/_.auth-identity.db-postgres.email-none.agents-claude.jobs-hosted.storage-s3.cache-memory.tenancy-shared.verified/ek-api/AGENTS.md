@@ -71,6 +71,9 @@ Never edit a migration that has been merged.
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
   built from the file id. Never build a storage key from client input, never trust a client's
   content type (`FileSignatures` decides) and serve files as attachments only. See `docs/files.md`.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Read through `HybridCache` only where a slightly old value is fine, never before a write or a

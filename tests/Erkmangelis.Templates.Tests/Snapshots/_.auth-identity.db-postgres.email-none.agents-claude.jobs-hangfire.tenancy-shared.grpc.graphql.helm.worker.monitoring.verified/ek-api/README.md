@@ -20,6 +20,9 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 each organization's data is kept apart and each organization's settings, and
 [docs/compliance.md](docs/compliance.md) the audit history, suspension, data export, deletion and
 approvals.
+[docs/grpc.md](docs/grpc.md) covers the notes gRPC service, its port, health checks and changing
+the `.proto` contract.
+[docs/graphql.md](docs/graphql.md) covers the GraphQL schema, its errors and safety limits.
 [docs/analyzers.md](docs/analyzers.md) covers the project's own code rules (EK0001 and on).
 [docs/localization.md](docs/localization.md) covers answering in English, Turkish or another language,
 and [docs/feature-flags.md](docs/feature-flags.md) turning features on and off without a deploy.
@@ -127,6 +130,8 @@ src/Acme.Notes.Api/
   Resources/              messages in English (Messages.resx) and Turkish (Messages.tr.resx)
   Features/Notes/         the example feature: contracts, endpoints, storage
   Features/Tenancy/       organizations, memberships, invitations, settings and the request's organization
+  Features/Grpc/          notes.proto and the gRPC service, its own HTTP/2 port and health checks
+  Features/GraphQL/       the GraphQL schema: note type, queries, mutations, DataLoader
   Features/Auth/          ASP.NET Core Identity setup and email senders
   Data/                   AppDbContext, entity configuration, audit interceptor, migrations, development seed
   Features/Audit/         audit history endpoints
@@ -137,6 +142,7 @@ tests/Acme.Notes.Api.IntegrationTests/
 tests/Acme.Notes.Analyzers.Tests/
 loadtest/                 k6 load test
 monitoring/               collector, Prometheus, alert rules, Alertmanager, Tempo, Loki, Grafana dashboards
+deploy/helm/              the Helm chart for Kubernetes
 ```
 
 Add a feature as a new folder under `Features/` with its own endpoints, contracts and storage, and
@@ -146,6 +152,8 @@ register it in `Program.cs` the way Notes is.
 
 `docker compose up -d --build` runs the production image locally. [docs/deployment.md](docs/deployment.md)
 covers the Raspberry Pi or VPS setup with HTTPS through a Cloudflare Tunnel.
+[docs/kubernetes.md](docs/kubernetes.md) covers installing the Helm chart on a cluster, and
+`scripts/kind-deploy.sh` tries it on a throwaway local one.
 `docker compose --profile monitoring up -d` adds Prometheus, Grafana, Tempo, Loki and alerts; see
 [docs/monitoring.md](docs/monitoring.md).
 [docs/database.md](docs/database.md) covers migrations, the migration bundle and backups, and

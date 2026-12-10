@@ -66,7 +66,7 @@ spec:
             - name: metrics
               containerPort: 9464
 #endif
-          # Slow first start (migrations, warm-up) without a long liveness delay.
+          # Slow first start (warm-up) without a long liveness delay.
           startupProbe:
             httpGet:
               path: /health/live

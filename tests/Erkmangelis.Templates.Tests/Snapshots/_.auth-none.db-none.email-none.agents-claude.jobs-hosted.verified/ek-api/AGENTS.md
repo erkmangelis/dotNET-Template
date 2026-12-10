@@ -41,6 +41,9 @@ dotnet test
   entities or services. Every job must be safe to run twice: wrap effects that must happen once
   in `JobIdempotency.RunOnceAsync` with a key for that piece of work.
 - Work that only one instance may do at a time takes an `IDistributedLock` and skips when it is held.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

@@ -2,8 +2,8 @@
 # `helm upgrade --install ... -f my-values.yaml`; see docs/kubernetes.md.
 
 image:
-  # The images the Container workflow publishes (ghcr.io/<owner>/<repo>). The migration job and the
-  # worker use the same name with -migrator and -worker after it.
+  # The image the Container workflow publishes (ghcr.io/<owner>/<repo>).
+  # The migration job uses the same name with -migrator after it.
   repository: ghcr.io/your-org/acme-notes
   # Empty means the chart's appVersion.
   tag: ""

@@ -9,6 +9,12 @@ template with these options:
 - Authentication: ASP.NET Core Identity API endpoints with bearer tokens under `/v1/auth`.
 - Database: PostgreSQL 18 through EF Core and Npgsql (`src/Acme.Notes.Api/Data`).
 - Jobs: an in-process queue and cron schedules on hosted services (`src/Acme.Notes.Api/Infrastructure/Jobs`).
+- GraphQL: Hot Chocolate at `/graphql` (`src/Acme.Notes.Api/Features/GraphQL`), with paging,
+  filtering and sorting over notes; the Nitro IDE in Development only.
+- Kubernetes: the Helm chart in `deploy/helm/`; `scripts/kind-deploy.sh` installs it on a local kind
+  cluster as CI does.
+- Infrastructure: OpenTofu in `deploy/tofu/` creates one Hetzner Cloud server with k3s,
+  CloudNativePG and the chart.
 
 ## Commands
 
@@ -52,6 +58,17 @@ Never edit a migration that has been merged.
   a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
+- GraphQL types bind their fields explicitly (`NoteTypes.cs`): add a field there on purpose, never
+  expose an entity wholesale. Resolvers are instance methods on internal classes wrapped by an
+  `ObjectType<T>`; errors are `GraphQLException`s with a code from `NoteErrorCodes`. List queries
+  return an `IQueryable` filtered by owner before paging. See `docs/graphql.md`.
+- The chart never holds secrets: settings come from the Secret named in `existingSecret`. A new
+  setting the app needs in production goes in the `values.yaml` comment that lists the Secret's
+  keys. Pods stay restricted (non-root, read-only root filesystem); a folder the app writes to
+  needs an `emptyDir` in the deployment. Run `helm lint --strict` after changing the chart.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

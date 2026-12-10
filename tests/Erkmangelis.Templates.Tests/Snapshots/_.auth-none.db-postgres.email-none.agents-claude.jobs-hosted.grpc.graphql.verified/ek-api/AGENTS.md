@@ -9,6 +9,10 @@ template with these options:
 - Authentication: none. Every endpoint is anonymous.
 - Database: PostgreSQL 18 through EF Core and Npgsql (`src/Acme.Notes.Api/Data`).
 - Jobs: an in-process queue and cron schedules on hosted services (`src/Acme.Notes.Api/Infrastructure/Jobs`).
+- gRPC: the notes service from `src/Acme.Notes.Api/Features/Grpc/notes.proto` on its own HTTP/2 port
+  (8081), next to REST, with gRPC health checks.
+- GraphQL: Hot Chocolate at `/graphql` (`src/Acme.Notes.Api/Features/GraphQL`), with paging,
+  filtering and sorting over notes; the Nitro IDE in Development only.
 
 ## Commands
 
@@ -50,6 +54,16 @@ Never edit a migration that has been merged.
   a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
+- `notes.proto` is a public contract: add fields with new numbers, never renumber or reuse one
+  (mark removed ones `reserved`), and put a breaking change in a new package (`notes.v2`). Map
+  outcomes to gRPC status codes as `NotesGrpcService` does. See `docs/grpc.md`.
+- GraphQL types bind their fields explicitly (`NoteTypes.cs`): add a field there on purpose, never
+  expose an entity wholesale. Resolvers are instance methods on internal classes wrapped by an
+  `ObjectType<T>`; errors are `GraphQLException`s with a code from `NoteErrorCodes`. List queries
+  return an `IQueryable` filtered by owner before paging. See `docs/graphql.md`.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

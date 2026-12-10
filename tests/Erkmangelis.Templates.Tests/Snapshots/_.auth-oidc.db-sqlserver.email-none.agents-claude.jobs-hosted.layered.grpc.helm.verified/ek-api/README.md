@@ -15,6 +15,8 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries, and
 [docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
 [docs/outbound-http.md](docs/outbound-http.md) covers calling other services safely.
+[docs/grpc.md](docs/grpc.md) covers the notes gRPC service, its port, health checks and changing
+the `.proto` contract.
 [docs/architecture.md](docs/architecture.md) covers the project layout and the tests that keep
 dependencies pointing the right way.
 [docs/analyzers.md](docs/analyzers.md) covers the project's own code rules (EK0001 and on).
@@ -95,6 +97,7 @@ src/Acme.Notes.Api/
   Infrastructure/Jobs/    background work: the scoped background loop, in-process job queue and cron schedules
   Resources/              messages in English (Messages.resx) and Turkish (Messages.tr.resx)
   Features/Notes/         the example feature's HTTP endpoints; its code lives in the projects below
+  Features/Grpc/          notes.proto and the gRPC service, its own HTTP/2 port and health checks
   Features/Auth/          access-token validation for the OpenID Connect provider
   Data/                   AppDbContext, entity configuration, audit interceptor, migrations, development seed
   Features/Audit/         audit history endpoints
@@ -107,6 +110,7 @@ tests/Acme.Notes.Api.IntegrationTests/
 tests/Acme.Notes.Analyzers.Tests/
 tests/Acme.Notes.ArchitectureTests/
 loadtest/                 k6 load test
+deploy/helm/              the Helm chart for Kubernetes
 ```
 
 Add a feature by putting its entity in Domain, its contracts and ports in Application, its stores in
@@ -116,6 +120,8 @@ Infrastructure and its endpoints under the Api's `Features/`, the way Notes is.
 
 `docker compose up -d --build` runs the production image locally. [docs/deployment.md](docs/deployment.md)
 covers the Raspberry Pi or VPS setup with HTTPS through a Cloudflare Tunnel.
+[docs/kubernetes.md](docs/kubernetes.md) covers installing the Helm chart on a cluster, and
+`scripts/kind-deploy.sh` tries it on a throwaway local one.
 [docs/database.md](docs/database.md) covers migrations, the migration bundle and backups, and
 [docs/dapper.md](docs/dapper.md) hand-written SQL for a hot read path.
 

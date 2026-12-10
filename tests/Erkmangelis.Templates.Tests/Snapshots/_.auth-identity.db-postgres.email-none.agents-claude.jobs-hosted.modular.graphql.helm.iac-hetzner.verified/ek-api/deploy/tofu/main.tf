@@ -100,7 +100,8 @@ resource "hcloud_server" "server" {
   })
 
   # A changed cloud-init only applies to a new server: replace it on purpose with
-  # `tofu apply -replace=hcloud_server.server`, and upgrade the app with a new chart_version instead.
+  # `tofu apply -replace=hcloud_server.server`. Upgrade the app in the cluster instead (see
+  # docs/infrastructure.md).
   lifecycle {
     ignore_changes = [user_data, image]
   }

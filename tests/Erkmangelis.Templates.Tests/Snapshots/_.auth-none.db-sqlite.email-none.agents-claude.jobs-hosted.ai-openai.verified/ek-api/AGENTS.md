@@ -59,6 +59,9 @@ Never edit a migration that has been merged.
 - Text from users goes to the model fenced with `Prompts.Data`, after the app's instructions, and
   callers never send system messages. Treat model output as untrusted text: never execute it, never
   give the model tools or data the caller may not use. See `docs/ai.md`.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

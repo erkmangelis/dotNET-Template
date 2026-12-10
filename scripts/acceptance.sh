@@ -167,7 +167,7 @@ leftover() { if git grep -nIiE "$1" -- . ':!template-origin.json' ':!**/Data/Mig
 if [[ "$EFFECTIVE_DB" == none ]]; then
   # load-testing.md names the database its measured number was taken with, whatever the API uses.
   leftover 'Npgsql|EntityFramework|ConnectionStrings(:|__)Default|GetConnectionString\("Default|postgres|Testcontainers\.PostgreSql|migration' "database files or settings left with --db none" ':!docs/load-testing.md'
-  [[ ! -e src/$NAME.Api/Data && ! -e .config && ! -e docs/database.md && ! -e scripts ]] || fail "database folders left with --db none"
+  [[ ! -e src/$NAME.Api/Data && ! -e .config && ! -e docs/database.md && ! -e scripts/backup.sh ]] || fail "database folders left with --db none"
 fi
 if [[ "$EFFECTIVE_DB" != postgres ]]; then
   # The SSO guide's Keycloak runs on its own PostgreSQL, and load-testing.md names the database its

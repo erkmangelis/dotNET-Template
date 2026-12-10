@@ -14,6 +14,12 @@ template with these options:
   must be registered in both `Program.cs` files.
 - Tenancy: organizations in one shared database (`src/Acme.Notes.Api/Features/Tenancy`). Requests
   name their organization in the `X-Organization-Id` header, or work in the caller's personal one.
+- gRPC: the notes service from `src/Acme.Notes.Api/Features/Grpc/notes.proto` on its own HTTP/2 port
+  (8081), next to REST, with gRPC health checks.
+- GraphQL: Hot Chocolate at `/graphql` (`src/Acme.Notes.Api/Features/GraphQL`), with paging,
+  filtering and sorting over notes; the Nitro IDE in Development only.
+- Kubernetes: the Helm chart in `deploy/helm/`; `scripts/kind-deploy.sh` installs it on a local kind
+  cluster as CI does.
 - Monitoring: Prometheus scrapes `/metrics` on port 9464; the `monitoring` compose profile adds
   Grafana, Tempo, Loki and alert rules (`monitoring/`).
 
@@ -72,6 +78,20 @@ Never edit a migration that has been merged.
   erase in the request. See `docs/compliance.md`.
 - An admin action that cannot be undone goes through `ApprovalWorkflow` with an `IApprovalAction`,
   so a second admin approves it; the requester never decides their own request.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
+- `notes.proto` is a public contract: add fields with new numbers, never renumber or reuse one
+  (mark removed ones `reserved`), and put a breaking change in a new package (`notes.v2`). Map
+  outcomes to gRPC status codes as `NotesGrpcService` does. See `docs/grpc.md`.
+- GraphQL types bind their fields explicitly (`NoteTypes.cs`): add a field there on purpose, never
+  expose an entity wholesale. Resolvers are instance methods on internal classes wrapped by an
+  `ObjectType<T>`; errors are `GraphQLException`s with a code from `NoteErrorCodes`. List queries
+  return an `IQueryable` filtered by owner before paging. See `docs/graphql.md`.
+- The chart never holds secrets: settings come from the Secret named in `existingSecret`. A new
+  setting the app needs in production goes in the `values.yaml` comment that lists the Secret's
+  keys. Pods stay restricted (non-root, read-only root filesystem); a folder the app writes to
+  needs an `emptyDir` in the deployment. Run `helm lint --strict` after changing the chart.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

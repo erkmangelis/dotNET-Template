@@ -81,7 +81,11 @@ public sealed class GraphQLTests(ApiFactory api) : IAsyncLifetime
     [Fact]
     public async Task Owner_and_organization_columns_are_not_in_the_schema()
     {
+#if (UseAuth)
         var response = await PostAsync(_client, "{ notes { nodes { ownerId deletedAt } } }", new { });
+#else
+        var response = await PostAsync(_client, "{ notes { nodes { deletedAt } } }", new { });
+#endif
 
         Assert.False(response.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object);
         Assert.NotEqual(0, response.GetProperty("errors").GetArrayLength());

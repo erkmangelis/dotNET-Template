@@ -12,7 +12,7 @@ public sealed record UpdateNoteInput(Guid Id, string Title, string? Content, lon
 public sealed record DeleteNoteInput(Guid Id, long? Version);
 
 /// <summary>
-/// Writes go through <see cref="NoteService"/> like REST and gRPC, so limits, cache removal,
+/// Writes go through <see cref="NoteService"/> like every other API style, so limits, cache removal,
 /// events and messages are the same. Failures are GraphQL errors whose <c>extensions.code</c>
 /// says what went wrong (see docs/graphql.md).
 /// </summary>

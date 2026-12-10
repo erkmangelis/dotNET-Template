@@ -88,6 +88,22 @@ template with these options:
 - Retrieval: note chunks embedded into pgvector by a background loop, for similar notes and
   answers grounded in the caller's notes (`src/MyProject.Api/Features/Ai/Retrieval*.cs`).
 <!--#endif -->
+<!--#if (UseGrpc) -->
+- gRPC: the notes service from `src/MyProject.Api/Features/Grpc/notes.proto` on its own HTTP/2 port
+  (8081), next to REST, with gRPC health checks.
+<!--#endif -->
+<!--#if (UseGraphql) -->
+- GraphQL: Hot Chocolate at `/graphql` (`src/MyProject.Api/Features/GraphQL`), with paging,
+  filtering and sorting over notes; the Nitro IDE in Development only.
+<!--#endif -->
+<!--#if (UseHelm) -->
+- Kubernetes: the Helm chart in `deploy/helm/`; `scripts/kind-deploy.sh` installs it on a local kind
+  cluster as CI does.
+<!--#endif -->
+<!--#if (UseIac) -->
+- Infrastructure: OpenTofu in `deploy/tofu/` creates one Hetzner Cloud server with k3s,
+  CloudNativePG and the chart.
+<!--#endif -->
 <!--#if (UseMonitoring) -->
 - Monitoring: Prometheus scrapes `/metrics` on port 9464; the `monitoring` compose profile adds
   Grafana, Tempo, Loki and alert rules (`monitoring/`).
@@ -236,6 +252,26 @@ Never edit a migration that has been merged.
   runs in `RetrievalIndexLoop`, never in a request. Every retrieval query filters by owner and
   organization. Embeddings have `RetrievalDbContext.Dimensions` numbers; changing the embedding
   model needs a migration if that changes, and a rebuild of the index either way.
+<!--#endif -->
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
+<!--#if (UseGrpc) -->
+- `notes.proto` is a public contract: add fields with new numbers, never renumber or reuse one
+  (mark removed ones `reserved`), and put a breaking change in a new package (`notes.v2`). Map
+  outcomes to gRPC status codes as `NotesGrpcService` does. See `docs/grpc.md`.
+<!--#endif -->
+<!--#if (UseGraphql) -->
+- GraphQL types bind their fields explicitly (`NoteTypes.cs`): add a field there on purpose, never
+  expose an entity wholesale. Resolvers are instance methods on internal classes wrapped by an
+  `ObjectType<T>`; errors are `GraphQLException`s with a code from `NoteErrorCodes`. List queries
+  return an `IQueryable` filtered by owner before paging. See `docs/graphql.md`.
+<!--#endif -->
+<!--#if (UseHelm) -->
+- The chart never holds secrets: settings come from the Secret named in `existingSecret`. A new
+  setting the app needs in production goes in the `values.yaml` comment that lists the Secret's
+  keys. Pods stay restricted (non-root, read-only root filesystem); a folder the app writes to
+  needs an `emptyDir` in the deployment. Run `helm lint --strict` after changing the chart.
 <!--#endif -->
 <!--#if (UseDocuments) -->
 - Exports go through `Spreadsheets` so formula cells are defused; PDFs through `PdfReports`.

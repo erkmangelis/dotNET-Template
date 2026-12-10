@@ -11,14 +11,14 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 
-{{/* Selects one component's pods: api, worker or migrations. */}}
+{{/* Selects one component's pods, such as api. */}}
 {{- define "app.selector" -}}
 app.kubernetes.io/name: {{ .context.Chart.Name }}
 app.kubernetes.io/instance: {{ .context.Release.Name }}
 app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
-{{/* An image of the app: suffix is "", "-worker" or "-migrator". */}}
+{{/* An image of the app: suffix is "" for the API, or the other image's suffix. */}}
 {{- define "app.image" -}}
 {{- printf "%s%s:%s" .context.Values.image.repository .suffix (.context.Values.image.tag | default .context.Chart.AppVersion) -}}
 {{- end -}}

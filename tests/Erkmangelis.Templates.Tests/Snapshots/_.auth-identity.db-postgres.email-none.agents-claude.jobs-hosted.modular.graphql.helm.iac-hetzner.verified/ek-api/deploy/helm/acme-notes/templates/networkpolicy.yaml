@@ -19,7 +19,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 ---
-# Every other pod of the release (worker, migrations) accepts no connections at all.
+# Every other pod of the release accepts no connections at all.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

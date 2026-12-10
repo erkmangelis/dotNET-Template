@@ -70,7 +70,7 @@ variable "chart" {
 }
 
 variable "chart_version" {
-  description = "The chart version to deploy; the image tag is the chart's appVersion."
+  description = "The chart version the first boot installs; the image tag is the chart's appVersion. Later upgrades go through kubectl (docs/infrastructure.md)."
   type        = string
 }
 
@@ -110,10 +110,10 @@ variable "postgres_image" {
   description = "The PostgreSQL image CloudNativePG runs."
   type        = string
 #if (UseGeo)
-  # PostGIS on PostgreSQL 18; pgvector is not in this image.
+  # CloudNativePG's PostGIS image, on PostgreSQL 18.
   default = "ghcr.io/cloudnative-pg/postgis:18-3-standard-trixie"
 #else
-  # PostgreSQL 18 with pgvector, pgaudit and failover slots.
+  # CloudNativePG's standard PostgreSQL 18 image (with common extensions).
   default = "ghcr.io/cloudnative-pg/postgresql:18-standard-trixie"
 #endif
 }

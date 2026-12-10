@@ -1,8 +1,8 @@
 ﻿#!/usr/bin/env bash
 # Deploys the Helm chart to a throwaway kind cluster and checks it, as CI does: builds the images,
 # runs the backing services from compose.yaml as pods with the same names (so the api's settings
-# from compose work unchanged), installs the chart, which runs the migrations first, and runs
-# `helm test`. Needs docker, kind, kubectl, helm and python3. See docs/kubernetes.md.
+# from compose work unchanged), installs the chart and runs `helm test`. Needs docker, kind,
+# kubectl, helm and python3. See docs/kubernetes.md.
 #   scripts/kind-deploy.sh [--keep]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,6 +23,7 @@ trap cleanup EXIT
 
 # Throwaway secrets for compose's required settings, as in CI.
 {
+  printf 'MSSQL_ACCEPT_EULA=Y\nMSSQL_SA_PASSWORD=Ci-%s\n' "$(openssl rand -hex 16)"
   printf 'OIDC_AUTHORITY=https://auth.example.com/realms/app\nOIDC_AUDIENCE=app\n'
 } > .env.kind
 
@@ -44,7 +45,7 @@ config = json.load(sys.stdin)
 services = config["services"]
 documents = []
 
-# The services the api waits for, and theirs, except the migration job: the chart runs that.
+# The services the api waits for, and theirs, except compose's one-off setup job: the chart has its own.
 needed, pending = set(), ["api"]
 while pending:
     for name in services[pending.pop()].get("depends_on") or {}:

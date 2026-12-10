@@ -63,8 +63,8 @@ write_files:
   - path: /opt/app/release.yaml
     permissions: "0600"
     content: |
-      # The app, installed and upgraded by k3s's Helm controller. Change chart_version and apply,
-      # or edit this object with kubectl, to upgrade.
+      # The app, installed and upgraded by k3s's Helm controller. To upgrade, change this object's
+      # spec.version with kubectl (this file is only read on first boot).
       apiVersion: helm.cattle.io/v1
       kind: HelmChart
       metadata:
