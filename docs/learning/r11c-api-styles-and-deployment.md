@@ -409,7 +409,7 @@ guide states the trade-off plainly.
 | `graphql-needs-database` | GraphQL queries page and filter the notes table in SQL. |
 | `helm-without-sqlite` | A SQLite file can't be shared by several pods. |
 | `iac-needs-helm` | The recipe installs the chart. |
-| `hetzner-runs-postgres` | The recipe runs PostgreSQL; CloudNativePG has no TimescaleDB. |
+| `hetzner-runs-postgres` | The recipe runs PostgreSQL (and turns it on when `--db` is none, since the server runs it anyway); CloudNativePG has no TimescaleDB. |
 | `hetzner-one-postgres-image` | No CloudNativePG image has both PostGIS and pgvector. |
 
 Presets: `saas-api` gets `--helm` (a product sold to organizations will most likely run on a

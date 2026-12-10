@@ -50,13 +50,13 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 | `--worker` | `false`, `true` | `false` | A worker project and image that runs the jobs while the API only queues them. Means `--jobs hangfire`. |
 | `--aspire` | `false`, `true` | `false` | A .NET Aspire AppHost (MIT) that starts the database, the API and the worker for local development, with the Aspire dashboard. |
 | `--helm` | `false`, `true` | `false` | A Helm chart for Kubernetes: the API, the worker, migrations as a Job before each install and upgrade, Service, Ingress (with a gRPC host), autoscaling, a disruption budget, a NetworkPolicy, a ServiceMonitor and `helm test`, all pods under the restricted security standard. `scripts/kind-deploy.sh` and a CI job install it on a throwaway kind cluster; the Container workflow publishes it to GHCR. Not with `--db sqlite`. |
-| `--iac` | `none`, `hetzner` | `none` | An OpenTofu (MPL-2.0) recipe that creates one Hetzner Cloud server with a firewall and a volume, and on first boot k3s, PostgreSQL through CloudNativePG and the app's chart with Let's Encrypt certificates. Means `--helm`; needs `--db postgres` or none. |
+| `--iac` | `none`, `hetzner` | `none` | An OpenTofu (MPL-2.0) recipe that creates one Hetzner Cloud server with a firewall and a volume, and on first boot k3s, PostgreSQL through CloudNativePG and the app's chart with Let's Encrypt certificates. Means `--helm`; needs `--db postgres` (set for you when `--db` is `none`). |
 | `--agents` | `none`, `shared`, `claude` | `shared` | `AGENTS.md` written for the chosen options; `claude` adds a `CLAUDE.md` that imports it. |
 
 Every `--auth` mode but `none`, `--jobs hangfire`, `--storage s3`, `--notifications`, `--webhooks` and `--messaging rabbitmq` need a
 database, so with `--db none` they generate the PostgreSQL output, as do `--fulltext`, `--geo`, `--timeseries`, `--docstore`, `--ai` and `--rag` (all but
 `--fulltext meilisearch` and `--ai` need PostgreSQL itself, and `ek` turns `--db` to `postgres` for them); `--rag` means `--ai ollama` when `--ai` is `none`; `--notifications` and `--tenancy shared|database` mean `--auth identity`
-when `--auth` is `none`; `--worker` means `--jobs hangfire`; `--tenancy database` means `--messaging none`; `--billing` means `--tenancy shared` when `--tenancy` is `none`; `--graphql` needs a database (PostgreSQL when `--db` is `none`); `--iac hetzner` means `--helm`, and `--helm` doesn't go with `--db sqlite`. Every project gets outbound HTTP clients with
+when `--auth` is `none`; `--worker` means `--jobs hangfire`; `--tenancy database` means `--messaging none`; `--billing` means `--tenancy shared` when `--tenancy` is `none`; `--graphql` needs a database (PostgreSQL when `--db` is `none`); `--iac hetzner` means `--helm` and `--db postgres`, and `--helm` doesn't go with `--db sqlite`. Every project gets outbound HTTP clients with
 timeouts, retries, a circuit breaker and a host allowlist (Microsoft.Extensions.Http.Resilience), and the template's own
 Roslyn analyzers (EK0001 time from `TimeProvider`, EK0002 no blocking on tasks, EK0003 no `async void`). These rules live in
 [catalog/modules.json](catalog/modules.json): `ek` applies them and rejects a combination that
@@ -67,7 +67,7 @@ breaks one, with the reason. Presets (`minimal`, `saas-api`, `api-worker` alias 
 
 Every combination the catalog's rules accept is supported, and CI tests a set chosen from the
 catalog by `ek matrix`: every preset, plus combinations that cover every pair of option values that
-can occur together (41 in all, instead of the tens of millions of possible combinations). For each, CI runs
+can occur together (43 in all, instead of the tens of millions of possible combinations). For each, CI runs
 the acceptance test ([scripts/acceptance.sh](scripts/acceptance.sh)):
 
 1. generates the project outside the source tree from the packed `.nupkg`,

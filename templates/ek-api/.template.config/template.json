@@ -239,7 +239,7 @@
     "iac": {
       "type": "parameter",
       "datatype": "choice",
-      "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. 'hetzner' turns --helm on.",
+      "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. 'hetzner' turns --helm on, and PostgreSQL when --db is none.",
       "choices": [
         { "choice": "none", "description": "No infrastructure code." },
         { "choice": "hetzner", "description": "A Hetzner Cloud server with a firewall and a volume, running k3s, PostgreSQL through CloudNativePG and the app's Helm chart, from one tofu apply." }
@@ -291,7 +291,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql)))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql || iac == \"hetzner\")))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -303,7 +303,7 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql)"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql || iac == \"hetzner\")"
     },
     "UseJobs": {
       "type": "computed",

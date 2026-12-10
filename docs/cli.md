@@ -106,7 +106,7 @@ error: This combination is not supported:
 | `graphql-needs-database` | `--graphql` | a database; PostgreSQL if you chose none |
 | `helm-without-sqlite` | `--helm` | a database server or none: a SQLite file can't be shared by several pods |
 | `iac-needs-helm` | `--iac hetzner` | `--helm`, set for you |
-| `hetzner-runs-postgres` | `--iac hetzner` | `--db postgres` or none, and no `--timeseries` (CloudNativePG's images have no TimescaleDB) |
+| `hetzner-runs-postgres` | `--iac hetzner` | `--db postgres`, set for you if you chose none, and no `--timeseries` (CloudNativePG's images have no TimescaleDB) |
 | `hetzner-one-postgres-image` | `--iac hetzner` with `--geo` | no `--rag`: CloudNativePG has no image with both PostGIS and pgvector |
 
 Plain `dotnet new` applies the same rules through the template's computed symbols but cannot reject

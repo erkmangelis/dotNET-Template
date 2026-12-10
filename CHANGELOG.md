@@ -31,7 +31,8 @@ R11c, API styles and deployment: four new options, the last of R11's three parts
 - `--iac none|hetzner`: an OpenTofu (MPL-2.0) recipe in `deploy/tofu`: one Hetzner Cloud server with
   a firewall, a fixed IP and a volume; cloud-init installs k3s, CloudNativePG 1.30 with PostgreSQL 18
   (with PostGIS or pgvector as the options need), Traefik with Let's Encrypt and the chart through
-  k3s's Helm controller. CI formats and validates it. Means `--helm`.
+  k3s's Helm controller. CI formats and validates it. Means `--helm`, and PostgreSQL when `--db` is
+  none.
 - `NoteService`: REST, gRPC and GraphQL share one write path for notes (limits, ownership, cache
   removal, events, outbox messages).
 - Catalog rules `graphql-needs-database`, `helm-without-sqlite`, `iac-needs-helm`,

@@ -99,8 +99,10 @@ if [[ "$DB" == none && ( "$FULLTEXT" != none || "$GEO" == true || "$TIMESERIES" 
 if [[ "$DB" == none && ( "$AI" != none || "$RAG" == true ) ]]; then EFFECTIVE_DB=postgres; fi
 # GraphQL queries the notes table itself, so --graphql true means PostgreSQL when --db is none.
 if [[ "$DB" == none && "$GRAPHQL" == true ]]; then EFFECTIVE_DB=postgres; fi
-# The infrastructure recipe installs the Helm chart, so any --iac means --helm true.
+# The infrastructure recipe installs the Helm chart on a server that runs PostgreSQL, so any --iac
+# means --helm true, and PostgreSQL when --db is none.
 if [[ "$IAC" != none ]]; then HELM=true; fi
+if [[ "$DB" == none && "$IAC" != none ]]; then EFFECTIVE_DB=postgres; fi
 ACCOUNTS=false; [[ "$AUTH" == identity || "$AUTH" == external ]] && ACCOUNTS=true
 
 cleanup() {

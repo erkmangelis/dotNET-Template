@@ -235,7 +235,7 @@
           "default": false
         },
         "iac": {
-          "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. \u0027hetzner\u0027 turns --helm on.",
+          "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. \u0027hetzner\u0027 turns --helm on, and PostgreSQL when --db is none.",
           "enum": [
             "none",
             "hetzner"

@@ -371,7 +371,7 @@
       "type": "choice",
       "default": "none",
       "question": "Create the servers with OpenTofu?",
-      "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. 'hetzner' turns --helm on.",
+      "description": "Infrastructure as code with OpenTofu (MPL-2.0) in deploy/tofu. 'hetzner' turns --helm on, and PostgreSQL when --db is none.",
       "choices": [
         {
           "value": "none",
@@ -797,7 +797,6 @@
       },
       "requires": {
         "db": [
-          "none",
           "postgres"
         ]
       },
@@ -805,6 +804,9 @@
         "timeseries": [
           true
         ]
+      },
+      "fallback": {
+        "db": "postgres"
       },
       "reason": "The recipe runs PostgreSQL with CloudNativePG, whose images have no TimescaleDB."
     },
