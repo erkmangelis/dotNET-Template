@@ -45,7 +45,7 @@ Reflection is off outside Development: clients use the `.proto` file, not discov
 ## Health
 
 `grpc.health.v1.Health/Check` with an empty service name answers `SERVING` when the readiness checks
-pass, the same checks as `/health/ready`, so a load balancer or Kubernetes `grpc` probe can use it.
+pass, the same checks as `/health/ready`, so a load balancer or an orchestrator's `grpc` health probe can use it.
 
 ## Clients
 
