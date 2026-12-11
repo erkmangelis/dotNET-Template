@@ -2,9 +2,9 @@
   "$schema": "http://json.schemastore.org/template",
   "author": "erkmangelis",
   "classifications": [ "Web", "API", "Service" ],
-  "identity": "Erkmangelis.Templates.Api",
-  "groupIdentity": "Erkmangelis.Templates.Api",
-  "name": "Hardened ASP.NET Core HTTP API (ek)",
+  "identity": "Ekin.Templates.Api",
+  "groupIdentity": "Ekin.Templates.Api",
+  "name": "Hardened ASP.NET Core HTTP API (Ekin)",
   "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, plans and billing with Stripe or iyzico, full-text search, places, readings, documents, AI chat with usage limits and retrieval over notes with pgvector, gRPC and GraphQL, a Helm chart and OpenTofu infrastructure, .NET Aspire, code analyzers and AI agent guidance.",
   "shortName": "ek-api",
   "sourceName": "MyProject",
@@ -862,7 +862,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.16.0"
+        "value": "0.17.0"
       }
     }
   },

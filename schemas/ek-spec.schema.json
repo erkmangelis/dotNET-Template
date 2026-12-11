@@ -14,15 +14,19 @@
       "const": 1
     },
     "template": {
-      "description": "The template, by identity or short name.",
+      "description": "The template, by identity or short name. Former identities are accepted for projects made before a rename.",
       "enum": [
-        "Erkmangelis.Templates.Api",
-        "ek-api"
+        "Ekin.Templates.Api",
+        "ek-api",
+        "Erkmangelis.Templates.Api"
       ]
     },
     "package": {
-      "description": "The template package.",
-      "const": "Erkmangelis.Templates"
+      "description": "The template package. Former package names are accepted for projects made before a rename.",
+      "enum": [
+        "Ekin.Templates",
+        "Erkmangelis.Templates"
+      ]
     },
     "version": {
       "description": "The template package version that generated, or should generate, the project.",

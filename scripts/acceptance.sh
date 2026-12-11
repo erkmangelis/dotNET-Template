@@ -26,8 +26,8 @@
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
 #       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
-#       --helm false|true --iac none|hetzner --agents none|shared|claude [--package path/to/Erkmangelis.Templates.*.nupkg] [--compose] [--keep] \
-#       [--update-from path/to/older/Erkmangelis.Templates.*.nupkg]
+#       --helm false|true --iac none|hetzner --agents none|shared|claude [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
+#       [--update-from path/to/older/Ekin.Templates.*.nupkg]
 set -euo pipefail
 
 ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
@@ -118,8 +118,8 @@ fail() { echo "FAILED: $*" >&2; exit 1; }
 
 if [[ -z "$PACKAGE" ]]; then
   step "Pack the template"
-  dotnet pack "$REPO/Erkmangelis.Templates.csproj" -c Release -o "$WORK/package" --nologo -v quiet
-  PACKAGE="$(ls "$WORK"/package/Erkmangelis.Templates.*.nupkg)"
+  dotnet pack "$REPO/Ekin.Templates.csproj" -c Release -o "$WORK/package" --nologo -v quiet
+  PACKAGE="$(ls "$WORK"/package/Ekin.Templates.*.nupkg)"
 fi
 
 if [[ -z "$UPDATE_FROM" ]]; then
@@ -148,8 +148,8 @@ else
   git add -A && git -c user.name=acceptance -c user.email=acceptance@example.com commit -qm "Team notes"
 
   step "ek update to $(basename "$PACKAGE")"
-  dotnet build "$REPO/src/Erkmangelis.Ek" -c Release -p:EkBundleTemplate=false --nologo -v quiet -o "$WORK/ek"
-  dotnet "$WORK/ek/Erkmangelis.Ek.dll" update --from "$UPDATE_FROM" --to "$PACKAGE" || fail "ek update did not finish cleanly"
+  dotnet build "$REPO/src/Ekin.Cli" -c Release -p:EkBundleTemplate=false --nologo -v quiet -o "$WORK/ek"
+  dotnet "$WORK/ek/Ekin.Cli.dll" update --from "$UPDATE_FROM" --to "$PACKAGE" || fail "ek update did not finish cleanly"
   [[ -f docs/team-notes.md ]] || fail "the update removed the team's own file"
   git add -A
 fi

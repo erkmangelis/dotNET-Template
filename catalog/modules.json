@@ -1,9 +1,16 @@
 {
   "catalogVersion": 1,
   "template": {
-    "identity": "Erkmangelis.Templates.Api",
+    "identity": "Ekin.Templates.Api",
     "shortName": "ek-api",
-    "package": "Erkmangelis.Templates"
+    "package": "Ekin.Templates",
+    "formerNames": [
+      {
+        "identity": "Erkmangelis.Templates.Api",
+        "package": "Erkmangelis.Templates",
+        "lastVersion": "0.16.0"
+      }
+    ]
   },
   "options": [
     {

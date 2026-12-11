@@ -8,22 +8,22 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) an
 
 ## 1. Install the template
 
-Download `Erkmangelis.Templates.<version>.nupkg` from the
+Download `Ekin.Templates.<version>.nupkg` from the
 [latest release](https://github.com/erkmangelis/dotNET-Template/releases), then:
 
 ```bash
-dotnet new install ./Erkmangelis.Templates.0.6.0.nupkg
+dotnet new install ./Ekin.Templates.0.17.0.nupkg
 dotnet new ek-api --help
 ```
 
-To check the download first: `gh attestation verify Erkmangelis.Templates.0.6.0.nupkg --repo erkmangelis/dotNET-Template`.
+To check the download first: `gh attestation verify Ekin.Templates.0.17.0.nupkg --repo erkmangelis/dotNET-Template`.
 
 ## 2. Create a project
 
 ```bash
 dotnet new ek-api -n Garage --auth identity --db postgres --agents claude
 cd Garage
-git init && git add -A && git commit -m "Start from ek-api 0.6.0"
+git init && git add -A && git commit -m "Start from ek-api 0.17.0"
 ```
 
 Or let the `ek` tool ask: `ek new Garage` asks for a preset or each option, and only offers

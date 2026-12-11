@@ -5,7 +5,7 @@ with newer template versions. It carries the template package of its own version
 need to install the template first, and it never changes the templates installed in `dotnet new`.
 
 ```bash
-dotnet tool install --global Erkmangelis.Ek --add-source <folder with Erkmangelis.Ek.0.6.0.nupkg>
+dotnet tool install --global Ekin --add-source <folder with Ekin.0.17.0.nupkg>
 ek version
 ```
 
@@ -150,17 +150,37 @@ from the solution file.
 | `--dry-run` | List what would change, write nothing. |
 | `--allow-dirty` | Run on a working tree with uncommitted changes, or outside git. |
 
-Versions are looked up in the `--source` folders, then `~/.ek/packages`, then downloaded from the
-repository's GitHub releases into that cache. While the repository is private the download fails;
-pass `--from` with the old `.nupkg` (from the release page) or a `--source` folder holding it.
+Versions are looked up in the `--source` folders, then `~/.ek/packages`, then downloaded into that
+cache: from nuget.org for versions published as `Ekin.Templates`, and from the repository's GitHub
+releases, which have every version. Offline, pass `--from` with the old `.nupkg` (from the release
+page) or a `--source` folder holding it.
 
-CI generates projects with released versions (0.1.0, 0.3.0, 0.4.0 and 0.5.0), adds a file of the team's
+CI generates projects with every released minor version from 0.1.0 on, adds a file of the team's
 own, runs `ek update` to the current version and runs the full acceptance test on the result.
+
+### Moving from the Erkmangelis packages
+
+Up to 0.16.0 the packages were `Erkmangelis.Templates` (template identity
+`Erkmangelis.Templates.Api`) and `Erkmangelis.Ek` (the tool). From 0.17.0 they are
+`Ekin.Templates` (`Ekin.Templates.Api`) and `Ekin`. The `ek` command, the `ek-api` short name, the
+options and the analyzer ids (`EK0001` on) are unchanged. To move:
+
+```bash
+dotnet tool uninstall --global Erkmangelis.Ek
+dotnet tool install --global Ekin            # add --add-source <folder> for a GitHub release download
+dotnet new uninstall Erkmangelis.Templates   # only if you installed the templates in dotnet new
+cd MyProject && ek update
+```
+
+`ek update` knows the old names: it finds versions up to 0.16.0 as `Erkmangelis.Templates.<version>.nupkg`,
+accepts the old identity in `template-origin.json`, and the update rewrites that file to the new
+names. Nothing in a generated project's code carries the package name, so the rename itself changes
+no code in your project.
 
 ## Maintainers
 
 - `ek schema` prints the spec schema generated from the catalog. A test fails when
-  `schemas/ek-spec.schema.json` is stale: `dotnet run --project src/Erkmangelis.Ek -- schema > schemas/ek-spec.schema.json`.
+  `schemas/ek-spec.schema.json` is stale: `dotnet run --project src/Ekin.Cli -- schema > schemas/ek-spec.schema.json`.
 - `ek matrix` prints the CI acceptance matrix: every preset, plus combinations that cover every pair
   of option values the rules allow together. CI reads it, so a new option or value is tested
   without editing the workflow.
