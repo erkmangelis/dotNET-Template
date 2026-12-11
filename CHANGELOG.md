@@ -2,7 +2,29 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0] - Unreleased
+
+R12c, the public release: the last of R12's three parts. Ekin is on nuget.org from this version.
+
+### Added
+
+- Publishing to nuget.org: after the GitHub release, the release workflow pushes `Ekin.Templates`
+  and `Ekin` to nuget.org through Trusted Publishing (a one-hour key from GitHub's OIDC token, no
+  stored API key), once a maintainer approves the run in the `nuget` environment.
+- `LICENSE` (MIT) and the licence in both packages.
+- `SECURITY.md`: how to report a vulnerability privately, and which versions get fixes.
+- OpenSSF Scorecard: `.github/workflows/scorecard.yml` scores the repository's supply-chain
+  practices on every push to main and weekly, and publishes the result.
+- `docs/asvs-l2.md`: the template reviewed against OWASP ASVS 5.0 Level 2, with the five gaps that
+  remain and what a project does about each.
+- `docs/learning/r12c-public-release.md`.
+- CI updates projects generated with 0.17.0 and 0.18.0 as well.
+
+### Changed
+
+- The install commands in the README and docs use nuget.org: `dotnet new install Ekin.Templates`,
+  `dotnet tool install --global Ekin`.
+- The release workflow's token permissions are set per job; the workflow-wide default is read-only.
 
 ### Fixed
 
@@ -10,8 +32,12 @@ All notable changes to the template package. Versions follow [Semantic Versionin
   run started by hand, or two instances) could fail: the second tried to drop a database the first
   had just dropped. Dropping is now safe to run twice at once, and one process runs one cleanup at a
   time. Seen as a rare failure of `ComplianceTests` in CI.
+- In Development, the confirmation and reset links the development email sender logs are no longer
+  HTML-encoded (`&amp;` instead of `&`), so they work when pasted into a browser.
+- In Development, a malformed request such as a confirmation link without its code answers 400
+  instead of 500.
 
-## [0.18.0] - Unreleased
+## [0.18.0] - 2026-12-11
 
 R12b, docs and agent guidance: the second of R12's three parts on the way to 1.0.
 
@@ -42,7 +68,7 @@ R12b, docs and agent guidance: the second of R12's three parts on the way to 1.0
   tests section, which moved to `tests/AGENTS.md`. Helm and monitoring rules moved to their folders.
 - The README links the new docs and describes every `--agents` value.
 
-## [0.17.0] - Unreleased
+## [0.17.0] - 2026-12-11
 
 R12a, the rename to Ekin: the first of R12's three parts on the way to 1.0. Ekin is Turkish for
 "a sown field", and ek means "sow!".

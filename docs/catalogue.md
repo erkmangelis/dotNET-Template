@@ -217,7 +217,7 @@ Each option's guide is listed in [modules.md](modules.md). Releases are in [CHAN
 | X02 | Versioned generation specification and schema | Repository | `schemas/ek-spec.schema.json`, `ek new --spec` | R05 |
 | X03 | Module compatibility metadata and validation | Repository | `catalog/modules.json`, `ek` | R05 |
 | X04 | GitHub template distribution | Planned | template repository with the default preset | R12c |
-| X05 | NuGet template package | Repository | `Ekin.Templates` on GitHub releases; nuget.org at 1.0 | R01, R12c |
+| X05 | NuGet template package | Repository | `Ekin.Templates` and `Ekin` on nuget.org (Trusted Publishing) and GitHub releases | R01, R12c |
 | X06 | Interactive CLI | Repository | `ek` (package `Ekin`) | R05 |
 | X07 | Public documentation/configurator website | Planned |  | R13 |
 | X08 | Downloadable spec / generated CLI command | Repository | `ek new --save-spec`, `ek` prints the `dotnet new` command; website in R13 | R05, R13 |

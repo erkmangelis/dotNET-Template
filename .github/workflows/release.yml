@@ -1,5 +1,8 @@
-# Push a tag like v0.1.0 to publish. The tag must match <Version> in Ekin.Templates.csproj
-# and in src/Ekin.Cli/Ekin.Cli.csproj.
+# Push a tag like v1.0.0 to publish. The tag must match <Version> in Ekin.Templates.csproj
+# and in src/Ekin.Cli/Ekin.Cli.csproj. The release job attaches both packages to a GitHub
+# release; the nuget job then waits for a maintainer's approval (the `nuget` environment) and
+# pushes them to nuget.org through Trusted Publishing, with no stored API key.
+# See docs/conventions.md#the-shape-of-a-release.
 name: Release
 
 on:
@@ -7,16 +10,20 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # sign the build provenance
+      attestations: write # store the build provenance
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
@@ -40,3 +47,36 @@ jobs:
         run: |
           notes="$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[?"v {f=1; next} /^## / {f=0} f' CHANGELOG.md)"
           gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --title "$GITHUB_REF_NAME" --notes "$notes"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/*.nupkg
+          retention-days: 30
+
+  nuget:
+    name: Publish to nuget.org
+    needs: release
+    # Versions before 1.0 were published on GitHub releases only.
+    if: ${{ !startsWith(github.ref_name, 'v0.') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Required reviewers on this environment make every publish wait for a maintainer.
+    environment: nuget
+    permissions:
+      id-token: write # exchange GitHub's OIDC token for a one-hour nuget.org key
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: packages
+          path: artifacts
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Get a short-lived nuget.org key
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push the packages
+        # --skip-duplicate: re-running the job after a partial push finishes the rest.
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

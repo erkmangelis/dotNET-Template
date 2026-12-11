@@ -5,7 +5,7 @@ with newer template versions. It carries the template package of its own version
 need to install the template first, and it never changes the templates installed in `dotnet new`.
 
 ```bash
-dotnet tool install --global Ekin --add-source <folder with Ekin.0.17.0.nupkg>
+dotnet tool install --global Ekin
 ek version
 ```
 
@@ -167,7 +167,7 @@ options and the analyzer ids (`EK0001` on) are unchanged. To move:
 
 ```bash
 dotnet tool uninstall --global Erkmangelis.Ek
-dotnet tool install --global Ekin            # add --add-source <folder> for a GitHub release download
+dotnet tool install --global Ekin
 dotnet new uninstall Erkmangelis.Templates   # only if you installed the templates in dotnet new
 cd MyProject && ek update
 ```
