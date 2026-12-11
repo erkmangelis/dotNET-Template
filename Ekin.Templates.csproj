@@ -4,7 +4,7 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Ekin.Templates</PackageId>
-    <Version>0.17.0</Version>
+    <Version>0.18.0</Version>
     <Title>Ekin .NET templates</Title>
     <Authors>erkmangelis</Authors>
     <Description>A hardened ASP.NET Core HTTP API template for .NET 10 with optional sign-in (ASP.NET Core Identity or OpenID Connect), PostgreSQL, SQL Server or SQLite, background jobs (hosted or Hangfire), a worker, multi-tenant organizations, plans and billing with Stripe or iyzico, .NET Aspire and AI agent guidance.</Description>

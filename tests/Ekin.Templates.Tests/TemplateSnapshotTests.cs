@@ -73,23 +73,73 @@ public sealed partial class TemplateSnapshotTests
     [Theory]
     [InlineData("none")]
     [InlineData("shared")]
+    [InlineData("copilot")]
+    [InlineData("all")]
     public Task Other_agent_choices_match_their_snapshots(string agents) =>
         VerifyAsync(Scenario("identity", "postgres", "smtp", agents), "identity", "postgres", "smtp", agents);
 
     [Theory]
-    [InlineData("none", "AGENTS.md", "CLAUDE.md")]
-    [InlineData("shared", "CLAUDE.md")]
-    public void Agent_choices_only_add_or_remove_the_agent_files(string agents, params string[] removed)
+    [InlineData("none")]
+    [InlineData("shared")]
+    [InlineData("copilot")]
+    [InlineData("all")]
+    public void Agent_choices_only_add_or_remove_the_agent_files(string agents)
     {
         var claude = SnapshotFiles(Scenario("identity", "postgres", "smtp", "claude"));
         var other = SnapshotFiles(Scenario("identity", "postgres", "smtp", agents));
 
         // Snapshot paths start with the output folder. template-origin.json records the choice itself.
-        string[] skipped = [.. removed.Select(file => $"ek-api/{file}"), "ek-api/template-origin.json"];
+        static bool IsAgentFile(string path) =>
+            path == "ek-api/template-origin.json"
+            || Path.GetFileName(path) is "AGENTS.md" or "CLAUDE.md" or "AgentGuidanceTests.cs"
+            || path.StartsWith("ek-api/.ai/", StringComparison.Ordinal)
+            || path.StartsWith("ek-api/.github/instructions/", StringComparison.Ordinal)
+            || path == "ek-api/.github/copilot-instructions.md";
         AssertSameFiles(
-            claude.Where(file => !skipped.Contains(file.Key)).ToDictionary(),
-            other.Where(file => file.Key != "ek-api/template-origin.json").ToDictionary(),
+            claude.Where(file => !IsAgentFile(file.Key)).ToDictionary(),
+            other.Where(file => !IsAgentFile(file.Key)).ToDictionary(),
             $"--agents {agents}");
+    }
+
+    [Theory]
+    [InlineData("shared", false, false)]
+    [InlineData("claude", true, false)]
+    [InlineData("copilot", false, true)]
+    [InlineData("all", true, true)]
+    public void Each_agent_choice_has_its_adapters_and_the_shared_guidance(string agents, bool claude, bool copilot)
+    {
+        var files = SnapshotFiles(Scenario("identity", "postgres", "smtp", agents));
+
+        Assert.Contains("ek-api/AGENTS.md", files.Keys);
+        Assert.Contains("ek-api/tests/AGENTS.md", files.Keys);
+        Assert.Contains("ek-api/.ai/workflows/add-feature.md", files.Keys);
+        Assert.Contains("ek-api/.ai/tasks/README.md", files.Keys);
+        Assert.Equal(claude, files.ContainsKey("ek-api/CLAUDE.md"));
+        Assert.Equal(copilot, files.ContainsKey("ek-api/.github/copilot-instructions.md"));
+        Assert.Equal(copilot, files.ContainsKey("ek-api/.github/instructions/tests.instructions.md"));
+    }
+
+    [Fact]
+    public void No_agent_guidance_leaves_no_agent_files()
+    {
+        var files = SnapshotFiles(Scenario("identity", "postgres", "smtp", "none"));
+
+        Assert.DoesNotContain(files.Keys, path => path.EndsWith("AGENTS.md", StringComparison.Ordinal) || path.Contains("/.ai/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Copilot_path_instructions_in_the_template_repeat_their_AGENTS_md()
+    {
+        // The generated project's AgentGuidanceTests check the same on its output; this catches drift
+        // in the template source first, for the areas no snapshot covers.
+        var template = RepositoryPaths.Template;
+        foreach (var file in Directory.GetFiles(Path.Combine(template, ".github", "instructions"), "*.instructions.md"))
+        {
+            var text = File.ReadAllText(file).ReplaceLineEndings("\n");
+            var glob = text.Split('"')[1];
+            var source = Path.Combine(template, glob.Replace("/**", "", StringComparison.Ordinal), "AGENTS.md");
+            Assert.Equal(File.ReadAllText(source).ReplaceLineEndings("\n"), text[(text.IndexOf("---\n\n", 4, StringComparison.Ordinal) + 5)..]);
+        }
     }
 
     [Fact]

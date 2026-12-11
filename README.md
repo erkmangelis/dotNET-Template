@@ -11,14 +11,14 @@ There is one template today: **`ek-api`**, a hardened ASP.NET Core HTTP API that
 security, testing and secrets gaps that come up again and again in project reviews.
 
 ```bash
-dotnet new install Ekin.Templates.0.17.0.nupkg
+dotnet new install Ekin.Templates.0.18.0.nupkg
 dotnet new ek-api -n RideSense --auth identity --db postgres --agents claude
 ```
 
 Or with the tool, which asks what you need, offers presets and rejects unsupported combinations:
 
 ```bash
-dotnet tool install --global Ekin --add-source <folder with Ekin.0.17.0.nupkg>
+dotnet tool install --global Ekin --add-source <folder with Ekin.0.18.0.nupkg>
 ek new RideSense --preset saas-api
 ek update        # later, inside the project: merge a newer template version's changes
 ```
@@ -28,7 +28,16 @@ with them update across the rename with `ek update`; see
 [Moving from the Erkmangelis packages](docs/cli.md#moving-from-the-erkmangelis-packages).
 
 New here? Follow [docs/getting-started.md](docs/getting-started.md). The tool: [docs/cli.md](docs/cli.md).
-Why it is built this way, release by release: [docs/learning](docs/learning/README.md).
+
+| To | Read |
+| --- | --- |
+| See every feature and where it lives | [docs/catalogue.md](docs/catalogue.md) |
+| Find the guide for an option | [docs/modules.md](docs/modules.md) |
+| Update a generated project | [docs/upgrading.md](docs/upgrading.md) |
+| Bring an existing project up to the baseline | [docs/adoption.md](docs/adoption.md) |
+| Understand a design decision | [docs/decisions](docs/decisions/README.md) |
+| Learn why it is built this way, release by release | [docs/learning](docs/learning/README.md) |
+| Work on Ekin itself | [docs/conventions.md](docs/conventions.md) |
 
 ## Options
 
@@ -61,7 +70,7 @@ Why it is built this way, release by release: [docs/learning](docs/learning/READ
 | `--aspire` | `false`, `true` | `false` | A .NET Aspire AppHost (MIT) that starts the database, the API and the worker for local development, with the Aspire dashboard. |
 | `--helm` | `false`, `true` | `false` | A Helm chart for Kubernetes: the API, the worker, migrations as a Job before each install and upgrade, Service, Ingress (with a gRPC host), autoscaling, a disruption budget, a NetworkPolicy, a ServiceMonitor and `helm test`, all pods under the restricted security standard. `scripts/kind-deploy.sh` and a CI job install it on a throwaway kind cluster; the Container workflow publishes it to GHCR. Not with `--db sqlite`. |
 | `--iac` | `none`, `hetzner` | `none` | An OpenTofu (MPL-2.0) recipe that creates one Hetzner Cloud server with a firewall and a volume, and on first boot k3s, PostgreSQL through CloudNativePG and the app's chart with Let's Encrypt certificates. Means `--helm`; needs `--db postgres` (set for you when `--db` is `none`). |
-| `--agents` | `none`, `shared`, `claude` | `shared` | `AGENTS.md` written for the chosen options; `claude` adds a `CLAUDE.md` that imports it. |
+| `--agents` | `none`, `shared`, `claude`, `copilot`, `all` | `shared` | Guidance for AI coding agents, written for the chosen options: a root `AGENTS.md` and one per area (tests, data, modules, deploy, monitoring), workflow recipes in `.ai/workflows/`, a task handoff folder `.ai/tasks/`, and a unit test that fails when the guidance names a path that does not exist. `claude` adds a `CLAUDE.md` that imports `AGENTS.md`; `copilot` adds `.github/copilot-instructions.md` and path-scoped `.github/instructions/`; `all` adds both. |
 
 Every `--auth` mode but `none`, `--jobs hangfire`, `--storage s3`, `--notifications`, `--webhooks` and `--messaging rabbitmq` need a
 database, so with `--db none` they generate the PostgreSQL output, as do `--fulltext`, `--geo`, `--timeseries`, `--docstore`, `--ai` and `--rag` (all but
@@ -110,7 +119,7 @@ Snapshot tests ([tests/Ekin.Templates.Tests](tests/Ekin.Templates.Tests)) pin th
 generated files for each combination, so every change to the output shows up in review. Tool tests
 ([tests/Ekin.Cli.Tests](tests/Ekin.Cli.Tests)) check the catalog against the template's
 symbols, that `ek new` and plain `dotnet new` give identical output for every preset, and the update
-merge. `--agents` only adds or removes `AGENTS.md` and `CLAUDE.md`, which a snapshot test checks.
+merge. `--agents` only adds or removes agent guidance files, which a snapshot test checks.
 
 ## What every generated API has
 

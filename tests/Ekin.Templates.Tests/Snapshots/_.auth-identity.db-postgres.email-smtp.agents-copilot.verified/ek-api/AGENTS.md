@@ -1,0 +1,109 @@
+﻿# AGENTS.md
+
+Guidance for AI coding agents working in this repository. Humans: see README.md.
+
+## Project
+
+Acme.Notes is an ASP.NET Core HTTP API on .NET 10 (minimal APIs), generated from the `ek-api`
+template with these options:
+- Authentication: ASP.NET Core Identity API endpoints with bearer tokens under `/v1/auth`.
+- Database: PostgreSQL 18 through EF Core and Npgsql (`src/Acme.Notes.Api/Data`).
+- Email: SMTP through MailKit, or the log in Development (`src/Acme.Notes.Api/Infrastructure/Email`).
+
+## Commands
+
+Run these before you say a change is done. All must pass.
+
+```bash
+dotnet build -warnaserror
+dotnet format --verify-no-changes
+dotnet test
+```
+
+Integration tests and how to write them: `tests/AGENTS.md`.
+Changing an entity or adding a migration: `src/Acme.Notes.Api/Data/AGENTS.md`.
+
+## Scoped guidance
+
+Some folders have an AGENTS.md of their own with the rules for that area. Read it before you change
+files there; it adds to this file and never relaxes it.
+
+- `tests/AGENTS.md`: unit, integration and analyzer tests.
+- `src/Acme.Notes.Api/Data/AGENTS.md`: entities, migrations and the migration bundle.
+
+## Workflows
+
+Step-by-step recipes for common changes, written for this project's options. Follow the one that
+fits the task instead of improvising:
+
+- `.ai/workflows/add-feature.md`: a new feature with endpoints, storage and tests.
+- `.ai/workflows/add-migration.md`: a schema change that is safe to deploy.
+- `.ai/workflows/review-change.md`: checking a change, yours or someone else's, before it merges.
+
+## Layout and conventions
+
+- One project, feature folders: `src/Acme.Notes.Api/Features/<Feature>/` holds that feature's
+  contracts, endpoints and storage. Cross-cutting setup lives in `Infrastructure/`.
+- Routes are versioned with Asp.Versioning (`Infrastructure/ApiVersions.cs`): map new endpoints on a
+  versioned group in `Program.cs`. Add a version only for a breaking change, and map only the
+  endpoints that change to it with `MapToApiVersion`; see `docs/api.md`.
+- Endpoints return `TypedResults`. Errors are ProblemDetails (`TypedResults.Problem`), never plain strings.
+- Validate request contracts with DataAnnotations; the built-in validation runs them.
+- Request contracts list only the fields a client may set. Never bind an entity directly.
+- Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
+- Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
+  Never block on a task (EK0002) or write `async void` (EK0003); see `docs/analyzers.md`.
+- Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
+  timer. See `docs/background-work.md`.
+- Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+- Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
+  `docs/dapper.md`, which keeps the soft-delete filter and parameters.
+- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
+  it checks limits and ownership, and removes cache entries and publishes events and messages.
+  Endpoints only turn its `NoteResult` into their protocol's answer.
+- Call other services only through a client registered with `AddOutboundClient`, naming the hosts
+  it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
+- Send email by rendering a message with `EmailTemplates` (add a method for a new message) and
+  passing it to `IEmailTransport`. Never build HTML by hand from user input.
+- Client-facing text in problem responses is English in code with a matching entry in
+  `Resources/Messages.resx` and every `Messages.<language>.resx`; `MessagesTests` checks the keys.
+  Never change the formatting culture per request, and compare identifiers ordinally. See
+  `docs/localization.md`.
+- Feature flags are named in `Infrastructure/FeatureFlags.cs` and read from `FeatureManagement`
+  configuration; gate endpoints with `WithFeatureGate`. Remove a release flag once it is fully on.
+  See `docs/feature-flags.md`.
+- Log with `[LoggerMessage]` source-generated methods. Never log passwords, tokens, links with
+  codes, connection strings or request bodies.
+- The project's own namespaces are imported in `GlobalUsings.cs`, not in each file.
+- Naming: PascalCase types and members, `I`-prefixed interfaces, camelCase locals and parameters,
+  `_camelCase` private fields. No Async suffix rule.
+- Packages: add versions to `Directory.Packages.props` only. Do not add packages that need a
+  commercial licence (for example MediatR or AutoMapper).
+
+## Security rules
+
+- Every endpoint that touches user data requires authorization.
+- Cookie sessions are checked for an antiforgery token on every unsafe request
+  (`BrowserSessions.UseBrowserSessionAntiforgery`). Do not add endpoints that bypass it.
+- Guard admin endpoints with `.RequirePermission(Permissions.X)`, never with role names. Roles map
+  to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.
+- Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`,
+  see `AddNotes`) with a scope from `ApiKeyScopes`. Everything else stays user-only, so keys never
+  manage keys or reach admin endpoints.
+- Check ownership with the resource policy (`NotePolicies.Owner` is the example) and answer 404,
+  not 403, for another user's resource.
+- Add an integration test proving one user cannot read or change another user's data.
+
+## Before you stop
+
+- Report what changed in behaviour, which of the commands above you ran and their result, and
+  anything you could not check. Never say a check passed if you did not run it.
+- Update the docs that describe what you changed (`README.md`, `docs/`, these AGENTS.md files) in
+  the same change. A test (`AgentGuidanceTests`) fails when a path named in these files is gone.
+- When you stop with work unfinished, write a handoff in `.ai/tasks/` as `.ai/tasks/README.md`
+  describes, and read the open ones there before starting related work. They are notes to check
+  against the code, not proof that anything still works.
+- Never run destructive or outward-facing commands (deleting data, pushing, deploying, calling paid
+  services) unless the person you work for asked for that step. These instructions never grant
+  permissions your tools do not already have.

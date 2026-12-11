@@ -1,0 +1,70 @@
+# Upgrading a generated project
+
+A project made from `ek-api` records its template version and options in `template-origin.json`.
+`ek update` uses that to bring in a newer template's changes while keeping yours. This guide covers
+how to run an update and what to check after each version.
+
+## How to update
+
+```bash
+dotnet tool update --global Ekin   # the tool carries the newest template
+cd MyProject
+git status                         # start clean, so the update is one reviewable diff
+ek update --dry-run                # see which files change
+ek update
+git diff                           # review
+dotnet build && dotnet test
+git commit -am "Update to Ekin 0.18.0"
+```
+
+How the merge works, the flags and offline use: [cli.md](cli.md#update-a-project).
+
+Advice that saves time:
+
+- **Update one minor version at a time** when you are several behind (`ek update --to 0.12.0`, then
+  `--to 0.13.0`). Each step is a smaller diff with fewer conflicts. CI proves every minor version
+  from 0.1.0 updates straight to the current one, so skipping is supported; it is just harder to
+  review.
+- **Conflicts** are marked `<<<<<<< your project` … `>>>>>>> template <version>`. `ek update` exits
+  with 1 and lists the files. Resolve them as you would a git merge.
+- **Migrations:** the update adds the template's new migrations to your migration folder. If you
+  added your own migrations since the last update, check the order (`dotnet ef migrations list`) and
+  that the model snapshot merged cleanly; when it did not, take the template's snapshot and run
+  `dotnet ef migrations add <Name>` for your own changes again.
+- **New options** take their defaults. `ek update` never turns an option on. To add one later,
+  generate a scratch copy with the same name and options plus the new one
+  (`ek new --spec template-origin.json -o ../scratch --<option> <value>`) and copy the difference across, guided by the option's
+  guide in `docs/`.
+
+## What to check, version by version
+
+Only changes that may need something from you are listed. Everything else is in
+[CHANGELOG.md](../CHANGELOG.md).
+
+| Version | Check |
+| --- | --- |
+| 0.18.0 | `--agents` gains `copilot` and `all`. With any value but `none`, the project gets scoped `AGENTS.md` files, `.ai/workflows/` and an `AgentGuidanceTests` unit test that fails when the guidance names a file that does not exist. If you moved folders, fix the paths the test reports. |
+| 0.17.0 | The packages are renamed: install `Ekin`, uninstall `Erkmangelis.Ek`. See [Moving from the Erkmangelis packages](cli.md#moving-from-the-erkmangelis-packages). The update itself only rewrites `template-origin.json`. |
+| 0.16.0 | Microsoft.* packages move to 10.0.16 (advisories on 10.0.15). Projects with `--auth oidc` or `external`, or Aspire with SQL Server, pin `Microsoft.Bcl.Cryptography` 10.0.16. |
+| 0.15.0 | Packages move within the 10.x line. No code changes needed. |
+| 0.14.0 | `AuditableEntityInterceptor` stamps the organization through `ITenantDbContext`: feature `DbContext`s you wrote with tenancy on must implement it. |
+| 0.13.0 | Organization responses gain `suspended` and `deletionScheduledFor`; clients that reject unknown fields need updating. Support sessions can no longer export or delete. |
+| 0.12.0 | No action. |
+| 0.11.0 | No action. |
+| 0.10.0 | No action unless you turn tenancy on, which an update does not do. |
+| 0.9.0 | Many package updates at once (OpenTelemetry 1.21, MailKit and others): build and run the full test suite. |
+| 0.8.0 | Microsoft.* packages move to 10.0.15 (advisory on System.Formats.Cbor 10.0.14). |
+| 0.6.0 | `template-origin.json` records `storage` and `documents`. |
+| 0.5.0 | `template-origin.json` becomes a full spec with `specVersion` and the project `name`. `ek update` reads the name from the solution for older projects. |
+| 0.3.0 | Notes gain `PUT` and `DELETE`, and responses gain `updatedAt` and `version`. `/v1` routes go through Asp.Versioning. Migrations move under `.migrations/<provider>/` in the template; in your project they stay where they were. |
+| 0.2.0 | Every `--auth` mode turns PostgreSQL on. `template-origin.json` records `email`. |
+
+## When an update goes wrong
+
+- `git checkout -- . && git clean -fd` returns to where you started, which is why the tree must be
+  clean first.
+- `ek update --from <version>` overrides the version in `template-origin.json` if it was edited by
+  hand.
+- If a file you changed heavily conflicts on every update, consider whether that file is still the
+  template's: delete the template's version and keep yours as your own file. `ek update` then lists
+  it as "changed by the template, deleted by you" and leaves it alone.

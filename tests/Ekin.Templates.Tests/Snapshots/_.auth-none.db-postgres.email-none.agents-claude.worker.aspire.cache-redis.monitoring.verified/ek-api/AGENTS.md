@@ -28,11 +28,26 @@ dotnet format --verify-no-changes
 dotnet test
 ```
 
-Integration tests need Docker (Testcontainers starts PostgreSQL).
+Integration tests and how to write them: `tests/AGENTS.md`.
+Changing an entity or adding a migration: `src/Acme.Notes.Api/Data/AGENTS.md`.
 
-After changing an entity or its configuration, add a migration:
-`dotnet tool restore && dotnet ef migrations add <Name> --project src/Acme.Notes.Api --context AppDbContext --output-dir Data/Migrations`.
-Never edit a migration that has been merged.
+## Scoped guidance
+
+Some folders have an AGENTS.md of their own with the rules for that area. Read it before you change
+files there; it adds to this file and never relaxes it.
+
+- `tests/AGENTS.md`: unit, integration and analyzer tests.
+- `src/Acme.Notes.Api/Data/AGENTS.md`: entities, migrations and the migration bundle.
+- `monitoring/AGENTS.md`: Prometheus, alerts and dashboards.
+
+## Workflows
+
+Step-by-step recipes for common changes, written for this project's options. Follow the one that
+fits the task instead of improvising:
+
+- `.ai/workflows/add-feature.md`: a new feature with endpoints, storage and tests.
+- `.ai/workflows/add-migration.md`: a schema change that is safe to deploy.
+- `.ai/workflows/review-change.md`: checking a change, yours or someone else's, before it merges.
 
 ## Layout and conventions
 
@@ -73,8 +88,6 @@ Never edit a migration that has been merged.
 - Feature flags are named in `Infrastructure/FeatureFlags.cs` and read from `FeatureManagement`
   configuration; gate endpoints with `WithFeatureGate`. Remove a release flag once it is fully on.
   See `docs/feature-flags.md`.
-- Never map `/metrics` on the main port or publish port 9464. Change an alert in
-  `monitoring/prometheus/alerts.yml` together with its test in `alerts.test.yml`.
 - Log with `[LoggerMessage]` source-generated methods. Never log passwords, tokens, links with
   codes, connection strings or request bodies.
 - The project's own namespaces are imported in `GlobalUsings.cs`, not in each file.
@@ -83,8 +96,15 @@ Never edit a migration that has been merged.
 - Packages: add versions to `Directory.Packages.props` only. Do not add packages that need a
   commercial licence (for example MediatR or AutoMapper).
 
-## Tests
+## Before you stop
 
-- Unit tests: `tests/Acme.Notes.Api.UnitTests`, for logic without HTTP.
-- Integration tests: `tests/Acme.Notes.Api.IntegrationTests`, through `ApiFactory`, one running API
-  per test run. Make test data unique (`Guid.NewGuid()`), because tests share it.
+- Report what changed in behaviour, which of the commands above you ran and their result, and
+  anything you could not check. Never say a check passed if you did not run it.
+- Update the docs that describe what you changed (`README.md`, `docs/`, these AGENTS.md files) in
+  the same change. A test (`AgentGuidanceTests`) fails when a path named in these files is gone.
+- When you stop with work unfinished, write a handoff in `.ai/tasks/` as `.ai/tasks/README.md`
+  describes, and read the open ones there before starting related work. They are notes to check
+  against the code, not proof that anything still works.
+- Never run destructive or outward-facing commands (deleting data, pushing, deploying, calling paid
+  services) unless the person you work for asked for that step. These instructions never grant
+  permissions your tools do not already have.

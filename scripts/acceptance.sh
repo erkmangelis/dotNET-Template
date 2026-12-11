@@ -26,7 +26,7 @@
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
 #       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
-#       --helm false|true --iac none|hetzner --agents none|shared|claude [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
+#       --helm false|true --iac none|hetzner --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Ekin.Templates.*.nupkg]
 set -euo pipefail
 
@@ -360,10 +360,13 @@ if [[ "$IAC" == none ]]; then
   leftover 'deploy/tofu|OpenTofu|hcloud|Hetzner' "infrastructure recipe left with --iac none"
   [[ ! -e deploy/tofu && ! -e docs/infrastructure.md ]] || fail "infrastructure recipe left with --iac none"
 fi
+COPILOT_FILE=.github/copilot-instructions.md
 case "$AGENTS" in
-  none) [[ ! -e AGENTS.md && ! -e CLAUDE.md ]] || fail "agent files left with --agents none" ;;
-  shared) [[ -e AGENTS.md && ! -e CLAUDE.md ]] || fail "--agents shared must give AGENTS.md only" ;;
-  claude) [[ -e AGENTS.md && -e CLAUDE.md ]] || fail "--agents claude must give AGENTS.md and CLAUDE.md" ;;
+  none) [[ ! -e AGENTS.md && ! -e CLAUDE.md && ! -e "$COPILOT_FILE" && ! -e .ai && ! -e tests/AGENTS.md ]] || fail "agent files left with --agents none" ;;
+  shared) [[ -e AGENTS.md && -e .ai/tasks/README.md && ! -e CLAUDE.md && ! -e "$COPILOT_FILE" ]] || fail "--agents shared must give AGENTS.md and .ai/ only" ;;
+  claude) [[ -e AGENTS.md && -e CLAUDE.md && ! -e "$COPILOT_FILE" ]] || fail "--agents claude must give AGENTS.md and CLAUDE.md" ;;
+  copilot) [[ -e AGENTS.md && ! -e CLAUDE.md && -e "$COPILOT_FILE" && -e .github/instructions/tests.instructions.md ]] || fail "--agents copilot must give AGENTS.md and the Copilot instructions" ;;
+  all) [[ -e AGENTS.md && -e CLAUDE.md && -e "$COPILOT_FILE" ]] || fail "--agents all must give AGENTS.md, CLAUDE.md and the Copilot instructions" ;;
 esac
 grep -q "\"architecture\": \"$ARCHITECTURE\"" template-origin.json && grep -q "\"auth\": \"$AUTH\"" template-origin.json && grep -q "\"db\": \"$EFFECTIVE_DB\"" template-origin.json \
   && grep -q "\"email\": \"$EMAIL\"" template-origin.json && grep -q "\"jobs\": \"$JOBS\"" template-origin.json \
