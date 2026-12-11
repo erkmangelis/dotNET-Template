@@ -22,8 +22,8 @@ How the merge works, the flags and offline use: [cli.md](cli.md#update-a-project
 Advice that saves time:
 
 - **Update one minor version at a time** when you are several behind (`ek update --to 0.12.0`, then
-  `--to 0.13.0`). Each step is a smaller diff with fewer conflicts. CI proves every minor version
-  from 0.1.0 updates straight to the current one, so skipping is supported; it is just harder to
+  `--to 0.13.0`). Each step is a smaller diff with fewer conflicts. CI checks that every released
+  version from 0.1.0 on (except 0.2.0) updates straight to the current one, so skipping is supported; it is just harder to
   review.
 - **Conflicts** are marked `<<<<<<< your project` … `>>>>>>> template <version>`. `ek update` exits
   with 1 and lists the files. Resolve them as you would a git merge.
