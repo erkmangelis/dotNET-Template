@@ -19,6 +19,22 @@ dotnet format --verify-no-changes
 dotnet test
 ```
 
+Integration tests and how to write them: `tests/AGENTS.md`.
+
+## Scoped guidance
+
+Some folders have an AGENTS.md of their own with the rules for that area. Read it before you change
+files there; it adds to this file and never relaxes it.
+
+- `tests/AGENTS.md`: unit, integration, architecture and analyzer tests.
+
+## Workflows
+
+Step-by-step recipes for common changes, written for this project's options. Follow the one that
+fits the task instead of improvising:
+
+- `.ai/workflows/add-feature.md`: a new feature with endpoints, storage and tests.
+- `.ai/workflows/review-change.md`: checking a change, yours or someone else's, before it merges.
 
 ## Layout and conventions
 
@@ -56,8 +72,15 @@ dotnet test
 - Packages: add versions to `Directory.Packages.props` only. Do not add packages that need a
   commercial licence (for example MediatR or AutoMapper).
 
-## Tests
+## Before you stop
 
-- Unit tests: `tests/Acme.Notes.Api.UnitTests`, for logic without HTTP.
-- Integration tests: `tests/Acme.Notes.Api.IntegrationTests`, through `ApiFactory`, one running API
-  per test run. Make test data unique (`Guid.NewGuid()`), because tests share it.
+- Report what changed in behaviour, which of the commands above you ran and their result, and
+  anything you could not check. Never say a check passed if you did not run it.
+- Update the docs that describe what you changed (`README.md`, `docs/`, these AGENTS.md files) in
+  the same change. A test (`AgentGuidanceTests`) fails when a path named in these files is gone.
+- When you stop with work unfinished, write a handoff in `.ai/tasks/` as `.ai/tasks/README.md`
+  describes, and read the open ones there before starting related work. They are notes to check
+  against the code, not proof that anything still works.
+- Never run destructive or outward-facing commands (deleting data, pushing, deploying, calling paid
+  services) unless the person you work for asked for that step. These instructions never grant
+  permissions your tools do not already have.

@@ -26,11 +26,27 @@ dotnet format --verify-no-changes
 dotnet test
 ```
 
-Integration tests need Docker (Testcontainers starts PostgreSQL).
+Integration tests and how to write them: `tests/AGENTS.md`.
+Changing an entity or adding a migration: `src/Acme.Notes.Api/Data/AGENTS.md`.
 
-After changing an entity or its configuration, add a migration:
-`dotnet tool restore && dotnet ef migrations add <Name> --project src/Acme.Notes.Api --context AppDbContext --output-dir Data/Migrations`.
-Never edit a migration that has been merged.
+## Scoped guidance
+
+Some folders have an AGENTS.md of their own with the rules for that area. Read it before you change
+files there; it adds to this file and never relaxes it.
+
+- `tests/AGENTS.md`: unit, integration, architecture and analyzer tests.
+- `src/Acme.Notes.Api/Data/AGENTS.md`: entities, migrations and the migration bundle.
+- `src/Modules/AGENTS.md`: module boundaries and adding a module.
+- `deploy/AGENTS.md`: the Helm chart and the OpenTofu recipe.
+
+## Workflows
+
+Step-by-step recipes for common changes, written for this project's options. Follow the one that
+fits the task instead of improvising:
+
+- `.ai/workflows/add-feature.md`: a new feature with endpoints, storage and tests.
+- `.ai/workflows/add-migration.md`: a schema change that is safe to deploy.
+- `.ai/workflows/review-change.md`: checking a change, yours or someone else's, before it merges.
 
 ## Layout and conventions
 
@@ -65,10 +81,6 @@ Never edit a migration that has been merged.
   expose an entity wholesale. Resolvers are instance methods on internal classes wrapped by an
   `ObjectType<T>`; errors are `GraphQLException`s with a code from `NoteErrorCodes`. List queries
   return an `IQueryable` filtered by owner before paging. See `docs/graphql.md`.
-- The chart never holds secrets: settings come from the Secret named in `existingSecret`. A new
-  setting the app needs in production goes in the `values.yaml` comment that lists the Secret's
-  keys. Pods stay restricted (non-root, read-only root filesystem); a folder the app writes to
-  needs an `emptyDir` in the deployment. Run `helm lint --strict` after changing the chart.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in
@@ -100,8 +112,15 @@ Never edit a migration that has been merged.
   not 403, for another user's resource.
 - Add an integration test proving one user cannot read or change another user's data.
 
-## Tests
+## Before you stop
 
-- Unit tests: `tests/Acme.Notes.Api.UnitTests`, for logic without HTTP.
-- Integration tests: `tests/Acme.Notes.Api.IntegrationTests`, through `ApiFactory`, one running API
-  per test run. Make test data unique (`Guid.NewGuid()`), because tests share it.
+- Report what changed in behaviour, which of the commands above you ran and their result, and
+  anything you could not check. Never say a check passed if you did not run it.
+- Update the docs that describe what you changed (`README.md`, `docs/`, these AGENTS.md files) in
+  the same change. A test (`AgentGuidanceTests`) fails when a path named in these files is gone.
+- When you stop with work unfinished, write a handoff in `.ai/tasks/` as `.ai/tasks/README.md`
+  describes, and read the open ones there before starting related work. They are notes to check
+  against the code, not proof that anything still works.
+- Never run destructive or outward-facing commands (deleting data, pushing, deploying, calling paid
+  services) unless the person you work for asked for that step. These instructions never grant
+  permissions your tools do not already have.

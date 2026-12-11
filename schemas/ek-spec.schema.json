@@ -247,11 +247,13 @@
           "default": "none"
         },
         "agents": {
-          "description": "Guidance files for AI coding agents.",
+          "description": "Guidance files for AI coding agents: AGENTS.md files, workflow recipes and task handoffs, plus optional assistant adapters.",
           "enum": [
             "none",
             "shared",
-            "claude"
+            "claude",
+            "copilot",
+            "all"
           ],
           "default": "shared"
         }

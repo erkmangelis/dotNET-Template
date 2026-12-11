@@ -2,6 +2,37 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] - Unreleased
+
+R12b, docs and agent guidance: the second of R12's three parts on the way to 1.0.
+
+### Added
+
+- `--agents copilot` and `--agents all`. `copilot` adds `.github/copilot-instructions.md` and
+  path-specific `.github/instructions/*.instructions.md` files; `all` adds the Claude and Copilot
+  adapters together.
+- Scoped agent guidance in generated projects (any `--agents` value but `none`): `AGENTS.md` files
+  in `tests/`, `src/<Name>.Api/Data/`, `src/Modules/`, `deploy/` and `monitoring/` when those folders
+  exist, listed in the root `AGENTS.md` under "Scoped guidance".
+- Workflow recipes in `.ai/workflows/` (add a feature, add a migration, review a change) and a task
+  handoff folder `.ai/tasks/` with its format.
+- `AgentGuidanceTests` in the generated unit tests: fails when guidance names a path that does not
+  exist, a scoped `AGENTS.md` is not listed, a `CLAUDE.md` import is missing, or a Copilot file
+  differs from the `AGENTS.md` it repeats.
+- Repository docs: `docs/catalogue.md` (every planned feature with its status, where it lives and
+  its release), `docs/modules.md` (option to guide), `docs/decisions/` (architecture decision
+  records 0001 to 0013), `docs/upgrading.md` (running `ek update`, what to check per version),
+  `docs/adoption.md` (bringing an existing project up to the baseline step by step) and
+  `docs/conventions.md` (how changes to Ekin are made).
+- `docs/learning/r12b-docs-and-agent-guidance.md`.
+
+### Changed
+
+- The root `AGENTS.md` ends with "Before you stop" (report the checks run, update docs, leave a
+  handoff for unfinished work, no destructive or outward-facing commands unless asked) instead of a
+  tests section, which moved to `tests/AGENTS.md`. Helm and monitoring rules moved to their folders.
+- The README links the new docs and describes every `--agents` value.
+
 ## [0.17.0] - Unreleased
 
 R12a, the rename to Ekin: the first of R12's three parts on the way to 1.0. Ekin is Turkish for

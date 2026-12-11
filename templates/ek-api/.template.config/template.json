@@ -249,11 +249,13 @@
     "agents": {
       "type": "parameter",
       "datatype": "choice",
-      "description": "Guidance files for AI coding agents.",
+      "description": "Guidance files for AI coding agents: AGENTS.md files, workflow recipes and task handoffs, plus optional assistant adapters.",
       "choices": [
         { "choice": "none", "description": "No agent guidance files." },
         { "choice": "shared", "description": "AGENTS.md, read by most coding agents." },
-        { "choice": "claude", "description": "AGENTS.md plus a CLAUDE.md that imports it." }
+        { "choice": "claude", "description": "AGENTS.md plus a CLAUDE.md that imports it." },
+        { "choice": "copilot", "description": "AGENTS.md plus GitHub Copilot instructions (.github/copilot-instructions.md and path-specific instructions)." },
+        { "choice": "all", "description": "AGENTS.md plus every supported adapter: CLAUDE.md and the GitHub Copilot instructions." }
       ],
       "defaultValue": "shared"
     },
@@ -463,7 +465,11 @@
     },
     "UseClaude": {
       "type": "computed",
-      "value": "(agents == \"claude\")"
+      "value": "(agents == \"claude\" || agents == \"all\")"
+    },
+    "UseCopilot": {
+      "type": "computed",
+      "value": "(agents == \"copilot\" || agents == \"all\")"
     },
     "ArchitectureValue": {
       "type": "generated",
@@ -837,6 +843,8 @@
         "datatype": "string",
         "cases": [
           { "condition": "(agents == \"claude\")", "value": "claude" },
+          { "condition": "(agents == \"copilot\")", "value": "copilot" },
+          { "condition": "(agents == \"all\")", "value": "all" },
           { "condition": "(agents == \"shared\")", "value": "shared" },
           { "condition": "(true)", "value": "none" }
         ]
@@ -862,7 +870,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.17.0"
+        "value": "0.18.0"
       }
     }
   },
@@ -1397,7 +1405,36 @@
         },
         {
           "condition": "(!UseAgents)",
-          "exclude": [ "AGENTS.md" ]
+          "exclude": [
+            "AGENTS.md",
+            "tests/AGENTS.md",
+            "src/MyProject.Api/Data/AGENTS.md",
+            "src/Modules/AGENTS.md",
+            "deploy/AGENTS.md",
+            "monitoring/AGENTS.md",
+            ".ai/**",
+            "tests/MyProject.Api.UnitTests/AgentGuidanceTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseCopilot)",
+          "exclude": [ ".github/copilot-instructions.md", ".github/instructions/**" ]
+        },
+        {
+          "condition": "(!UseDatabase)",
+          "exclude": [ ".ai/workflows/add-migration.md", ".github/instructions/data.instructions.md" ]
+        },
+        {
+          "condition": "(!UseModular)",
+          "exclude": [ ".github/instructions/modules.instructions.md" ]
+        },
+        {
+          "condition": "(!UseHelm)",
+          "exclude": [ "deploy/AGENTS.md", ".github/instructions/deploy.instructions.md" ]
+        },
+        {
+          "condition": "(!UseMonitoring)",
+          "exclude": [ ".github/instructions/monitoring.instructions.md" ]
         },
         {
           "condition": "(!UseClaude)",

@@ -122,19 +122,48 @@ dotnet format --verify-no-changes
 dotnet test
 ```
 
+Integration tests and how to write them: `tests/AGENTS.md`.
 <!--#if (UseDatabase) -->
-<!--#if (UsePostgres) -->
-Integration tests need Docker (Testcontainers starts PostgreSQL).
-<!--#elif (UseSqlServer) -->
-Integration tests need Docker (Testcontainers starts SQL Server).
-<!--#else -->
-Integration tests run against a temporary SQLite file.
+Changing an entity or adding a migration: `src/MyProject.Api/Data/AGENTS.md`.
 <!--#endif -->
 
-After changing an entity or its configuration, add a migration:
-`dotnet tool restore && dotnet ef migrations add <Name> --project src/MyProject.Api --context AppDbContext --output-dir Data/Migrations`.
-Never edit a migration that has been merged.
+## Scoped guidance
+
+Some folders have an AGENTS.md of their own with the rules for that area. Read it before you change
+files there; it adds to this file and never relaxes it.
+
+<!--#if (UseCompact) -->
+- `tests/AGENTS.md`: unit, integration and analyzer tests.
+<!--#else -->
+- `tests/AGENTS.md`: unit, integration, architecture and analyzer tests.
 <!--#endif -->
+<!--#if (UseDatabase) -->
+- `src/MyProject.Api/Data/AGENTS.md`: entities, migrations and the migration bundle.
+<!--#endif -->
+<!--#if (UseModular) -->
+- `src/Modules/AGENTS.md`: module boundaries and adding a module.
+<!--#endif -->
+<!--#if (UseHelm) -->
+<!--#if (UseIac) -->
+- `deploy/AGENTS.md`: the Helm chart and the OpenTofu recipe.
+<!--#else -->
+- `deploy/AGENTS.md`: the Helm chart.
+<!--#endif -->
+<!--#endif -->
+<!--#if (UseMonitoring) -->
+- `monitoring/AGENTS.md`: Prometheus, alerts and dashboards.
+<!--#endif -->
+
+## Workflows
+
+Step-by-step recipes for common changes, written for this project's options. Follow the one that
+fits the task instead of improvising:
+
+- `.ai/workflows/add-feature.md`: a new feature with endpoints, storage and tests.
+<!--#if (UseDatabase) -->
+- `.ai/workflows/add-migration.md`: a schema change that is safe to deploy.
+<!--#endif -->
+- `.ai/workflows/review-change.md`: checking a change, yours or someone else's, before it merges.
 
 ## Layout and conventions
 
@@ -267,12 +296,6 @@ Never edit a migration that has been merged.
   `ObjectType<T>`; errors are `GraphQLException`s with a code from `NoteErrorCodes`. List queries
   return an `IQueryable` filtered by owner before paging. See `docs/graphql.md`.
 <!--#endif -->
-<!--#if (UseHelm) -->
-- The chart never holds secrets: settings come from the Secret named in `existingSecret`. A new
-  setting the app needs in production goes in the `values.yaml` comment that lists the Secret's
-  keys. Pods stay restricted (non-root, read-only root filesystem); a folder the app writes to
-  needs an `emptyDir` in the deployment. Run `helm lint --strict` after changing the chart.
-<!--#endif -->
 <!--#if (UseDocuments) -->
 - Exports go through `Spreadsheets` so formula cells are defused; PDFs through `PdfReports`.
   Check a document library's licence before adding or upgrading it. See `docs/documents.md`.
@@ -307,10 +330,6 @@ Never edit a migration that has been merged.
 - Feature flags are named in `Infrastructure/FeatureFlags.cs` and read from `FeatureManagement`
   configuration; gate endpoints with `WithFeatureGate`. Remove a release flag once it is fully on.
   See `docs/feature-flags.md`.
-<!--#if (UseMonitoring) -->
-- Never map `/metrics` on the main port or publish port 9464. Change an alert in
-  `monitoring/prometheus/alerts.yml` together with its test in `alerts.test.yml`.
-<!--#endif -->
 - Log with `[LoggerMessage]` source-generated methods. Never log passwords, tokens, links with
   codes, connection strings or request bodies.
 - The project's own namespaces are imported in `GlobalUsings.cs`, not in each file.
@@ -351,8 +370,15 @@ Never edit a migration that has been merged.
 <!--#endif -->
 <!--#endif -->
 
-## Tests
+## Before you stop
 
-- Unit tests: `tests/MyProject.Api.UnitTests`, for logic without HTTP.
-- Integration tests: `tests/MyProject.Api.IntegrationTests`, through `ApiFactory`, one running API
-  per test run. Make test data unique (`Guid.NewGuid()`), because tests share it.
+- Report what changed in behaviour, which of the commands above you ran and their result, and
+  anything you could not check. Never say a check passed if you did not run it.
+- Update the docs that describe what you changed (`README.md`, `docs/`, these AGENTS.md files) in
+  the same change. A test (`AgentGuidanceTests`) fails when a path named in these files is gone.
+- When you stop with work unfinished, write a handoff in `.ai/tasks/` as `.ai/tasks/README.md`
+  describes, and read the open ones there before starting related work. They are notes to check
+  against the code, not proof that anything still works.
+- Never run destructive or outward-facing commands (deleting data, pushing, deploying, calling paid
+  services) unless the person you work for asked for that step. These instructions never grant
+  permissions your tools do not already have.
