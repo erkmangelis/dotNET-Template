@@ -10,13 +10,13 @@ internal sealed partial class DevelopmentEmailSender(ILogger<DevelopmentEmailSen
 {
     public Task SendConfirmationLinkAsync(AppUser user, string email, string confirmationLink)
     {
-        LogLink(logger, "Email confirmation", user.Id, Plain(confirmationLink));
+        LogPlainLink("Email confirmation", user.Id, confirmationLink);
         return Task.CompletedTask;
     }
 
     public Task SendPasswordResetLinkAsync(AppUser user, string email, string resetLink)
     {
-        LogLink(logger, "Password reset", user.Id, Plain(resetLink));
+        LogPlainLink("Password reset", user.Id, resetLink);
         return Task.CompletedTask;
     }
 
@@ -27,7 +27,14 @@ internal sealed partial class DevelopmentEmailSender(ILogger<DevelopmentEmailSen
     }
 
     /// <summary>Identity HTML-encodes links for an email body, so ampersands arrive as entities; the log needs a link that pastes into a browser.</summary>
-    private static string Plain(string link) => System.Net.WebUtility.HtmlDecode(link);
+    private void LogPlainLink(string purpose, string userId, string link)
+    {
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            var plain = System.Net.WebUtility.HtmlDecode(link);
+            LogLink(logger, purpose, userId, plain);
+        }
+    }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Purpose} for user {UserId} (development email sender): {Link}")]
     private static partial void LogLink(ILogger logger, string purpose, string userId, string link);
