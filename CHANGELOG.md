@@ -2,6 +2,15 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- With `--tenancy database`, two erasures of the same organization at once (the cleanup loop and a
+  run started by hand, or two instances) could fail: the second tried to drop a database the first
+  had just dropped. Dropping is now safe to run twice at once, and one process runs one cleanup at a
+  time. Seen as a rare failure of `ComplianceTests` in CI.
+
 ## [0.18.0] - Unreleased
 
 R12b, docs and agent guidance: the second of R12's three parts on the way to 1.0.

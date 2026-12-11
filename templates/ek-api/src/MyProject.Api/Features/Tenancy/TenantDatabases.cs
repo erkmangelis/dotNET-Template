@@ -124,7 +124,8 @@ internal sealed partial class TenantDatabases(
 
     /// <summary>
     /// Deletes an organization's database for good, when the organization is erased. Pooled
-    /// connections to it are closed first, so the server lets it go. Safe to repeat.
+    /// connections to it are closed first, so the server lets it go. Safe to repeat, and safe to run
+    /// twice at once.
     /// </summary>
     public async Task DropAsync(Guid organizationId, TenantDatabase database, CancellationToken cancellationToken)
     {
@@ -151,7 +152,22 @@ internal sealed partial class TenantDatabases(
             SqliteConnection.ClearPool(connection);
         }
 #endif
-        await db.Database.EnsureDeletedAsync(cancellationToken);
+        try
+        {
+            await db.Database.EnsureDeletedAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Another eraser (a second instance's cleanup loop, or a manual run) can drop the database
+            // between the existence check and the drop. Gone is what this wanted.
+            if (await StillThereAsync(database, cancellationToken))
+            {
+                throw;
+            }
+
+            LogDroppedElsewhere(logger, database.Name, exception);
+        }
+
         _byOrganization.TryRemove(organizationId, out _);
     }
 
@@ -297,6 +313,9 @@ internal sealed partial class TenantDatabases(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Skipped database {Database}: it was dropped while the work ran")]
     private static partial void LogSkippedGone(ILogger logger, string database, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Database {Database} was already dropped by another run")]
+    private static partial void LogDroppedElsewhere(ILogger logger, string database, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the migrations of organization {OrganizationId}'s database")]
     private static partial void LogUnreachable(ILogger logger, Guid organizationId, Exception exception);

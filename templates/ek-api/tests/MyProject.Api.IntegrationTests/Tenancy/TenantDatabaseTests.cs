@@ -142,4 +142,22 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.Where(stored => stored.Id == organization.Id).ExecuteDeleteAsync(Token);
         alice.Client.Dispose();
     }
+
+    [Fact]
+    public async Task Two_runs_dropping_the_same_database_at_once_both_succeed()
+    {
+        // Two instances' cleanup loops can erase the same organization side by side; whichever drops
+        // the database second must not fail because it is already gone.
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        await using var scope = api.Services.CreateAsyncScope();
+        var databases = scope.ServiceProvider.GetRequiredService<TenantDatabases>();
+        var database = await databases.ForOrganizationAsync(organization.Id, Token);
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => databases.DropAsync(organization.Id, database, Token)));
+        await databases.DropAsync(organization.Id, database, Token);
+
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.Where(stored => stored.Id == organization.Id).ExecuteDeleteAsync(Token);
+        alice.Client.Dispose();
+    }
 }

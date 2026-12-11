@@ -75,8 +75,27 @@ internal sealed partial class DataDeletion(
         return null;
     }
 
-    /// <summary>Erases every organization and account whose time has come by <paramref name="now"/>. One that fails is logged and tried again next run.</summary>
+    /// <summary>One run at a time in this process: the cleanup loop and a run started by hand would otherwise erase the same rows side by side.</summary>
+    private static readonly SemaphoreSlim _oneRun = new(1, 1);
+
+    /// <summary>
+    /// Erases every organization and account whose time has come by <paramref name="now"/>. One that
+    /// fails is logged and tried again next run. A run started while another is going waits for it.
+    /// </summary>
     public async Task<(int Organizations, int Accounts)> RunDueAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await _oneRun.WaitAsync(cancellationToken);
+        try
+        {
+            return await RunDueOnceAsync(now, cancellationToken);
+        }
+        finally
+        {
+            _oneRun.Release();
+        }
+    }
+
+    private async Task<(int Organizations, int Accounts)> RunDueOnceAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var organizations = await db.Organizations.AsNoTracking()
             .Where(organization => organization.DeletionScheduledFor != null && organization.DeletionScheduledFor <= now)
