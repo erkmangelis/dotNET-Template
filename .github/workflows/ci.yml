@@ -29,18 +29,18 @@ jobs:
           global-json-file: global.json
       - name: Pack the template and the ek tool
         run: |
-          dotnet pack Erkmangelis.Templates.csproj -c Release -o artifacts
-          dotnet pack src/Erkmangelis.Ek -c Release -o artifacts
+          dotnet pack Ekin.Templates.csproj -c Release -o artifacts
+          dotnet pack src/Ekin.Cli -c Release -o artifacts
       - name: Tool tests
-        run: dotnet test tests/Erkmangelis.Ek.Tests -c Release
+        run: dotnet test tests/Ekin.Cli.Tests -c Release
       - name: Snapshot tests
-        run: dotnet test tests/Erkmangelis.Templates.Tests -c Release
+        run: dotnet test tests/Ekin.Templates.Tests -c Release
       - name: Acceptance matrix from the catalog
         id: matrix
-        run: dotnet run --project src/Erkmangelis.Ek -c Release --no-build -- matrix --github >> "$GITHUB_OUTPUT"
+        run: dotnet run --project src/Ekin.Cli -c Release --no-build -- matrix --github >> "$GITHUB_OUTPUT"
       - name: Pack released versions for the update tests
         run: |
-          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0 0.15.0; do
+          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0 0.15.0 0.16.0; do
             git worktree add "$RUNNER_TEMP/v$version" "v$version"
             dotnet pack "$RUNNER_TEMP/v$version/Erkmangelis.Templates.csproj" -c Release -o released
           done
@@ -79,7 +79,7 @@ jobs:
       - name: Generate, build, test and run in docker compose
         run: >
           scripts/acceptance.sh
-          --package "$(ls artifacts/Erkmangelis.Templates.*.nupkg)"
+          --package "$(ls artifacts/Ekin.Templates.*.nupkg)"
           --architecture ${{ matrix.architecture }} --auth ${{ matrix.auth }} --db ${{ matrix.db }} --email ${{ matrix.email }} --jobs ${{ matrix.jobs }}
           --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --ai ${{ matrix.ai }} --rag ${{ matrix.rag }} --grpc ${{ matrix.grpc }} --graphql ${{ matrix.graphql }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --helm ${{ matrix.helm }} --iac ${{ matrix.iac }} --agents ${{ matrix.agents }}
           --compose
@@ -110,6 +110,7 @@ jobs:
           - { from: 0.13.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: none, documents: false, realtime: false, notifications: true, webhooks: true, messaging: none, tenancy: shared, billing: stripe, cache: none, monitoring: false, worker: false, aspire: false, agents: claude }
           - { from: 0.14.0, architecture: compact, auth: identity, db: postgres, email: none, jobs: hosted, storage: none, documents: false, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: none, billing: none, cache: memory, monitoring: false, worker: false, aspire: false, agents: claude }
           - { from: 0.15.0, architecture: modular, auth: oidc, db: sqlite, email: none, jobs: hosted, storage: none, documents: false, realtime: true, notifications: false, webhooks: false, messaging: none, tenancy: none, billing: none, cache: memory, monitoring: false, worker: false, aspire: false, agents: shared }
+          - { from: 0.16.0, architecture: layered, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: s3, documents: true, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: plans, cache: memory, monitoring: false, worker: true, aspire: false, agents: claude }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -126,7 +127,7 @@ jobs:
       - name: Generate with the old version, update, build, test and run in docker compose
         run: >
           scripts/acceptance.sh
-          --package "$(ls artifacts/Erkmangelis.Templates.*.nupkg)"
+          --package "$(ls artifacts/Ekin.Templates.*.nupkg)"
           --update-from released/Erkmangelis.Templates.${{ matrix.from }}.nupkg
           --architecture ${{ matrix.architecture }} --auth ${{ matrix.auth }} --db ${{ matrix.db }} --email ${{ matrix.email }} --jobs ${{ matrix.jobs }}
           --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --agents ${{ matrix.agents }}
@@ -147,7 +148,7 @@ jobs:
           path: artifacts
       - name: Generate an API with a worker and file storage
         run: |
-          dotnet new install "$(ls artifacts/Erkmangelis.Templates.*.nupkg)"
+          dotnet new install "$(ls artifacts/Ekin.Templates.*.nupkg)"
           # File storage brings SkiaSharp's native library, which must be there for both platforms.
           dotnet new ek-api -n Acme.Notes -o "$RUNNER_TEMP/acme" --worker true --storage s3
       - uses: docker/setup-qemu-action@v4
@@ -192,7 +193,7 @@ jobs:
       - uses: opentofu/setup-opentofu@v1
       - name: Generate
         run: |
-          dotnet new install "$(ls artifacts/Erkmangelis.Templates.*.nupkg)"
+          dotnet new install "$(ls artifacts/Ekin.Templates.*.nupkg)"
           # The preset's options with the row's own on top, as one set of dotnet new arguments.
           options="$(jq -r --arg preset "${{ matrix.preset }}" --argjson own '${{ matrix.options }}' \
             '((.presets[] | select(.name == $preset) | .options) // {}) + $own | to_entries | map("--\(.key) \(.value)") | join(" ")' catalog/presets.json)"

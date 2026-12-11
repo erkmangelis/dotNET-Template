@@ -1,21 +1,31 @@
-# Erkmangelis .NET templates
+# Ekin
 
-`dotnet new` templates for .NET 10, and `ek`, a tool that generates and updates projects from them.
-Release 0.8 has one template: **`ek-api`**, a hardened ASP.NET Core HTTP API that fixes the
+**Plant a production-ready .NET service.**
+
+Ekin is a set of `dotnet new` templates for .NET 10, and `ek`, a tool that generates projects from
+them and keeps those projects up to date. *Ekin* is Turkish for "a sown field", and *ek* means
+"sow!": the template is the seed you plant with `ek new`, and `ek update` tends the field each
+season.
+
+There is one template today: **`ek-api`**, a hardened ASP.NET Core HTTP API that fixes the
 security, testing and secrets gaps that come up again and again in project reviews.
 
 ```bash
-dotnet new install Erkmangelis.Templates.0.8.0.nupkg
+dotnet new install Ekin.Templates.0.17.0.nupkg
 dotnet new ek-api -n RideSense --auth identity --db postgres --agents claude
 ```
 
 Or with the tool, which asks what you need, offers presets and rejects unsupported combinations:
 
 ```bash
-dotnet tool install --global Erkmangelis.Ek --add-source <folder with Erkmangelis.Ek.0.8.0.nupkg>
+dotnet tool install --global Ekin --add-source <folder with Ekin.0.17.0.nupkg>
 ek new RideSense --preset saas-api
 ek update        # later, inside the project: merge a newer template version's changes
 ```
+
+Before 0.17 the packages were called `Erkmangelis.Templates` and `Erkmangelis.Ek`. Projects made
+with them update across the rename with `ek update`; see
+[Moving from the Erkmangelis packages](docs/cli.md#moving-from-the-erkmangelis-packages).
 
 New here? Follow [docs/getting-started.md](docs/getting-started.md). The tool: [docs/cli.md](docs/cli.md).
 Why it is built this way, release by release: [docs/learning](docs/learning/README.md).
@@ -96,9 +106,9 @@ CI also generates projects with released versions (0.1.0, 0.3.0, 0.4.0, 0.5.0, 0
 the team's own, runs `ek update` to the current version and runs the same acceptance test on the
 result, and builds the API and worker images for amd64 and arm64.
 
-Snapshot tests ([tests/Erkmangelis.Templates.Tests](tests/Erkmangelis.Templates.Tests)) pin the
+Snapshot tests ([tests/Ekin.Templates.Tests](tests/Ekin.Templates.Tests)) pin the
 generated files for each combination, so every change to the output shows up in review. Tool tests
-([tests/Erkmangelis.Ek.Tests](tests/Erkmangelis.Ek.Tests)) check the catalog against the template's
+([tests/Ekin.Cli.Tests](tests/Ekin.Cli.Tests)) check the catalog against the template's
 symbols, that `ek new` and plain `dotnet new` give identical output for every preset, and the update
 merge. `--agents` only adds or removes `AGENTS.md` and `CLAUDE.md`, which a snapshot test checks.
 
@@ -123,9 +133,9 @@ No default dependency needs a commercial licence: no MediatR, no AutoMapper, no 
 ## Working on the template
 
 ```bash
-dotnet test tests/Erkmangelis.Templates.Tests        # snapshot tests
-dotnet test tests/Erkmangelis.Ek.Tests               # tool tests
-dotnet run --project src/Erkmangelis.Ek -- new       # the tool, from source
+dotnet test tests/Ekin.Templates.Tests        # snapshot tests
+dotnet test tests/Ekin.Cli.Tests               # tool tests
+dotnet run --project src/Ekin.Cli -- new       # the tool, from source
 scripts/acceptance.sh --auth identity --db postgres --email smtp --jobs hangfire --worker true --agents claude --compose
 ```
 

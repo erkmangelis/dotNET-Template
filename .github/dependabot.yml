@@ -9,7 +9,7 @@ updates:
     directory: /
     exclude-paths:
       - "templates/**"
-      - "tests/Erkmangelis.Templates.Tests/Snapshots/**"
+      - "tests/Ekin.Templates.Tests/Snapshots/**"
     schedule:
       interval: weekly
     open-pull-requests-limit: 0

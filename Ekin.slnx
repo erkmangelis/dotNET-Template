@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="Ekin.Templates.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/Ekin.Cli/Ekin.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ekin.Cli.Tests/Ekin.Cli.Tests.csproj" />
+    <Project Path="tests/Ekin.Templates.Tests/Ekin.Templates.Tests.csproj" />
+  </Folder>
+</Solution>

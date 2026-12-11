@@ -36,7 +36,7 @@ because later releases reuse every idea in it.
 
 ## 1. Delivering it as a `dotnet new` template
 
-**The choice.** The template ships as a NuGet package (`Erkmangelis.Templates.0.1.0.nupkg`) that
+**The choice.** The template ships as a NuGet package (`Ekin.Templates.0.1.0.nupkg`) that
 `dotnet new install` understands. You generate a project with `dotnet new ek-api -n RideSense`.
 
 **Why.** There are three common ways to start projects from a shared base:
@@ -447,7 +447,7 @@ the template, and it is different for every combination of options. Two layers s
 leftover() { if git grep -nIiE "$1" -- . ':!template-origin.json' ':!**/Data/Migrations/**' "${@:3}"; then fail "$2"; fi; }
 ```
 
-**Snapshot tests** (`tests/Erkmangelis.Templates.Tests`, with Microsoft's TemplateVerifier):
+**Snapshot tests** (`tests/Ekin.Templates.Tests`, with Microsoft's TemplateVerifier):
 every generated file for each combination is stored under `Snapshots/`. Any change to the output
 shows up as a diff in the pull request, so you review *what users will get*, not just the template
 source. `scripts/accept-snapshots.sh` accepts an intended change.
@@ -524,7 +524,7 @@ template that includes them hands every generated project a bill or a migration.
 The rule is enforced by a test, so it cannot be forgotten:
 
 ```csharp
-// tests/Erkmangelis.Templates.Tests/TemplatePackageTests.cs
+// tests/Ekin.Templates.Tests/TemplatePackageTests.cs
 string[] banned = ["MediatR", "AutoMapper", "MassTransit", "FluentAssertions", "Duende."];
 ```
 

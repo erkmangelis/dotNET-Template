@@ -28,7 +28,7 @@ changed much; this release is about the *machinery around* the template.
 
 ## 1. A tool on top of `dotnet new`, not instead of it
 
-**The choice.** `ek` is a dotnet tool (`dotnet tool install Erkmangelis.Ek`) that asks questions,
+**The choice.** `ek` is a dotnet tool (`dotnet tool install Ekin`; it was `Erkmangelis.Ek` before 0.17) that asks questions,
 resolves the options, prints the equivalent `dotnet new` command and then *runs* `dotnet new`.
 
 ```text
@@ -83,7 +83,7 @@ those", "this cannot go with that", and "if you did not choose, pick this".
 ## 3. Explicit values vs fallbacks
 
 ```csharp
-// src/Erkmangelis.Ek/SpecResolver.cs
+// src/Ekin.Cli/SpecResolver.cs
 /// Applies a preset, the explicit options and the catalog rules. An option nobody set takes the
 /// value a rule needs, or else its default; an explicit value that breaks a rule is rejected with
 /// the rule's reason. Preset values count as explicit, so a preset is never silently changed.
@@ -154,7 +154,7 @@ set of combinations in which **every pair of values appears at least once**. Tha
 all-pairs) testing, a standard technique in combinatorial testing.
 
 ```csharp
-// src/Erkmangelis.Ek/TestMatrix.cs (trimmed)
+// src/Ekin.Cli/TestMatrix.cs (trimmed)
 var candidates = SpecResolver.SupportedCombinations(catalog).ToList();
 var uncovered = candidates.SelectMany(combination => Pairs(names, combination)).ToHashSet();
 uncovered.ExceptWith(covered.SelectMany(combination => Pairs(names, combination)));   // presets first
@@ -203,7 +203,7 @@ old and the new version (that is why `template-origin.json` records the version 
 per file:
 
 ```csharp
-// src/Erkmangelis.Ek/ThreeWayMerge.cs (trimmed)
+// src/Ekin.Cli/ThreeWayMerge.cs (trimmed)
 if (Same(old?.Content, @new?.Content)) continue;              // template did not change it: nothing to do
 var current = project(path);
 if (Same(current, old?.Content))      -> take the new version  // you never touched it: Updated / Added / Removed
@@ -244,7 +244,7 @@ always generates with template 0.5.0.
 different results on different days. Bundling makes the tool's version the only version you need to
 know, and makes generation work offline.
 
-**How.** An MSBuild target in `src/Erkmangelis.Ek/Erkmangelis.Ek.csproj` runs `dotnet pack` on the
+**How.** An MSBuild target in `src/Ekin.Cli/Ekin.Cli.csproj` runs `dotnet pack` on the
 template project before packing the tool and includes the result. `NoDefaultExcludes` is needed
 because NuGet otherwise drops `.nupkg` files inside a package (warning NU5119). `EkBundleTemplate=false`
 skips it for quick local builds.
@@ -253,7 +253,7 @@ skips it for quick local builds.
 
 The catalog duplicates information that also lives in `template.json` (option names, values,
 defaults, the computed rules). Duplication is dangerous unless tests check it. The tool tests
-(`tests/Erkmangelis.Ek.Tests`) check that:
+(`tests/Ekin.Cli.Tests`) check that:
 
 - every option and value in the catalog exists in `template.json` and the other way round,
 - the catalog's rules give the same effective options as the template's computed symbols,

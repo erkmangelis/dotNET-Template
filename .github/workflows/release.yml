@@ -1,5 +1,5 @@
-# Push a tag like v0.1.0 to publish. The tag must match <Version> in Erkmangelis.Templates.csproj
-# and in src/Erkmangelis.Ek/Erkmangelis.Ek.csproj.
+# Push a tag like v0.1.0 to publish. The tag must match <Version> in Ekin.Templates.csproj
+# and in src/Ekin.Cli/Ekin.Cli.csproj.
 name: Release
 
 on:
@@ -22,14 +22,14 @@ jobs:
           global-json-file: global.json
       - name: Check the tag matches the package version
         run: |
-          for project in Erkmangelis.Templates.csproj src/Erkmangelis.Ek/Erkmangelis.Ek.csproj; do
+          for project in Ekin.Templates.csproj src/Ekin.Cli/Ekin.Cli.csproj; do
             version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$project")"
             [[ "v$version" == "$GITHUB_REF_NAME" ]] || { echo "Tag $GITHUB_REF_NAME does not match version $version in $project"; exit 1; }
           done
       - name: Pack
         run: |
-          dotnet pack Erkmangelis.Templates.csproj -c Release -o artifacts -p:ContinuousIntegrationBuild=true
-          dotnet pack src/Erkmangelis.Ek -c Release -o artifacts -p:ContinuousIntegrationBuild=true
+          dotnet pack Ekin.Templates.csproj -c Release -o artifacts -p:ContinuousIntegrationBuild=true
+          dotnet pack src/Ekin.Cli -c Release -o artifacts -p:ContinuousIntegrationBuild=true
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v3
         with:

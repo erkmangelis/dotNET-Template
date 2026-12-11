@@ -1,7 +1,7 @@
 {
   "specVersion": 1,
-  "template": "Erkmangelis.Templates.Api",
-  "package": "Erkmangelis.Templates",
+  "template": "Ekin.Templates.Api",
+  "package": "Ekin.Templates",
   "version": "EK_TEMPLATE_VERSION",
   "name": "MyProject",
   "options": {
