@@ -17,6 +17,9 @@ R12c, the public release: the last of R12's three parts. Ekin is on nuget.org fr
   practices on every push to main and weekly, and publishes the result.
 - `docs/asvs-l2.md`: the template reviewed against OWASP ASVS 5.0 Level 2, with the five gaps that
   remain and what a project does about each.
+- A GitHub template repository, `erkmangelis/ekin-api-template`: after the nuget.org publish, the
+  release workflow regenerates the starter project (Identity accounts on PostgreSQL, named
+  `MyService`) and pushes it there with the release's tag.
 - `docs/learning/r12c-public-release.md`.
 - CI updates projects generated with 0.17.0 and 0.18.0 as well.
 

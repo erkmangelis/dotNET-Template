@@ -18,8 +18,9 @@ started guide was run, step by step, on a clean machine.
 4. [OpenSSF Scorecard](#4-openssf-scorecard)
 5. [ASVS Level 2: a review that lists its gaps](#5-asvs-level-2-a-review-that-lists-its-gaps)
 6. [The stranger test](#6-the-stranger-test)
-7. [What 1.0 promises](#7-what-10-promises)
-8. [Gotchas worth remembering](#8-gotchas-worth-remembering)
+7. [A template repository that regenerates itself](#7-a-template-repository-that-regenerates-itself)
+8. [What 1.0 promises](#8-what-10-promises)
+9. [Gotchas worth remembering](#9-gotchas-worth-remembering)
 
 ---
 
@@ -119,13 +120,34 @@ worked as written. Integration tests run in the `Testing` environment, where the
 400 by itself, which is why no test caught the second bug: some problems only show up on the path a
 newcomer takes.
 
-## 7. What 1.0 promises
+## 7. A template repository that regenerates itself
+
+**The choice.** A separate public repository, `ekin-api-template`, ticked as a GitHub *template
+repository*, holding one generated project: the getting-started one (Identity accounts on
+PostgreSQL). After every approved publish, the release workflow generates it again from the
+released package and pushes it with the release's tag.
+
+**Why.** "Use this template" is the shortest path from curiosity to running code: no SDK tool to
+install, no options to understand. But a template repository written by hand goes stale the day
+after it is made. Generating it from the released package means it is always exactly what
+`dotnet new` would give, and its `template-origin.json` lets `ek update` carry a project made from
+it forward like any other.
+
+**Why a deploy key.** The workflow needs to push to another repository. `GITHUB_TOKEN` cannot,
+and a personal access token would reach everything its owner can. A deploy key reaches one
+repository; if it leaks, that is all it can write to.
+
+**Trade-off.** The code is named `MyService`, because a template repository cannot ask for a
+name. Renaming a .NET solution by hand is tedious, so the README points people who care about the
+name to `ek new`.
+
+## 8. What 1.0 promises
 
 Semantic versioning from here: a 1.x release does not remove an option or value, or change what an
 existing option generates in a way `ek update` cannot carry across. Security fixes are released as
 1.x patches; 0.x versions get no fixes, because `ek update` moves any of them to the current version.
 
-## 8. Gotchas worth remembering
+## 9. Gotchas worth remembering
 
 - **`id-token: write` belongs on the job that needs it.** The release job signs provenance and the
   nuget job exchanges a token; nothing else should be able to mint OIDC tokens.

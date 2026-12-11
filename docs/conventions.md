@@ -32,7 +32,8 @@ the tag does not match `<Version>`.
 
 The release workflow then creates the GitHub release and waits: the **Publish to nuget.org** job
 runs only after a maintainer approves it (Actions, the run, **Review deployments**). Check the GitHub
-release's packages and notes first; a version on nuget.org can be unlisted but never replaced.
+release's packages and notes first; a version on nuget.org can be unlisted but never replaced. The same approval lets the
+**template-repository** job regenerate `ekin-api-template` afterwards.
 
 ## Adding an option
 
