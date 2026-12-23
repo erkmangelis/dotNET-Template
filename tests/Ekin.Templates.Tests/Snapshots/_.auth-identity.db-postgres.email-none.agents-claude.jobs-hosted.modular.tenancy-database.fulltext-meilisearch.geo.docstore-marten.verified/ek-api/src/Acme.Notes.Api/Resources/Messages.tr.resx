@@ -99,4 +99,25 @@
   <data name="NoteDuplicateTitleDetail" xml:space="preserve">
     <value>Bu başlıkla bir not zaten var.</value>
   </data>
+  <data name="ReauthenticationTitle" xml:space="preserve">
+    <value>Siz olduğunuzu doğrulayın</value>
+  </data>
+  <data name="ReauthenticationDetail" xml:space="preserve">
+    <value>Bu değişiklik için yakın zamanda oturum açmış olmanız gerekir. Parolanızı veya geçiş anahtarınızı POST /v1/auth/reauthenticate ile doğrulayıp yeniden deneyin.</value>
+  </data>
+  <data name="ReauthenticationFailedTitle" xml:space="preserve">
+    <value>Doğrulanamadı</value>
+  </data>
+  <data name="ReauthenticationFailedDetail" xml:space="preserve">
+    <value>Bilgiler eşleşmedi. Yeniden deneyin.</value>
+  </data>
+  <data name="SignInAgainTitle" xml:space="preserve">
+    <value>Yeniden oturum açın</value>
+  </data>
+  <data name="SignInAgainDetail" xml:space="preserve">
+    <value>Bu hesapta doğrulanacak bir parola veya kimlik doğrulayıcı yok. Yeniden oturum açın ve değişikliği beş dakika içinde yapın.</value>
+  </data>
+  <data name="BreachedPassword" xml:space="preserve">
+    <value>Bu parola bir veri sızıntısında yer aldı, bu yüzden saldırganlar önce onu dener. Başka bir parola seçin.</value>
+  </data>
 </root>

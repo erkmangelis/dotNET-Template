@@ -74,7 +74,7 @@ global using MyProject.Api.Infrastructure.Documents;
 #if (UseSmtp)
 global using MyProject.Api.Infrastructure.Email;
 #endif
-#if (UseNotifications || UseWebhooks || UseBillingProvider || UseMeilisearch || UseAi)
+#if (UseIdentity || UseNotifications || UseWebhooks || UseBillingProvider || UseMeilisearch || UseAi)
 global using MyProject.Api.Infrastructure.Http;
 #endif
 global using MyProject.Api.Infrastructure.Idempotency;

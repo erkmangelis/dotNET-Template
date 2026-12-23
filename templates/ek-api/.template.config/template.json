@@ -870,7 +870,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.0.0"
+        "value": "1.1.0"
       }
     }
   },
@@ -1034,6 +1034,19 @@
             "src/MyProject.Api/Features/Auth/IdentityEmailSender.cs",
             "src/MyProject.Api/Features/Auth/BrowserSessions.cs",
             "src/MyProject.Api/Features/Auth/Passkeys.cs",
+            "src/MyProject.Api/Features/Auth/AppSignInManager.cs",
+            "src/MyProject.Api/Features/Auth/AppUserManager.cs",
+            "src/MyProject.Api/Features/Auth/BreachedPasswords.cs",
+            "src/MyProject.Api/Features/Auth/DataProtectionKeys.cs",
+            "src/MyProject.Api/Features/Auth/SecurityLog.cs",
+            "src/MyProject.Api/Features/Auth/UserSessions.cs",
+            "scripts/dataprotection-certificate.sh",
+            "docs/account-security.md",
+            "tests/MyProject.Api.IntegrationTests/SessionTests.cs",
+            "tests/MyProject.Api.IntegrationTests/BreachedPasswordTests.cs",
+            "tests/MyProject.Api.IntegrationTests/FakePwnedPasswords.cs",
+            "tests/MyProject.Api.UnitTests/Features/Auth/DataProtectionKeysTests.cs",
+            "tests/MyProject.Api.UnitTests/Features/Auth/PwnedPasswordsTests.cs",
             "src/MyProject.Api/Features/Auth/UserAdminEndpoints.cs",
             "src/MyProject.Api/Data/RoleConfiguration.cs",
             "tests/MyProject.Api.IntegrationTests/AuthTests.cs",

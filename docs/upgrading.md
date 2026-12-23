@@ -14,7 +14,7 @@ ek update --dry-run                # see which files change
 ek update
 git diff                           # review
 dotnet build && dotnet test
-git commit -am "Update to Ekin 0.18.0"
+git commit -am "Update to Ekin 1.1.0"
 ```
 
 How the merge works, the flags and offline use: [cli.md](cli.md#update-a-project).
@@ -43,6 +43,8 @@ Only changes that may need something from you are listed. Everything else is in
 
 | Version | Check |
 | --- | --- |
+| 1.1.0 | With `--auth identity` or `external`: outside Development the app needs `DataProtection__Certificate` (from `bash scripts/dataprotection-certificate.sh`) or it refuses to start; `DataProtection__AllowUnencryptedKeys=true` is the opt-out. The `AccountSecurity` migration adds `UserSessions`. Clients should answer 403 `reauthentication_required` by calling `POST /v1/auth/reauthenticate`. The API now calls `api.pwnedpasswords.com` when a password is set (`BreachedPasswords__Enabled=false` turns it off). |
+| 1.0.0 | No action. |
 | 0.18.0 | `--agents` gains `copilot` and `all`. With any value but `none`, the project gets scoped `AGENTS.md` files, `.ai/workflows/` and an `AgentGuidanceTests` unit test that fails when the guidance names a file that does not exist. If you moved folders, fix the paths the test reports. |
 | 0.17.0 | The packages are renamed: install `Ekin`, uninstall `Erkmangelis.Ek`. See [Moving from the Erkmangelis packages](cli.md#moving-from-the-erkmangelis-packages). The update itself only rewrites `template-origin.json`. |
 | 0.16.0 | Microsoft.* packages move to 10.0.16 (advisories on 10.0.15). Projects with `--auth oidc` or `external`, or Aspire with SQL Server, pin `Microsoft.Bcl.Cryptography` 10.0.16. |

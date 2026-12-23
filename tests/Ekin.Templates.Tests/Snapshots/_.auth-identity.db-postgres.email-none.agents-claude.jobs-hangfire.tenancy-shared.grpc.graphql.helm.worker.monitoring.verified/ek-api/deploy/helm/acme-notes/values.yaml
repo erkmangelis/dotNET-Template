@@ -16,6 +16,7 @@ imagePullSecrets: []
 # installing (kubectl create secret generic ... --from-env-file). The chart never holds secrets.
 # Its keys are the same settings as the api service's environment in compose.yaml:
 #   ConnectionStrings__Default
+#   DataProtection__Certificate (scripts/dataprotection-certificate.sh)
 existingSecret: acme-notes
 
 # Settings that are not secret, as environment variables (Section__Key: value).

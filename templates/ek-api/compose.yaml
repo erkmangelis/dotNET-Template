@@ -23,6 +23,10 @@ services:
 #elif (UseSqlite)
       ConnectionStrings__Default: Data Source=/data/app.db
 #endif
+#if (UseIdentity)
+      # Encrypts the keys behind tokens and cookies in the database: scripts/dataprotection-certificate.sh
+      DataProtection__Certificate: ${DATAPROTECTION_CERTIFICATE:?set DATAPROTECTION_CERTIFICATE in .env}
+#endif
 #if (UseExternal)
       ExternalAuth__Providers__Google__ClientIds__0: ${GOOGLE_CLIENT_ID:-}
       ExternalAuth__Providers__Apple__ClientIds__0: ${APPLE_CLIENT_ID:-}

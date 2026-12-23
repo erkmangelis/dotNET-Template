@@ -38,6 +38,7 @@ jobs:
         run: |
           # Accepts the SQL Server licence for this throwaway CI database only.
           printf 'MSSQL_ACCEPT_EULA=Y\nMSSQL_SA_PASSWORD=Ci-%s\n' "$(openssl rand -hex 16)" > .env
+          echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env
           docker compose up -d --build

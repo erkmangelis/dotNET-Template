@@ -59,9 +59,10 @@ internal static class ApiKeyEndpoints
     {
         var keys = routes.MapGroup("/api-keys").WithTags("API keys").RequireAuthorization();
 
-        keys.MapPost("/", CreateAsync).WithSummary("Create an API key; the key is in this response only");
+        // A key is a long-lived credential: a stolen session must not be able to mint one.
+        keys.MapPost("/", CreateAsync).RequireRecentSignIn().WithSummary("Create an API key; the key is in this response only");
         keys.MapGet("/", ListAsync).WithSummary("List your API keys");
-        keys.MapPost("/{id:guid}/rotate", RotateAsync).WithSummary("Replace a key with a new one");
+        keys.MapPost("/{id:guid}/rotate", RotateAsync).RequireRecentSignIn().WithSummary("Replace a key with a new one");
         keys.MapDelete("/{id:guid}", RevokeAsync).WithSummary("Revoke a key");
 
         return keys;

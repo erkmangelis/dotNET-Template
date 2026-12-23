@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.BearerToken;
-using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 
 namespace MyProject.Api.Features.Auth;
@@ -32,7 +32,14 @@ internal static class AuthSetup
 #endif
 
         services.AddAuthorization();
-        services.AddTransient<IClaimsTransformation, PermissionClaims>();
+        services.AddHttpContextAccessor();
+        services.AddSingleton<SecurityLog>();
+        services.AddScoped<UserSessions>();
+        services.AddTransient<PermissionClaims>();
+        services.AddTransient<IClaimsTransformation, ActiveSessionClaims>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, EndedSessionResultHandler>();
+        services.AddOptions<BreachedPasswordOptions>().BindConfiguration(BreachedPasswordOptions.SectionName);
+        services.AddOutboundClient<IBreachedPasswords, PwnedPasswords>(PwnedPasswords.ClientName, PwnedPasswords.Host);
         services.AddIdentityApiEndpoints<AppUser>(options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -44,7 +51,10 @@ internal static class AuthSetup
                 options.Stores.SchemaVersion = SchemaVersion;
             })
             .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddUserManager<AppUserManager>()
+            .AddSignInManager<AppSignInManager>()
+            .AddPasswordValidator<BreachedPasswordValidator>();
         services.AddOptions<IdentityOptions>().BindConfiguration("Identity");
 
         services.AddBrowserSessions();
@@ -55,9 +65,7 @@ internal static class AuthSetup
             options.RefreshTokenExpiration = TimeSpan.FromDays(14);
         });
 
-        services.AddDataProtection()
-            .SetApplicationName("MyProject")
-            .PersistKeysToDbContext<AppDbContext>();
+        builder.AddDataProtectionKeys();
 #if (UseExternal)
 
         services.AddOptions<ExternalAuthOptions>()
@@ -81,8 +89,9 @@ internal static class AuthSetup
 #else
         var auth = routes.MapGroup("/auth").WithTags("Auth");
 #endif
-        auth.MapIdentityApi<AppUser>();
+        auth.MapIdentityApi<AppUser>().RequireRecentSignInForSensitiveChanges();
         auth.MapBrowserSessionEndpoints();
+        auth.MapUserSessionEndpoints();
         auth.MapPasskeyEndpoints();
 #if (UseExternal)
         auth.MapExternalAuthEndpoints();

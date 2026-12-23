@@ -132,8 +132,19 @@ write_files:
 
       echo "Writing the app's settings"
       password="$(kubectl get secret db-app -n app -o jsonpath='{.data.password}' | base64 -d)"
+#if (UseIdentity)
+      # The certificate that encrypts the keys behind tokens and cookies, made here so it never leaves
+      # the server. Back it up from the Secret: without it, everyone is signed out.
+      openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 3650 -subj "/CN=${name} Data Protection" \
+        -keyout /opt/app/dp-key.pem -out /opt/app/dp-cert.pem 2>/dev/null
+      certificate="$(cat /opt/app/dp-cert.pem /opt/app/dp-key.pem | base64 -w0)"
+      shred -u /opt/app/dp-key.pem /opt/app/dp-cert.pem
+#endif
       kubectl create secret generic "${name}" -n app \
         --from-literal=ConnectionStrings__Default="Host=db-rw;Database=app;Username=app;Password=$password" \
+#if (UseIdentity)
+        --from-literal=DataProtection__Certificate="$certificate" \
+#endif
         --from-env-file=/opt/app/settings.env \
         --dry-run=client -o yaml | kubectl apply -f -
 %{ if registry_username != "" ~}

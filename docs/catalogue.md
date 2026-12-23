@@ -2,7 +2,7 @@
 
 Every capability the template was planned against: the 136 rows of the original blueprint (F001 to
 F136) and the 21 generator and distribution additions (X01 to X21), with where each one stands in
-0.18.0. Use it to find which option brings a capability, or to see that something is left to your
+1.1.0. Use it to find which option brings a capability, or to see that something is left to your
 application on purpose.
 
 | Status | Meaning |
@@ -65,8 +65,8 @@ Each option's guide is listed in [modules.md](modules.md). Releases are in [CHAN
 | F031 | Token-based API access | Option | `--auth identity` or `oidc` | R02 |
 | F032 | Email verification | Option | `--auth identity` (with `--email smtp` to send) | R02 |
 | F033 | Password recovery/change | Option | `--auth identity` | R02 |
-| F034 | Login protection | Option | `--auth identity` (lockout) | R02 |
-| F035 | Session lifecycle | Option | `--auth identity` | R02 |
+| F034 | Login protection | Option | `--auth identity` (lockout, breached-password check, security log) | R02, 1.1 |
+| F035 | Session lifecycle | Option | `--auth identity` (session list and revocation, re-authentication for sensitive changes) | R02, 1.1 |
 | F036 | Social login | Option | `--auth external` | R02 |
 | F037 | MFA / passkeys | Option | `--auth identity` | R02 |
 | F038 | Machine credentials / API keys | Option | any `--auth` but `none` | R02 |

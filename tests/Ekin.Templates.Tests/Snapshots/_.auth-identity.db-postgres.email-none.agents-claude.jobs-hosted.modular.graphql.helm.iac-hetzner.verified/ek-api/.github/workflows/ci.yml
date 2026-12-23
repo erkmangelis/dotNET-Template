@@ -37,6 +37,7 @@ jobs:
       - name: Start with docker compose
         run: |
           echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+          echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env
           docker compose up -d --build

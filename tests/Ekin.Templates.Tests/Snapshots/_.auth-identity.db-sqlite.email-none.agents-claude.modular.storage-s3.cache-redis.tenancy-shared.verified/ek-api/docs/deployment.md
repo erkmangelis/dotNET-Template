@@ -25,6 +25,9 @@ cp .env.example .env && chmod 600 .env
 ```
 
 Fill in `TUNNEL_TOKEN` in `.env` for step 4.
+Add `DATAPROTECTION_CERTIFICATE`: run `bash scripts/dataprotection-certificate.sh` and paste its one
+line. It encrypts the keys behind sign-ins in the database; keep a copy with your backups (see
+[account-security.md](account-security.md)).
 
 ## 3. Start it
 

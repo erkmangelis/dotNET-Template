@@ -24,6 +24,7 @@ trap cleanup EXIT
 # Throwaway secrets for compose's required settings, as in CI.
 {
   echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+  echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)"
 } > .env.kind
 
 kind get clusters | grep -qx "$CLUSTER" || kind create cluster --name "$CLUSTER" --wait 2m

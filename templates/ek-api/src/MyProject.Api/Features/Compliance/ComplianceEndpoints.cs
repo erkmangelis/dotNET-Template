@@ -54,14 +54,22 @@ internal static class ComplianceEndpoints
 
         organizations.MapGet("/{id:guid}/export", ExportOrganizationAsync)
             .WithName("ExportOrganization").WithSummary("Download the organization's data, members and history as a ZIP archive (owners)");
+#if (UseIdentity)
+        organizations.MapDelete("/{id:guid}", DeleteOrganizationAsync).RequireRecentSignIn()
+#else
         organizations.MapDelete("/{id:guid}", DeleteOrganizationAsync)
+#endif
             .WithName("DeleteOrganization").WithSummary("Schedule the organization's deletion after the grace period (owners)");
         organizations.MapDelete("/{id:guid}/deletion", CancelOrganizationDeletionAsync)
             .WithName("CancelOrganizationDeletion").WithSummary("Cancel the organization's pending deletion (owners)");
 
         me.MapGet("/export", ExportAccountAsync)
             .WithName("ExportAccount").WithSummary("Download your account's data as a ZIP archive");
+#if (UseIdentity)
+        me.MapDelete("/", DeleteAccountAsync).RequireRecentSignIn()
+#else
         me.MapDelete("/", DeleteAccountAsync)
+#endif
             .WithName("DeleteAccount").WithSummary("Schedule your account's deletion after the grace period");
         me.MapGet("/deletion", GetAccountDeletionAsync)
             .WithName("GetAccountDeletion").WithSummary("When your account is deleted, if you asked for it");

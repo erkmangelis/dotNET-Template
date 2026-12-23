@@ -83,6 +83,11 @@ fits the task instead of improvising:
 - Every endpoint that touches user data requires authorization.
 - Cookie sessions are checked for an antiforgery token on every unsafe request
   (`BrowserSessions.UseBrowserSessionAntiforgery`). Do not add endpoints that bypass it.
+- An endpoint that changes how an account signs in or that hands out a lasting credential (email,
+  two-factor, passkeys, linked logins, API keys, deleting the account) gets `.RequireRecentSignIn()`.
+  Every sign-in goes through `AppSignInManager` and every credential change through `AppUserManager`,
+  which keep sessions and the security log right: never sign in or write credentials around them.
+  Log security events through `SecurityLog`, never with a user's email. See `docs/account-security.md`.
 - Guard admin endpoints with `.RequirePermission(Permissions.X)`, never with role names. Roles map
   to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.
 - Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`,

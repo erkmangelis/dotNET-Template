@@ -488,6 +488,10 @@ if [[ "$COMPOSE" == true ]]; then
   if [[ "$FULLTEXT" == meilisearch ]]; then
     echo "MEILI_MASTER_KEY=$(openssl rand -hex 24)" >> .env
   fi
+  if [[ -f scripts/dataprotection-certificate.sh ]]; then
+    # Projects with accounts refuse to start in Production without it.
+    echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env
+  fi
   if [[ "$AI" == openai ]]; then
     # Never called here: the checks below make no model call.
     echo "AI_KEY=acceptance-$(openssl rand -hex 12)" >> .env

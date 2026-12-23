@@ -51,6 +51,9 @@ trap cleanup EXIT
 #if (UseOpenAi)
   echo "AI_KEY=ci-$(openssl rand -hex 12)"
 #endif
+#if (UseIdentity)
+  echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)"
+#endif
 } > .env.kind
 
 kind get clusters | grep -qx "$CLUSTER" || kind create cluster --name "$CLUSTER" --wait 2m

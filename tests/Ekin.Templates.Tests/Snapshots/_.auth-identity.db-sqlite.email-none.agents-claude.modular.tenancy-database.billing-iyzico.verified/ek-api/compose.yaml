@@ -17,6 +17,8 @@ services:
       ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12
       Api__UseHttpsRedirection: "false"
       ConnectionStrings__Default: Data Source=/data/app.db
+      # Encrypts the keys behind tokens and cookies in the database: scripts/dataprotection-certificate.sh
+      DataProtection__Certificate: ${DATAPROTECTION_CERTIFICATE:?set DATAPROTECTION_CERTIFICATE in .env}
       Billing__Iyzico__ApiKey: ${IYZICO_API_KEY:-}
       Billing__Iyzico__SecretKey: ${IYZICO_SECRET_KEY:-}
       Billing__Iyzico__MerchantId: ${IYZICO_MERCHANT_ID:-}

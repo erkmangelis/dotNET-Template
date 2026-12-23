@@ -108,4 +108,25 @@
   <data name="NoteDuplicateTitleDetail" xml:space="preserve">
     <value>A note with this title already exists.</value>
   </data>
+  <data name="ReauthenticationTitle" xml:space="preserve">
+    <value>Confirm it is you</value>
+  </data>
+  <data name="ReauthenticationDetail" xml:space="preserve">
+    <value>This change needs a recent sign-in. Confirm your password or passkey with POST /v1/auth/reauthenticate, then try again.</value>
+  </data>
+  <data name="ReauthenticationFailedTitle" xml:space="preserve">
+    <value>Not confirmed</value>
+  </data>
+  <data name="ReauthenticationFailedDetail" xml:space="preserve">
+    <value>That did not match. Try again.</value>
+  </data>
+  <data name="SignInAgainTitle" xml:space="preserve">
+    <value>Sign in again</value>
+  </data>
+  <data name="SignInAgainDetail" xml:space="preserve">
+    <value>This account has no password or authenticator to confirm. Sign in again, then make the change within five minutes.</value>
+  </data>
+  <data name="BreachedPassword" xml:space="preserve">
+    <value>This password has appeared in a data breach, so attackers try it first. Choose another one.</value>
+  </data>
 </root>

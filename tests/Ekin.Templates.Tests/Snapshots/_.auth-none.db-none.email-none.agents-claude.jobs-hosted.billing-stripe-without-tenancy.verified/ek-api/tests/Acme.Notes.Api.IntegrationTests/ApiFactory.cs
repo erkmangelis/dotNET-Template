@@ -25,6 +25,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Plays the payment provider's API.</summary>
     public FakeProviderApi BillingApi { get; } = new();
 
+    private readonly Lock _deriving = new();
+
+    // WebApplicationFactory keeps the apps started from it in a plain List, which test classes running
+    // in parallel can corrupt by adding at once; a null left in it then fails DisposeAsync at the end.
+    public new WebApplicationFactory<Program> WithWebHostBuilder(Action<IWebHostBuilder> configuration)
+    {
+        lock (_deriving)
+        {
+            return base.WithWebHostBuilder(configuration);
+        }
+    }
+
     public FakeLogCollector Logs => Services.GetFakeLogCollector();
 
     public async ValueTask InitializeAsync()
@@ -66,6 +78,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddScoped<FlakyJob>();
             services.AddScoped<CountingRecurringJob>();
             services.AddSingleton<IEmailSender<AppUser>>(Emails);
+            // The breached-password list, without the network (FakePwnedPasswords.Breached is on it).
+            services.AddHttpClient(PwnedPasswords.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakePwnedPasswords());
             services.AddHttpClient(StripeBilling.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeProviderApi.Handler(BillingApi));
         });
     }
