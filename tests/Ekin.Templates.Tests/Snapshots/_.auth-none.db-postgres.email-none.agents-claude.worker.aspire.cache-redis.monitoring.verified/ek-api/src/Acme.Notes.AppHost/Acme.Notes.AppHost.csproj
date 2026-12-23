@@ -9,6 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The Aspire SDK brings in a vulnerable YamlDotNet; the pin is in Directory.Packages.props. -->
+    <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
     <PackageReference Include="Aspire.Hosting.Valkey" />
   </ItemGroup>

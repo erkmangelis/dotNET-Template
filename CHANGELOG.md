@@ -31,6 +31,8 @@ R12c, the public release: the last of R12's three parts. Ekin is on nuget.org fr
 
 ### Fixed
 
+- With `--aspire`, restore failed with NU1903: Aspire.Hosting 13.6.5 brings in YamlDotNet 18.1.0, which
+  now has a known vulnerability (GHSA-r5w3-c3gf-w53h). The AppHost pins YamlDotNet 18.1.2.
 - With `--tenancy database`, two erasures of the same organization at once (the cleanup loop and a
   run started by hand, or two instances) could fail: the second tried to drop a database the first
   had just dropped. Dropping is now safe to run twice at once, and one process runs one cleanup at a
