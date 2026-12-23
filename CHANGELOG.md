@@ -15,6 +15,8 @@ R12c, the public release: the last of R12's three parts. Ekin is on nuget.org fr
 - `SECURITY.md`: how to report a vulnerability privately, and which versions get fixes.
 - OpenSSF Scorecard: `.github/workflows/scorecard.yml` scores the repository's supply-chain
   practices on every push to main and weekly, and publishes the result.
+- The repository's workflows reference every action by commit SHA (tag kept as a comment), so a moved
+  tag cannot change what CI or the release runs.
 - `docs/asvs-l2.md`: the template reviewed against OWASP ASVS 5.0 Level 2, with the five gaps that
   remain and what a project does about each.
 - A GitHub template repository, `erkmangelis/ekin-api-template`: after the nuget.org publish, the

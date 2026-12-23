@@ -20,11 +20,11 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.include }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           # The update tests generate projects from released versions, so they need the tags.
           fetch-depth: 0
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
       - name: Pack the template and the ek tool
@@ -46,12 +46,12 @@ jobs:
             project="$(ls "$RUNNER_TEMP/v$version"/*.Templates.csproj)"
             dotnet pack "$project" -c Release -o released
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package
           path: artifacts/*.nupkg
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: released-packages
           path: released/*.nupkg
@@ -70,11 +70,11 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.pack.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: package
           path: artifacts
@@ -116,15 +116,15 @@ jobs:
           - { from: 0.17.0, architecture: compact, auth: oidc, db: postgres, email: none, jobs: hosted, storage: none, documents: false, realtime: false, notifications: true, webhooks: true, messaging: none, tenancy: database, billing: none, cache: memory, monitoring: true, worker: false, aspire: false, agents: shared }
           - { from: 0.18.0, architecture: modular, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: s3, documents: false, realtime: true, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: plans, cache: none, monitoring: false, worker: false, aspire: false, agents: all }
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: package
           path: artifacts
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: released-packages
           path: released
@@ -143,10 +143,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: package
           path: artifacts
@@ -155,8 +155,8 @@ jobs:
           dotnet new install "$(ls artifacts/Ekin.Templates.*.nupkg)"
           # File storage brings SkiaSharp's native library, which must be there for both platforms.
           dotnet new ek-api -n Acme.Notes -o "$RUNNER_TEMP/acme" --worker true --storage s3
-      - uses: docker/setup-qemu-action@v4
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Build both images for linux/amd64 and linux/arm64
         working-directory: ${{ runner.temp }}/acme
         run: |
@@ -182,19 +182,19 @@ jobs:
             preset: ""
             options: '{"auth": "oidc", "db": "sqlserver", "jobs": "hangfire", "worker": true, "messaging": "rabbitmq", "grpc": true, "helm": true}'
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: package
           path: artifacts
-      - uses: azure/setup-helm@v4
-      - uses: helm/kind-action@v1
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+      - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
         with:
           install_only: true
-      - uses: opentofu/setup-opentofu@v1
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
       - name: Generate
         run: |
           dotnet new install "$(ls artifacts/Ekin.Templates.*.nupkg)"
