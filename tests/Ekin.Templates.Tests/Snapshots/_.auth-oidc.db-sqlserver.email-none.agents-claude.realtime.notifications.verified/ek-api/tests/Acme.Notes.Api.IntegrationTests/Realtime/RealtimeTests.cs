@@ -208,12 +208,12 @@ public sealed class RealtimeTests(ApiFactory api)
     private static Task SendAsync(WebSocket socket, object frame) =>
         socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(frame), WebSocketMessageType.Text, endOfMessage: true, TestContext.Current.CancellationToken);
 
-    /// <summary>The next frame <paramref name="match"/> accepts; other tests' events may come first.</summary>
     private static bool IsNoteCreated(JsonElement frame, string title) =>
         frame.GetProperty("event").GetString() == AppEventTypes.NoteCreated
         && frame.GetProperty("data").TryGetProperty("title", out var heard)
         && heard.GetString() == title;
 
+    /// <summary>The next frame <paramref name="match"/> accepts; other tests' events may come first.</summary>
     private static async Task<JsonElement> ReceiveAsync(WebSocket socket, Func<JsonElement, bool> match)
     {
         while (true)
