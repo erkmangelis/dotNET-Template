@@ -144,5 +144,5 @@ internal sealed class AppSignInManager(
 
     // Support sessions carry their own session claim and are checked on every request (Impersonation.cs).
     private static bool Impersonating(ClaimsPrincipal principal) =>
-        principal.HasClaim(claim => claim.Type == "impersonation_session");
+        principal.HasClaim(claim => claim.Type == Impersonation.SessionClaim);
 }

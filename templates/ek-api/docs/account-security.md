@@ -84,7 +84,7 @@ $certificate = $request.CreateSelfSigned([DateTimeOffset]::UtcNow, [DateTimeOffs
 ```
 
 Set it as `DataProtection__Certificate` (`DATAPROTECTION_CERTIFICATE` in `.env` for compose; a key of
-the app's Secret for the Helm chart). PEM text works too. Outside Development and the tests the app
+the app's settings Secret on a cluster). PEM text works too. Outside Development and the tests the app
 refuses to start without it; `DataProtection:AllowUnencryptedKeys=true` runs without one, which you
 should only do knowingly.
 

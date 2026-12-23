@@ -58,7 +58,11 @@ internal sealed class AppSignInManager(
             await sessions.SeenAsync(session.Id, session.LastSeenAt, force: true);
             _renewing = (user.Id, session.Id);
         }
+#if (UseImpersonation)
         else if (!Impersonating(principal))
+#else
+        else
+#endif
         {
             // A token from before sessions: it becomes one now, so the user can see it and end it.
             var session = await sessions.StartAsync(user.Id, "refresh");
@@ -141,8 +145,10 @@ internal sealed class AppSignInManager(
 
     private static string Reason(SignInResult result, string otherwise) =>
         result.IsLockedOut ? "locked out" : result.IsNotAllowed ? "not allowed (email not confirmed)" : otherwise;
+#if (UseImpersonation)
 
     // Support sessions carry their own session claim and are checked on every request (Impersonation.cs).
     private static bool Impersonating(ClaimsPrincipal principal) =>
-        principal.HasClaim(claim => claim.Type == "impersonation_session");
+        principal.HasClaim(claim => claim.Type == Impersonation.SessionClaim);
+#endif
 }
