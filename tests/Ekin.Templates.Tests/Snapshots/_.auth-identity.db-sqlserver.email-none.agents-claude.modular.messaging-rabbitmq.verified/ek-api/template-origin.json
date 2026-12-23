@@ -2,7 +2,7 @@
   "specVersion": 1,
   "template": "Ekin.Templates.Api",
   "package": "Ekin.Templates",
-  "version": "0.18.0",
+  "version": "1.0.0",
   "name": "Acme.Notes",
   "options": {
     "architecture": "modular",

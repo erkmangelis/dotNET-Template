@@ -116,7 +116,8 @@ public sealed class RealtimeTests(ApiFactory api)
         Assert.Equal("pong", (await ReceiveAsync(socket, frame => frame.GetProperty("type").GetString() != "event")).GetProperty("type").GetString());
 
         var note = await CreateNoteAsync(client, title);
-        var frame = await ReceiveAsync(socket, frame => frame.GetProperty("type").GetString() != "event" || frame.GetProperty("data").GetProperty("title").GetString() == title);
+        // Other tests' events reach this socket too (some carry no title), so wait for this note's own event.
+        var frame = await ReceiveAsync(socket, frame => frame.GetProperty("type").GetString() != "event" || IsNoteCreated(frame, title));
 
         Assert.Equal("event", frame.GetProperty("type").GetString());
         Assert.Equal(AppEventTypes.NoteCreated, frame.GetProperty("event").GetString());
@@ -220,6 +221,11 @@ public sealed class RealtimeTests(ApiFactory api)
 
     private static Task SendAsync(WebSocket socket, object frame) =>
         socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(frame), WebSocketMessageType.Text, endOfMessage: true, TestContext.Current.CancellationToken);
+
+    private static bool IsNoteCreated(JsonElement frame, string title) =>
+        frame.GetProperty("event").GetString() == AppEventTypes.NoteCreated
+        && frame.GetProperty("data").TryGetProperty("title", out var heard)
+        && heard.GetString() == title;
 
     /// <summary>The next frame <paramref name="match"/> accepts; other tests' events may come first.</summary>
     private static async Task<JsonElement> ReceiveAsync(WebSocket socket, Func<JsonElement, bool> match)

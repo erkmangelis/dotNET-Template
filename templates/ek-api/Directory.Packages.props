@@ -151,6 +151,12 @@
 <!--#endif -->
   </ItemGroup>
 <!--#endif -->
+<!--#if (UseAspire) -->
+  <ItemGroup Label="Aspire security pins">
+    <!-- Aspire.Hosting 13.6.5 brings in YamlDotNet 18.1.0, which has a known vulnerability (GHSA-r5w3-c3gf-w53h). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+<!--#endif -->
 <!--#if (UseIdentity) -->
   <ItemGroup Label="Identity">
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />

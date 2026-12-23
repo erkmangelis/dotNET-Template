@@ -870,7 +870,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "0.18.0"
+        "value": "1.0.0"
       }
     }
   },

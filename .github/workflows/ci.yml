@@ -40,9 +40,11 @@ jobs:
         run: dotnet run --project src/Ekin.Cli -c Release --no-build -- matrix --github >> "$GITHUB_OUTPUT"
       - name: Pack released versions for the update tests
         run: |
-          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0 0.15.0 0.16.0; do
+          for version in 0.1.0 0.3.0 0.4.0 0.5.0 0.6.0 0.7.0 0.8.0 0.9.0 0.10.0 0.11.0 0.12.0 0.13.0 0.14.0 0.15.0 0.16.0 0.17.0 0.18.0; do
             git worktree add "$RUNNER_TEMP/v$version" "v$version"
-            dotnet pack "$RUNNER_TEMP/v$version/Erkmangelis.Templates.csproj" -c Release -o released
+            # Up to 0.16.0 the package was Erkmangelis.Templates; from 0.17.0 it is Ekin.Templates.
+            project="$(ls "$RUNNER_TEMP/v$version"/*.Templates.csproj)"
+            dotnet pack "$project" -c Release -o released
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -111,6 +113,8 @@ jobs:
           - { from: 0.14.0, architecture: compact, auth: identity, db: postgres, email: none, jobs: hosted, storage: none, documents: false, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: none, billing: none, cache: memory, monitoring: false, worker: false, aspire: false, agents: claude }
           - { from: 0.15.0, architecture: modular, auth: oidc, db: sqlite, email: none, jobs: hosted, storage: none, documents: false, realtime: true, notifications: false, webhooks: false, messaging: none, tenancy: none, billing: none, cache: memory, monitoring: false, worker: false, aspire: false, agents: shared }
           - { from: 0.16.0, architecture: layered, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: s3, documents: true, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: plans, cache: memory, monitoring: false, worker: true, aspire: false, agents: claude }
+          - { from: 0.17.0, architecture: compact, auth: oidc, db: postgres, email: none, jobs: hosted, storage: none, documents: false, realtime: false, notifications: true, webhooks: true, messaging: none, tenancy: database, billing: none, cache: memory, monitoring: true, worker: false, aspire: false, agents: shared }
+          - { from: 0.18.0, architecture: modular, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: s3, documents: false, realtime: true, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: plans, cache: none, monitoring: false, worker: false, aspire: false, agents: all }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -128,7 +132,7 @@ jobs:
         run: >
           scripts/acceptance.sh
           --package "$(ls artifacts/Ekin.Templates.*.nupkg)"
-          --update-from released/Erkmangelis.Templates.${{ matrix.from }}.nupkg
+          --update-from "$(ls released/*.Templates.${{ matrix.from }}.nupkg)"
           --architecture ${{ matrix.architecture }} --auth ${{ matrix.auth }} --db ${{ matrix.db }} --email ${{ matrix.email }} --jobs ${{ matrix.jobs }}
           --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --agents ${{ matrix.agents }}
           --compose

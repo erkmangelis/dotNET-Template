@@ -24,11 +24,16 @@ Every release is one pull request that:
 After the merge a maintainer tags the merge commit from an up-to-date clone:
 
 ```bash
-git fetch origin && git tag -a v0.18.0 -m v0.18.0 origin/main && git push origin v0.18.0
+git fetch origin && git tag -a v1.0.0 -m v1.0.0 origin/main && git push origin v1.0.0
 ```
 
 Fetch first: a stale `origin/main` tags the previous merge, and the release workflow fails because
 the tag does not match `<Version>`.
+
+The release workflow then creates the GitHub release and waits: the **Publish to nuget.org** job
+runs only after a maintainer approves it (Actions, the run, **Review deployments**). Check the GitHub
+release's packages and notes first; a version on nuget.org can be unlisted but never replaced. The same approval lets the
+**template-repository** job regenerate `ekin-api-template` afterwards.
 
 ## Adding an option
 

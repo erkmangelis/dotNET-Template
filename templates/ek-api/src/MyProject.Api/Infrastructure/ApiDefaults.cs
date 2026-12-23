@@ -130,7 +130,12 @@ internal static class ApiDefaults
         app.UseForwardedHeaders();
         // First, so error responses written further out are in the caller's language too.
         app.UseRequestLocalization();
-        app.UseExceptionHandler();
+        app.UseExceptionHandler(new ExceptionHandlerOptions
+        {
+            // A malformed request (a missing query value, unreadable JSON) is the caller's fault: 400,
+            // not 500. Outside Development the framework answers it before this; in Development it throws.
+            StatusCodeSelector = exception => exception is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
+        });
         app.UseStatusCodePages();
         if (!app.Environment.IsDevelopment())
         {
