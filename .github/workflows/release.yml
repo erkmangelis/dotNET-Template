@@ -22,10 +22,10 @@ jobs:
       id-token: write # sign the build provenance
       attestations: write # store the build provenance
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
       - name: Check the tag matches the package version
@@ -39,7 +39,7 @@ jobs:
           dotnet pack Ekin.Templates.csproj -c Release -o artifacts -p:ContinuousIntegrationBuild=true
           dotnet pack src/Ekin.Cli -c Release -o artifacts -p:ContinuousIntegrationBuild=true
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:
           subject-path: artifacts/*.nupkg
       - name: Create the GitHub release
@@ -48,7 +48,7 @@ jobs:
         run: |
           notes="$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[?"v {f=1; next} /^## / {f=0} f' CHANGELOG.md)"
           gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --title "$GITHUB_REF_NAME" --notes "$notes"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: packages
           path: artifacts/*.nupkg
@@ -66,16 +66,16 @@ jobs:
     permissions:
       id-token: write # exchange GitHub's OIDC token for a one-hour nuget.org key
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: packages
           path: artifacts
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
       - name: Get a short-lived nuget.org key
         id: login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
         with:
           user: ${{ secrets.NUGET_USER }}
       - name: Push the packages
@@ -92,11 +92,11 @@ jobs:
       # Override with a repository variable if the template repository moves.
       TEMPLATE_REPOSITORY: ${{ vars.TEMPLATE_REPOSITORY || 'erkmangelis/ekin-api-template' }}
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: packages
           path: artifacts
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
       - name: Generate the starter project

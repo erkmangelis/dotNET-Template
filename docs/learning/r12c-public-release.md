@@ -78,9 +78,15 @@ releases, a security policy, dependency updates, SAST. Some are settings only th
 that are code: the release workflow's tokens are now granted per job and read-only by default, and
 `SECURITY.md` exists.
 
-**Known findings left.** Actions are referenced by version tag, not by commit SHA, so Scorecard's
-*Pinned-Dependencies* check scores low. Pinning by SHA protects against a moved tag; it is a
-mechanical change best made with a tool and kept up by Dependabot, and it is the first follow-up.
+**Actions pinned by commit SHA.** Every `uses:` in the repository's workflows names a commit SHA,
+with the tag it came from as a comment (`actions/checkout@fbc6…09 # v5`). A tag can be moved to other
+code by whoever controls the action's repository; a SHA cannot. Dependabot's github-actions updates
+understand this form and bump the SHA and the comment together, so pinning costs no upkeep.
+
+**Known findings left.** The Dockerfiles stored as snapshot test output (`tests/.../Snapshots`) name
+images by tag, and Scorecard counts each one as an unpinned dependency: about 300 alerts that are
+test fixtures, never built. Dismiss them as "used in tests". The template's own Dockerfile also uses
+tags on purpose, so a generated project gets base-image updates without editing digests.
 Branch protection and required reviews are repository settings for the owner.
 
 ## 5. ASVS Level 2: a review that lists its gaps
