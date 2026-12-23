@@ -111,7 +111,8 @@ jobs:
           DEPLOY_KEY: ${{ secrets.TEMPLATE_REPOSITORY_DEPLOY_KEY }}
         run: |
           install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
-          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/deploy_key"
+          # A key pasted on Windows carries CRLF line endings, which ssh rejects ("error in libcrypto").
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$RUNNER_TEMP/deploy_key"
           export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           git clone "git@github.com:$TEMPLATE_REPOSITORY.git" template
           # Replace everything but the history, so files the new version removed go too.
