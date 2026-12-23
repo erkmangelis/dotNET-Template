@@ -17,6 +17,8 @@ services:
       ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12
       Api__UseHttpsRedirection: "false"
       ConnectionStrings__Default: Host=db;Database=app;Username=app;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Encrypts the keys behind tokens and cookies in the database: scripts/dataprotection-certificate.sh
+      DataProtection__Certificate: ${DATAPROTECTION_CERTIFICATE:?set DATAPROTECTION_CERTIFICATE in .env}
       # Metrics for Prometheus on port 9464, which is not published: only the compose network reaches it.
       # 8081 is gRPC (HTTP/2 without TLS).
       ASPNETCORE_HTTP_PORTS: "8080;8081;9464"

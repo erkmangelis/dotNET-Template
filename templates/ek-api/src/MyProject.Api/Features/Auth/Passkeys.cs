@@ -63,13 +63,13 @@ internal static class Passkeys
     {
         var passkeys = auth.MapGroup("/passkeys");
 
-        passkeys.MapPost("/creation-options", CreationOptionsAsync).RequireAuthorization()
+        passkeys.MapPost("/creation-options", CreationOptionsAsync).RequireAuthorization().RequireRecentSignIn()
             .WithSummary("Start adding a passkey: options for navigator.credentials.create()");
-        passkeys.MapPost("/", RegisterAsync).RequireAuthorization()
+        passkeys.MapPost("/", RegisterAsync).RequireAuthorization().RequireRecentSignIn()
             .WithSummary("Finish adding a passkey");
         passkeys.MapGet("/", ListAsync).RequireAuthorization()
             .WithSummary("List the signed-in user's passkeys");
-        passkeys.MapDelete("/{id}", DeleteAsync).RequireAuthorization()
+        passkeys.MapDelete("/{id}", DeleteAsync).RequireAuthorization().RequireRecentSignIn()
             .WithSummary("Remove a passkey");
         passkeys.MapPost("/request-options", RequestOptionsAsync)
             .WithSummary("Start a passkey sign-in: options for navigator.credentials.get()");

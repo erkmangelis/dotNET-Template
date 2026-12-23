@@ -501,6 +501,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #elif (UseIdentity)
             services.AddSingleton<IEmailSender<AppUser>>(Emails);
 #endif
+#if (UseIdentity)
+            // The breached-password list, without the network (FakePwnedPasswords.Breached is on it).
+            services.AddHttpClient(PwnedPasswords.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakePwnedPasswords());
+#endif
 #if (UseExternal)
             services.AddSingleton<IExternalProviderMetadata, TestProviderMetadata>();
 #endif

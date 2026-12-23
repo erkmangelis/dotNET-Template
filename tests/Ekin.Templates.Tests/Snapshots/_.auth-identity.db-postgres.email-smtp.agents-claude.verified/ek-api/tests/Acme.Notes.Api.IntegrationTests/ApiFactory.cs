@@ -50,6 +50,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IEmailTransport>(Emails);
+            // The breached-password list, without the network (FakePwnedPasswords.Breached is on it).
+            services.AddHttpClient(PwnedPasswords.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakePwnedPasswords());
         });
     }
 }

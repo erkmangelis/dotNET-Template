@@ -54,6 +54,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddScoped<FlakyJob>();
             services.AddScoped<CountingRecurringJob>();
             services.AddSingleton<IEmailSender<AppUser>>(Emails);
+            // The breached-password list, without the network (FakePwnedPasswords.Breached is on it).
+            services.AddHttpClient(PwnedPasswords.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakePwnedPasswords());
         });
     }
 }

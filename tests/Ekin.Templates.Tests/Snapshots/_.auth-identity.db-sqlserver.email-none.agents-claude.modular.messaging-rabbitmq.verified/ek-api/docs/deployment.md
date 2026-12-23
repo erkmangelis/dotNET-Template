@@ -28,6 +28,9 @@ cp .env.example .env && chmod 600 .env
 Fill in `.env`: `MSSQL_ACCEPT_EULA=Y` once you have read the licence terms, `MSSQL_SA_PASSWORD`
 (`openssl rand -base64 32`), and, for step 4, `TUNNEL_TOKEN`. `MSSQL_PID=Express` is free in
 production up to 10 GB per database; a bigger edition needs a licence.
+Add `DATAPROTECTION_CERTIFICATE`: run `bash scripts/dataprotection-certificate.sh` and paste its one
+line. It encrypts the keys behind sign-ins in the database; keep a copy with your backups (see
+[account-security.md](account-security.md)).
 
 ## 3. Start it
 

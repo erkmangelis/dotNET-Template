@@ -49,8 +49,8 @@ internal static partial class ExternalAuthEndpoints
 
         external.MapGet("/", ListProviders).WithSummary("List the sign-in providers that are turned on");
         external.MapPost("/{provider}", SignInAsync).WithSummary("Sign in with a provider's ID token");
-        external.MapPost("/{provider}/link", LinkAsync).RequireAuthorization().WithSummary("Link a provider to the signed-in account");
-        external.MapDelete("/{provider}", UnlinkAsync).RequireAuthorization().WithSummary("Unlink a provider from the signed-in account");
+        external.MapPost("/{provider}/link", LinkAsync).RequireAuthorization().RequireRecentSignIn().WithSummary("Link a provider to the signed-in account");
+        external.MapDelete("/{provider}", UnlinkAsync).RequireAuthorization().RequireRecentSignIn().WithSummary("Unlink a provider from the signed-in account");
 
         return auth;
     }

@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.BearerToken;
-using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 
 namespace Acme.Notes.Api.Features.Auth;
@@ -21,7 +21,14 @@ internal static class AuthSetup
         services.AddSingleton<IEmailSender<AppUser>, IdentityEmailSender>();
 
         services.AddAuthorization();
-        services.AddTransient<IClaimsTransformation, PermissionClaims>();
+        services.AddHttpContextAccessor();
+        services.AddSingleton<SecurityLog>();
+        services.AddScoped<UserSessions>();
+        services.AddTransient<PermissionClaims>();
+        services.AddTransient<IClaimsTransformation, ActiveSessionClaims>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, EndedSessionResultHandler>();
+        services.AddOptions<BreachedPasswordOptions>().BindConfiguration(BreachedPasswordOptions.SectionName);
+        services.AddOutboundClient<IBreachedPasswords, PwnedPasswords>(PwnedPasswords.ClientName, PwnedPasswords.Host);
         services.AddIdentityApiEndpoints<AppUser>(options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -33,7 +40,10 @@ internal static class AuthSetup
                 options.Stores.SchemaVersion = SchemaVersion;
             })
             .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddUserManager<AppUserManager>()
+            .AddSignInManager<AppSignInManager>()
+            .AddPasswordValidator<BreachedPasswordValidator>();
         services.AddOptions<IdentityOptions>().BindConfiguration("Identity");
 
         services.AddBrowserSessions();
@@ -44,9 +54,7 @@ internal static class AuthSetup
             options.RefreshTokenExpiration = TimeSpan.FromDays(14);
         });
 
-        services.AddDataProtection()
-            .SetApplicationName("Acme.Notes")
-            .PersistKeysToDbContext<AppDbContext>();
+        builder.AddDataProtectionKeys();
 
         return builder;
     }
@@ -55,8 +63,9 @@ internal static class AuthSetup
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder routes)
     {
         var auth = routes.MapGroup("/auth").WithTags("Auth");
-        auth.MapIdentityApi<AppUser>();
+        auth.MapIdentityApi<AppUser>().RequireRecentSignInForSensitiveChanges();
         auth.MapBrowserSessionEndpoints();
+        auth.MapUserSessionEndpoints();
         auth.MapPasskeyEndpoints();
         return routes;
     }

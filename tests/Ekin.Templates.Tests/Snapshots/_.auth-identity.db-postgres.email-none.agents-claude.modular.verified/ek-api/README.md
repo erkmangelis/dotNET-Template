@@ -50,6 +50,14 @@ Browser frontends on the same site (for example a Next.js app on `app.example.co
 If the frontend calls the API from another origin, list it in `Cors:AllowedOrigins` and set
 `Cors:AllowCredentials` to `true`. A frontend that proxies the API under its own origin needs neither.
 
+Account security: passwords found in data breaches are refused; `GET /v1/auth/sessions` lists the
+signed-in devices and `DELETE /v1/auth/sessions/{id}` ends one; changing the email, two-factor
+settings, passkeys or API keys more than five minutes after signing in answers 403
+`reauthentication_required` until the client posts the password to `POST /v1/auth/reauthenticate`.
+Outside Development the app needs `DataProtection:Certificate`
+(`bash scripts/dataprotection-certificate.sh`). Security events go to the `Acme.Notes.Security` log
+category. All of it: [docs/account-security.md](docs/account-security.md).
+
 To get a confirmed `dev@example.com` user with sample notes, set a password in user secrets before
 the first run: `dotnet user-secrets set DevelopmentSeed:UserPassword "<password>" --project src/Acme.Notes.Api`.
 

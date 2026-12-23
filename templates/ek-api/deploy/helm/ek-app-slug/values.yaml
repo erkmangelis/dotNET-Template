@@ -31,6 +31,9 @@ imagePullSecrets: []
 #if (UseOidc)
 #   Oidc__Authority, Oidc__Audience
 #endif
+#if (UseIdentity)
+#   DataProtection__Certificate (scripts/dataprotection-certificate.sh)
+#endif
 #if (UseExternal)
 #   ExternalAuth__Providers__<Google|Apple|Microsoft>__ClientIds__0
 #endif

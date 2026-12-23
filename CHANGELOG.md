@@ -2,7 +2,58 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - Unreleased
+## [1.1.0] - Unreleased
+
+Closes the five OWASP ASVS Level 2 gaps the 1.0 review listed ([docs/asvs-l2.md](docs/asvs-l2.md)),
+in projects with local accounts (`--auth identity` or `external`). Their guide is the generated
+project's `docs/account-security.md`.
+
+### Added
+
+- Breached passwords are refused: every new password is checked against Have I Been Pwned's range
+  API (k-anonymity: five hex characters of the SHA-1 hash leave the server, answers padded). If the
+  service cannot be reached the password is accepted and a warning logged. `BreachedPasswords:Enabled`
+  turns it off.
+- Sessions: every sign-in is a row in the new `UserSessions` table, and its id is in the bearer token,
+  refresh token and cookie. `GET /v1/auth/sessions` lists them, `DELETE /v1/auth/sessions/{id}` ends
+  one, `DELETE /v1/auth/sessions` ends all but the current one. An ended session's tokens and cookie
+  answer 401 on their next request. A password change or reset ends every other session at once.
+- Re-authentication: changing the email, two-factor settings, passkeys, linked logins or API keys,
+  and deleting the account or an organization, need a sign-in in the last five minutes, or
+  `POST /v1/auth/reauthenticate` with the password (plus a code with MFA) or a passkey. Otherwise
+  they answer 403 with `"code": "reauthentication_required"`. `.RequireRecentSignIn()` protects a
+  new endpoint the same way.
+- Data Protection keys are encrypted at rest with a certificate (`DataProtection:Certificate`, PEM or
+  base64 of PEM; `DataProtection:PreviousCertificates` for rotation). `scripts/dataprotection-certificate.sh`
+  makes one; compose, the Helm values, the OpenTofu recipe and CI supply it.
+- A security log: sign-ins, failures, sign-outs, ended sessions, re-authentication and every
+  credential change are written under the `<Project>.Security` log category with fixed event ids,
+  the user id and IP, never an email or secret.
+- `docs/learning/v1.1-account-security.md`.
+- CI updates projects generated with 1.0.0 as well.
+
+### Changed
+
+- `POST /v1/auth/logout` ends the current session for bearer tokens too, not only cookies.
+- `docs/asvs-l2.md`: V6, V7, V11 and V16 are met by the template; the gaps table now says how each
+  was closed.
+
+### Upgrading from 1.0
+
+- **Projects with accounts need a Data Protection certificate outside Development**, or they refuse
+  to start. Run `bash scripts/dataprotection-certificate.sh` and set the line it prints as
+  `DATAPROTECTION_CERTIFICATE` in `.env` (compose) or `DataProtection__Certificate` in the app's
+  Secret (Kubernetes). To deploy before you have one, set `DataProtection__AllowUnencryptedKeys=true`.
+  Keys made before stay readable; nobody is signed out.
+- `ek update` brings the `AccountSecurity` migration (the `UserSessions` table). Tokens issued
+  before the update keep working and become sessions at their next refresh.
+- Clients that change the email, two-factor settings, passkeys or API keys long after signing in
+  should handle 403 `reauthentication_required` by asking for the password and calling
+  `POST /v1/auth/reauthenticate`.
+- The API calls `api.pwnedpasswords.com` when a password is set. On a network without internet
+  access, set `BreachedPasswords__Enabled=false`.
+
+## [1.0.0] - 2026-12-23
 
 R12c, the public release: the last of R12's three parts. Ekin is on nuget.org from this version.
 

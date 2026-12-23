@@ -66,21 +66,12 @@ internal static class BrowserSessions
     {
         auth.MapGet("/antiforgery", GetAntiforgeryToken)
             .WithSummary("Get the antiforgery token for cookie sessions; call it again after signing in");
-        auth.MapPost("/logout", LogoutAsync)
-            .RequireAuthorization()
-            .WithSummary("End the cookie session");
 
         return auth;
     }
 
     private static Ok<AntiforgeryTokenResponse> GetAntiforgeryToken(HttpContext context, IAntiforgery antiforgery) =>
         TypedResults.Ok(new AntiforgeryTokenResponse(antiforgery.GetAndStoreTokens(context).RequestToken!, HeaderName));
-
-    private static async Task<NoContent> LogoutAsync(SignInManager<AppUser> signIn)
-    {
-        await signIn.SignOutAsync();
-        return TypedResults.NoContent();
-    }
 
     private static bool IsUnsafe(string method) =>
         !(HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method));

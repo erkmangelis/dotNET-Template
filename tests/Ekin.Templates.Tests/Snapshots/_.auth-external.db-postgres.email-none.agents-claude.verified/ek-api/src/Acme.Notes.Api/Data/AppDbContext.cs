@@ -20,6 +20,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     /// <summary>Keys that sign bearer tokens, kept in the database so tokens survive restarts.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

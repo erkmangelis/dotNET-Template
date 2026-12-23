@@ -85,6 +85,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 WithoutDeliveryLoops(services);
             }
             services.AddSingleton<IEmailSender<AppUser>>(Emails);
+            // The breached-password list, without the network (FakePwnedPasswords.Breached is on it).
+            services.AddHttpClient(PwnedPasswords.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakePwnedPasswords());
             services.AddHttpClient(WebhookDispatcher.ClientName).ConfigurePrimaryHttpMessageHandler(() => new WebhookReceiver.Handler(Subscribers));
             services.AddSingleton(HandledWebhooks);
             services.AddIncomingWebhookHandler<RecordingWebhookHandler>(IncomingWebhookTests.Source);

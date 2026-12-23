@@ -47,6 +47,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
     /// <summary>Keys that sign bearer tokens, kept in the database so tokens survive restarts.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
     /// <summary>
     /// SQLite cannot compare or sort <see cref="DateTimeOffset"/> values, so they are stored as UTC ticks.
     /// Every time the app writes is UTC already.

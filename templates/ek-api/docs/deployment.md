@@ -46,6 +46,11 @@ production up to 10 GB per database; a bigger edition needs a licence.
 <!--#else -->
 Fill in `TUNNEL_TOKEN` in `.env` for step 4.
 <!--#endif -->
+<!--#if (UseIdentity) -->
+Add `DATAPROTECTION_CERTIFICATE`: run `bash scripts/dataprotection-certificate.sh` and paste its one
+line. It encrypts the keys behind sign-ins in the database; keep a copy with your backups (see
+[account-security.md](account-security.md)).
+<!--#endif -->
 
 ## 3. Start it
 

@@ -17,6 +17,8 @@ services:
       ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12
       Api__UseHttpsRedirection: "false"
       ConnectionStrings__Default: Host=db;Database=app;Username=app;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Encrypts the keys behind tokens and cookies in the database: scripts/dataprotection-certificate.sh
+      DataProtection__Certificate: ${DATAPROTECTION_CERTIFICATE:?set DATAPROTECTION_CERTIFICATE in .env}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       # Load tests from one address turn it off (see docs/load-testing.md); keep it on in production.
       RateLimiting__Enabled: ${RATE_LIMITING_ENABLED:-true}
