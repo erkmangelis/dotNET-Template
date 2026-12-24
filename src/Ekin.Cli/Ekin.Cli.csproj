@@ -16,7 +16,7 @@
     <Description>Generate and update projects from the Ekin .NET templates: presets, interactive questions, a versioned project spec, option rules with clear reasons, and `ek update`, which three-way merges a newer template version into a generated project.</Description>
     <PackageTags>dotnet-new;templates;cli;scaffolding;aspnetcore</PackageTags>
     <RepositoryUrl>https://github.com/erkmangelis/dotNET-Template</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/erkmangelis/dotNET-Template</PackageProjectUrl>
+    <PackageProjectUrl>https://getekin.dev</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <InvariantGlobalization>true</InvariantGlobalization>

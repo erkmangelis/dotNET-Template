@@ -37,6 +37,8 @@ project's `docs/account-security.md`.
 - `POST /v1/auth/logout` ends the current session for bearer tokens too, not only cookies.
 - `docs/asvs-l2.md`: V6, V7, V11 and V16 are met by the template; the gaps table now says how each
   was closed.
+- The NuGet packages (`Ekin.Templates` and the `Ekin` tool) link to the project website,
+  [getekin.dev](https://getekin.dev), as their project URL. The source link still points at GitHub.
 
 ### Upgrading from 1.0
 

@@ -10,7 +10,7 @@
     <Description>A hardened ASP.NET Core HTTP API template for .NET 10 with optional sign-in (ASP.NET Core Identity or OpenID Connect), PostgreSQL, SQL Server or SQLite, background jobs (hosted or Hangfire), a worker, multi-tenant organizations, plans and billing with Stripe or iyzico, .NET Aspire and AI agent guidance.</Description>
     <PackageTags>dotnet-new;templates;aspnetcore;webapi;postgresql;sqlserver;sqlite;identity;hangfire;aspire;multitenancy;billing;stripe;iyzico</PackageTags>
     <RepositoryUrl>https://github.com/erkmangelis/dotNET-Template</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/erkmangelis/dotNET-Template</PackageProjectUrl>
+    <PackageProjectUrl>https://getekin.dev</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <TargetFramework>net10.0</TargetFramework>

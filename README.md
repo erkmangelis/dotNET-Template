@@ -2,6 +2,8 @@
 
 **Plant a production-ready .NET service.**
 
+Website and docs: [getekin.dev](https://getekin.dev)
+
 Ekin is a set of `dotnet new` templates for .NET 10, and `ek`, a tool that generates projects from
 them and keeps those projects up to date. *Ekin* is Turkish for "a sown field", and *ek* means
 "sow!": the template is the seed you plant with `ek new`, and `ek update` tends the field each
