@@ -10,3 +10,5 @@ ek update                                  # in a generated project: take the ne
 ```
 
 See [docs/cli.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/cli.md).
+
+Website and docs: [getekin.dev](https://getekin.dev)
