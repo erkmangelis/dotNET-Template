@@ -2,7 +2,15 @@
 
 All notable changes to the template package. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.1.0] - Unreleased
+## [Unreleased]
+
+### Changed
+
+- The NuGet packages (`Ekin.Templates` and the `Ekin` tool) link to the project website,
+  [getekin.dev](https://getekin.dev), as their project URL, and show the Ekin logo as their icon
+  (`assets/icon.png`, rendered from `assets/icon.svg`). The source link still points at GitHub.
+
+## [1.1.0] - 2026-12-24
 
 Closes the five OWASP ASVS Level 2 gaps the 1.0 review listed ([docs/asvs-l2.md](docs/asvs-l2.md)),
 in projects with local accounts (`--auth identity` or `external`). Their guide is the generated

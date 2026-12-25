@@ -16,8 +16,9 @@
     <Description>Generate and update projects from the Ekin .NET templates: presets, interactive questions, a versioned project spec, option rules with clear reasons, and `ek update`, which three-way merges a newer template version into a generated project.</Description>
     <PackageTags>dotnet-new;templates;cli;scaffolding;aspnetcore</PackageTags>
     <RepositoryUrl>https://github.com/erkmangelis/dotNET-Template</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/erkmangelis/dotNET-Template</PackageProjectUrl>
+    <PackageProjectUrl>https://getekin.dev</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- NuGet leaves .nupkg files out of a package by default; the bundled template package is one. -->
@@ -28,6 +29,7 @@
     <EmbeddedResource Include="../../catalog/modules.json" LogicalName="catalog/modules.json" />
     <EmbeddedResource Include="../../catalog/presets.json" LogicalName="catalog/presets.json" />
     <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../assets/icon.png" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
   <!-- The tool carries the template package of its own version, so `ek new` and `ek update` work
