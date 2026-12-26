@@ -36,7 +36,12 @@ export default function () {
   const timers = [];
 
   ws.onopen = () => {
+//#if (UseTokenAuth)
+    // One token for every virtual user: get it from your identity provider (or /dev/token in Development).
+    ws.send(JSON.stringify({ type: "hello", versions: [1], name: `vu-${__VU}`, accessToken: __ENV.ACCESS_TOKEN }));
+//#else
     ws.send(JSON.stringify({ type: "hello", versions: [1], name: `vu-${__VU}` }));
+//#endif
   };
 
   ws.onmessage = (event) => {

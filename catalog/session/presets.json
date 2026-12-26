@@ -4,16 +4,22 @@
     {
       "name": "minimal",
       "description": "The session server on its own: rooms, the dots sample and the test page, no agent files.",
-      "options": {
-        "agents": "none"
-      }
+      "options": { "transport": "websocket", "codec": "json", "auth": "none", "db": "none", "presence": "none", "aspire": false, "agents": "none" }
+    },
+    {
+      "name": "game",
+      "description": "A multiplayer game server: UDP beside WebSocket for engines, MessagePack frames, players signed in with tokens from your identity provider.",
+      "options": { "transport": "udp", "codec": "messagepack", "auth": "token", "db": "none", "presence": "none", "aspire": false, "agents": "shared" }
+    },
+    {
+      "name": "collab",
+      "description": "A collaboration server (shared boards, virtual offices, live quizzes): signed-in users, chat history in PostgreSQL, presence shared across servers in Redis, an Aspire AppHost.",
+      "options": { "transport": "websocket", "codec": "json", "auth": "token", "db": "postgres", "presence": "redis", "aspire": true, "agents": "shared" }
     },
     {
       "name": "assisted",
       "description": "The session server with every AI agent guide: AGENTS.md, CLAUDE.md and the GitHub Copilot instructions.",
-      "options": {
-        "agents": "all"
-      }
+      "options": { "transport": "websocket", "codec": "json", "auth": "none", "db": "none", "presence": "none", "aspire": false, "agents": "all" }
     }
   ]
 }
