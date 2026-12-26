@@ -43,6 +43,8 @@ planned to Option. Defaults are unchanged. The learning doc is
 - A file refused for its type could fail to save when the list of accepted types made the reason
   longer than its 200-character column; the stored reason is now cut to fit.
 - The generated CI's container job now writes the storage keys to `.env` when storage is on.
+- With `--helm`, `helm test --logs` could fail with "pod not found" after the test passed: the test
+  pod was deleted on success before its logs were read. It now stays until the next `helm test`.
 - With `--tenancy database` on SQL Server, the app or worker could fail to start when an
   organization's database was dropped while startup migrations ran: SQL Server's provider wraps the
   connection error in an `InvalidOperationException`, which `MigrateAllAsync` did not catch. It now
