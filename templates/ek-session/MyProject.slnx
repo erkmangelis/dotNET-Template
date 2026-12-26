@@ -2,6 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/MyProject.Analyzers/MyProject.Analyzers.csproj" />
     <Project Path="src/MyProject.Analyzers.CodeFixes/MyProject.Analyzers.CodeFixes.csproj" />
+<!--#if (UseAspire) -->
+    <Project Path="src/MyProject.AppHost/MyProject.AppHost.csproj" />
+<!--#endif -->
     <Project Path="src/MyProject.Server/MyProject.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">

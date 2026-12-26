@@ -12,6 +12,7 @@ public sealed class UdpTestClient : IDisposable
 {
     private readonly Channel<JsonElement> _received = Channel.CreateUnbounded<JsonElement>();
     private readonly TaskCompletionSource<DisconnectInfo> _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly NetManager _manager;
     private readonly NetPeer _peer;
 
@@ -20,6 +21,7 @@ public sealed class UdpTestClient : IDisposable
         var listener = new EventBasedNetListener();
         listener.NetworkReceiveEvent += (_, reader, _, _) =>
             _received.Writer.TryWrite(JsonDocument.Parse(reader.GetRemainingBytes()).RootElement.Clone());
+        listener.PeerConnectedEvent += _ => _connected.TrySetResult();
         listener.PeerDisconnectedEvent += (_, info) => _closed.TrySetResult(info);
         _manager = new NetManager(listener) { UnsyncedEvents = true, ChannelsCount = 2 };
         _manager.Start();
@@ -27,6 +29,9 @@ public sealed class UdpTestClient : IDisposable
         hello.Put(key);
         _peer = _manager.Connect(new IPEndPoint(IPAddress.Loopback, port), hello);
     }
+
+    /// <summary>Waits until LiteNetLib has connected: anything sent before that is lost.</summary>
+    public Task ConnectedAsync() => _connected.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
     public void Hello(string name) =>
         Send(new Dictionary<string, object?>

@@ -13,6 +13,7 @@ public sealed class UdpTests(ServerFactory factory)
     {
         var room = $"udp-{Guid.NewGuid():N}"[..20];
         using var engine = new UdpTestClient(Port, "ek-app-slug/1");
+        await engine.ConnectedAsync();
         engine.Hello("Engine");
         await engine.ReceiveAsync("welcome");
         engine.Send(new { type = "join", room });

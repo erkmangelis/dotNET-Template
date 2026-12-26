@@ -1,0 +1,26 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Runs with `dotnet run` and the dashboard and orchestrator packages from NuGet; the Aspire CLI
+         is optional. -->
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+    <UserSecretsId>MyProject-AppHost-5212c31c-b24b-4640-8176-a931d9053bcc</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The Aspire SDK brings in a vulnerable YamlDotNet; the pin is in Directory.Packages.props. -->
+    <PackageReference Include="YamlDotNet" />
+<!--#if (UsePostgres) -->
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+<!--#endif -->
+<!--#if (UseRedisPresence) -->
+    <PackageReference Include="Aspire.Hosting.Valkey" />
+<!--#endif -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MyProject.Server\MyProject.Server.csproj" />
+  </ItemGroup>
+
+</Project>

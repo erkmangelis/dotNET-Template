@@ -24,6 +24,19 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
   </ItemGroup>
+<!--#if (UseAspire) -->
+  <ItemGroup Label="Aspire">
+    <!-- The AppHost's SDK version is in src/MyProject.AppHost/MyProject.AppHost.csproj; keep them equal. -->
+<!--#if (UsePostgres) -->
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
+<!--#endif -->
+<!--#if (UseRedisPresence) -->
+    <PackageVersion Include="Aspire.Hosting.Valkey" Version="13.6.5" />
+<!--#endif -->
+    <!-- Aspire.Hosting 13.6.5 brings in YamlDotNet 18.1.0, which has a known vulnerability (GHSA-r5w3-c3gf-w53h). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+<!--#endif -->
   <ItemGroup Label="Analyzers">
     <!-- 4.14 loads in every compiler from the .NET 9 SDK on; a newer one would not load in older ones. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />

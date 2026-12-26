@@ -14,7 +14,8 @@
   "shortName": "ek-session",
   "sourceName": "MyProject",
   "guids": [
-    "549e70e9-7f53-4444-a4be-9713021452c2"
+    "549e70e9-7f53-4444-a4be-9713021452c2",
+    "5212c31c-b24b-4640-8176-a931d9053bcc"
   ],
   "preferNameDirectory": true,
   "defaultName": "MyServer",
@@ -37,6 +38,23 @@
       "identifier": "replace",
       "pattern": "[^a-z0-9]+",
       "replacement": "-"
+    },
+    "projectsPrefix": {
+      "identifier": "chain",
+      "steps": [
+        "projectsPrefixChars",
+        "projectsPrefixEnd"
+      ]
+    },
+    "projectsPrefixChars": {
+      "identifier": "replace",
+      "pattern": "[^A-Za-z0-9_]",
+      "replacement": "_"
+    },
+    "projectsPrefixEnd": {
+      "identifier": "replace",
+      "pattern": "$",
+      "replacement": "_"
     }
   },
   "symbols": {
@@ -349,6 +367,13 @@
       "valueTransform": "slug",
       "replaces": "ek-app-slug",
       "description": "The project name made safe for Docker Compose project and image names."
+    },
+    "ProjectsPrefix": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "projectsPrefix",
+      "replaces": "MyProject_",
+      "description": "The project name as the AppHost's generated Projects class spells it."
     }
   },
   "SpecialCustomOperations": {
@@ -508,6 +533,12 @@
             "src/MyProject.Server/Transport/Udp/**",
             "tests/MyProject.Server.IntegrationTests/UdpTests.cs",
             "tests/MyProject.Server.IntegrationTests/UdpTestClient.cs"
+          ]
+        },
+        {
+          "condition": "(!UseAspire)",
+          "exclude": [
+            "src/MyProject.AppHost/**"
           ]
         },
         {
