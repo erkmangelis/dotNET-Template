@@ -30,6 +30,7 @@ internal sealed partial class RedisPresence(
     ILogger<RedisPresence> logger) : BackgroundService, IPresence
 {
     private readonly string _instance = $"{Environment.MachineName}-{Guid.NewGuid().ToString("N")[..8]}";
+    private int _stopped;
 
     private string Servers => $"{options.Value.KeyPrefix}:servers";
 
@@ -88,6 +89,13 @@ internal sealed partial class RedisPresence(
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
+        // A host can be stopped twice (a stop overlapping disposal); the second must not touch a
+        // connection that may already be closed.
+        if (Interlocked.Exchange(ref _stopped, 1) == 1)
+        {
+            return;
+        }
+
         try
         {
             // Gone at once instead of after the expiry, so counts drop as soon as a server stops.
