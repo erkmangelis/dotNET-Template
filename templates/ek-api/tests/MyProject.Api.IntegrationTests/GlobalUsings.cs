@@ -32,6 +32,9 @@ global using MyProject.Api.Features.Compliance;
 #if (UseStorage)
 global using MyProject.Api.Features.Files;
 #endif
+#if (UseMedia)
+global using MyProject.Api.Features.Media;
+#endif
 #if (UseCompact)
 global using MyProject.Api.Features.Notes;
 #endif
@@ -76,7 +79,7 @@ global using MyProject.Api.IntegrationTests.Ai;
 #if (UseBilling)
 global using MyProject.Api.IntegrationTests.Billing;
 #endif
-#if (UseStorage && UseTenancy)
+#if (UseStorage && (UseTenancy || UseMedia))
 global using MyProject.Api.IntegrationTests.Files;
 #endif
 #if (UseMessaging)

@@ -40,6 +40,15 @@ builder.Services.AddSearchIndexing();
 builder.Services.AddRetrievalIndexing();
 #endif
 builder.Services.AddNotes();
+#if (UseMedia)
+// Conversions run here, so this image has ffmpeg (see the Dockerfile's worker stage).
+builder.AddStorage();
+builder.AddMediaProcessing();
+#endif
+#if (UseMedia && UseWebhooks)
+// media.ready and media.failed reach webhook subscribers through the API's delivery table.
+builder.Services.AddWebhookEvents();
+#endif
 
 var app = builder.Build();
 

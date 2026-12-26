@@ -104,6 +104,10 @@ template with these options:
 - Infrastructure: OpenTofu in `deploy/tofu/` creates one Hetzner Cloud server with k3s,
   CloudNativePG and the chart.
 <!--#endif -->
+<!--#if (UseMedia) -->
+- Media: uploaded video and audio converted by FFmpeg in Hangfire jobs into HLS, MP4 and normalised
+  audio, played from storage through signed links (`src/MyProject.Api/Features/Media`).
+<!--#endif -->
 <!--#if (UseMonitoring) -->
 - Monitoring: Prometheus scrapes `/metrics` on port 9464; the `monitoring` compose profile adds
   Grafana, Tempo, Loki and alert rules (`monitoring/`).
@@ -244,6 +248,12 @@ fits the task instead of improvising:
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
   built from the file id. Never build a storage key from client input, never trust a client's
   content type (`FileSignatures` decides) and serve files as attachments only. See `docs/files.md`.
+<!--#endif -->
+<!--#if (UseMedia) -->
+- FFmpeg runs only through `FfmpegRunner` with arguments from `FfmpegArguments`: an argument list,
+  never a shell string, every input behind `InputGuards` (file protocol and container allowlist),
+  a time limit and a per-job temp folder. Probe and check limits (`MediaProbe.Refusal`) before any
+  conversion. Never pass a client's file name, URL or option to FFmpeg. See `docs/media.md`.
 <!--#endif -->
 <!--#if (UseSearch) -->
 - Search reads only the search table, never the notes table. Something new becomes searchable

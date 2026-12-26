@@ -57,6 +57,10 @@ services:
       Files__Scanning__Enabled: ${FILES_SCANNING:-false}
       Files__Scanning__Host: clamav
 #endif
+#if (UseMedia && !UseWorker)
+      Media__MaxConcurrent: ${MEDIA_MAX_CONCURRENT:-1}
+      Media__TimeoutSeconds: ${MEDIA_TIMEOUT_SECONDS:-3600}
+#endif
 #if (UseStripe)
       Billing__Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
       Billing__Stripe__WebhookSecrets__0: ${STRIPE_WEBHOOK_SECRET:-}
@@ -112,6 +116,11 @@ services:
 #endif
       # Load tests from one address turn it off (see docs/load-testing.md); keep it on in production.
       RateLimiting__Enabled: ${RATE_LIMITING_ENABLED:-true}
+#if (UseMedia && !UseWorker)
+    # ffmpeg runs here: caps keep a long conversion from starving the API's requests and the host.
+    cpus: ${MEDIA_CPUS:-2}
+    mem_limit: ${MEDIA_MEMORY:-2g}
+#endif
     ports:
       - "${API_PORT:-8080}:8080"
 #if (UseGrpc && UseOidc)
@@ -190,6 +199,16 @@ services:
 #if (UseRedis)
       ConnectionStrings__Cache: cache:6379,password=${CACHE_PASSWORD:?set CACHE_PASSWORD in .env}
 #endif
+#if (UseMedia)
+      Storage__ServiceUrl: ${STORAGE_SERVICE_URL:-http://storage:9000}
+      Storage__PublicServiceUrl: ${STORAGE_PUBLIC_URL:-http://localhost:9000}
+      Storage__Region: ${STORAGE_REGION:-us-east-1}
+      Storage__Bucket: ${STORAGE_BUCKET:-files}
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}
+      Storage__SecretKey: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in .env}
+      Media__MaxConcurrent: ${MEDIA_MAX_CONCURRENT:-1}
+      Media__TimeoutSeconds: ${MEDIA_TIMEOUT_SECONDS:-3600}
+#endif
 #if (UseMonitoring)
       ASPNETCORE_HTTP_PORTS: "8080;9464"
       Monitoring__Prometheus__Enabled: "true"
@@ -198,6 +217,11 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 #endif
     stop_grace_period: 35s
+#if (UseMedia)
+    # ffmpeg runs here: caps keep a long conversion from starving the host.
+    cpus: ${MEDIA_CPUS:-2}
+    mem_limit: ${MEDIA_MEMORY:-2g}
+#endif
 #if (UseSqlite)
     volumes:
       - app-data:/data
@@ -205,6 +229,10 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+#if (UseMedia)
+      storage:
+        condition: service_healthy
+#endif
 #if (UseRedis)
       cache:
         condition: service_healthy

@@ -97,6 +97,21 @@ internal sealed class S3ObjectStorage(IAmazonS3 s3, S3LinkSigner links, IOptions
         request.ResponseHeaderOverrides.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileNameStar = fileName }.ToString();
         return links.SignAsync(request);
     }
+#if (UseMedia)
+
+    public Task<Uri> CreateViewUrlAsync(string key, string contentType, TimeSpan lifetime)
+    {
+        var request = new GetPreSignedUrlRequest
+        {
+            BucketName = Bucket,
+            Key = key,
+            Verb = HttpVerb.GET,
+            Expires = time.GetUtcNow().Add(lifetime).UtcDateTime,
+        };
+        request.ResponseHeaderOverrides.ContentType = contentType;
+        return links.SignAsync(request);
+    }
+#endif
 }
 
 /// <summary>Signs links with a client for the address clients use. Signing happens locally; this client sends nothing.</summary>

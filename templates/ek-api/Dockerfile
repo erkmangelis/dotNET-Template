@@ -84,6 +84,11 @@ RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")"
     && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context RetrievalDbContext \
        --target-runtime "$RID" --self-contained --output /app/efbundle-retrieval
 #endif
+#if (UseMedia)
+RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
+    && dotnet ef migrations bundle --project src/MyProject.Api --configuration Release --context MediaDbContext \
+       --target-runtime "$RID" --self-contained --output /app/efbundle-media
+#endif
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrator
 #if (UseModuleContexts)
@@ -112,6 +117,14 @@ RUN dotnet publish src/MyProject.Worker/MyProject.Worker.csproj -c Release -a $T
 
 # The worker image: runs the jobs the API queues. Build it with --target worker.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS worker
+#if (UseMedia)
+# ffmpeg from the distribution's packages (Ubuntu, which the .NET images are built on): security
+# updates come with the image, and it includes x264. That build is GPL: running it on your own
+# servers asks nothing of you; shipping this image to others does. See docs/media.md.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+#endif
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 COPY --from=worker-build /app/worker .
@@ -123,6 +136,15 @@ ENTRYPOINT ["dotnet", "MyProject.Worker.dll"]
 
 #endif
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+#if (UseMedia && !UseWorker)
+# Conversions run in the API (no worker), so this image has ffmpeg, from the distribution's packages
+# (Ubuntu, which the .NET images are built on): security updates come with the image, and it includes
+# x264. That build is GPL: running it on your own servers asks nothing of you; shipping this image to
+# others does. See docs/media.md.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+#endif
 WORKDIR /app
 #if (UseGrpc)
 # 8080 for HTTP/1.1 and 8081 for gRPC (HTTP/2 without TLS); see docs/grpc.md.

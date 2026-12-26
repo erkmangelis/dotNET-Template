@@ -20,6 +20,11 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
+#if (UseMedia)
+      # The media tests convert real clips, made at test time with ffmpeg's own test sources.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+#endif
       - name: Restore
         run: dotnet restore
       - name: Build (warnings are errors)
@@ -46,6 +51,9 @@ jobs:
 #endif
 #if (UseRedis)
           echo "CACHE_PASSWORD=$(openssl rand -hex 24)" >> .env
+#endif
+#if (UseStorage)
+          printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 20)" "$(openssl rand -hex 20)" >> .env
 #endif
 #if (UseIdentity)
           echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env

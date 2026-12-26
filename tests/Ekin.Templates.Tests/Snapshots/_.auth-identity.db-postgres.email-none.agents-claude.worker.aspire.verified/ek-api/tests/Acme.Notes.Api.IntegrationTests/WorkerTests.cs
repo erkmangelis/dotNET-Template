@@ -24,7 +24,7 @@ public sealed class WorkerTests(ApiFactory api)
         await queuing.Services.GetRequiredService<IJobQueue>()
             .EnqueueAsync<ImportNotesJob, NoteImport>(import, TestContext.Current.CancellationToken);
 
-        await using var workerApp = new WorkerFactory(api.ConnectionString, queue);
+        await using var workerApp = new WorkerFactory(api, queue);
         using var client = workerApp.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready", TestContext.Current.CancellationToken)).StatusCode);
 
@@ -38,12 +38,12 @@ public sealed class WorkerTests(ApiFactory api)
             notes => notes.Count == 1);
     }
 
-    private sealed class WorkerFactory(string connectionString, string queue) : WebApplicationFactory<worker::Program>
+    private sealed class WorkerFactory(ApiFactory api, string queue) : WebApplicationFactory<worker::Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
-            builder.UseSetting("ConnectionStrings:Default", connectionString);
+            builder.UseSetting("ConnectionStrings:Default", api.ConnectionString);
             builder.UseSetting("Jobs:Queue", queue);
             builder.UseSetting("Jobs:PollIntervalSeconds", "1");
             // Hangfire keeps the retry filter in a static, so the worker's settings would replace the

@@ -28,4 +28,12 @@ internal interface IObjectStorage
 
     /// <summary>A link that lets anyone holding it download this one object until it expires, saved as <paramref name="fileName"/>.</summary>
     Task<Uri> CreateDownloadUrlAsync(string key, string fileName, TimeSpan lifetime);
+#if (UseMedia)
+
+    /// <summary>
+    /// A link that shows this one object inline as <paramref name="contentType"/> until it expires. Only for
+    /// what the app made itself (media outputs), never for an uploaded file.
+    /// </summary>
+    Task<Uri> CreateViewUrlAsync(string key, string contentType, TimeSpan lifetime);
+#endif
 }

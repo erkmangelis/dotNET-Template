@@ -38,6 +38,7 @@ jobs:
         run: |
           touch .env
           echo "CACHE_PASSWORD=$(openssl rand -hex 24)" >> .env
+          printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 20)" "$(openssl rand -hex 20)" >> .env
           echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env

@@ -385,6 +385,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Storage:CreateBucket", "true");
         builder.UseSetting("Files:Tus:Directory", _uploadDirectory);
 #endif
+#if (UseMedia)
+        // Test clips play for a few seconds; MediaTests.LongClip plays for longer than this.
+        builder.UseSetting("Media:MaxDurationSeconds", "10");
+        builder.UseSetting("Media:Preset", "ultrafast");
+#endif
 #if (UseJobs)
         builder.UseSetting("Jobs:MaxAttempts", "2");
         builder.UseSetting("Jobs:RetryDelaySeconds", "0");

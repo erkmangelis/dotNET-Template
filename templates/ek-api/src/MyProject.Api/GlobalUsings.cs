@@ -39,6 +39,9 @@ global using MyProject.Api.Features.Grpc;
 #if (UseAuth && UseJobs)
 global using MyProject.Api.Features.Jobs;
 #endif
+#if (UseMedia)
+global using MyProject.Api.Features.Media;
+#endif
 global using MyProject.Api.Features.Notes;
 #if (UseNotifications)
 global using MyProject.Api.Features.Notifications;

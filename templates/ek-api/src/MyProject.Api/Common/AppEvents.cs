@@ -6,8 +6,18 @@ internal static class AppEventTypes
     public const string NoteCreated = "note.created";
     public const string NoteUpdated = "note.updated";
     public const string NoteDeleted = "note.deleted";
+#if (UseMedia)
+    public const string MediaReady = "media.ready";
+    public const string MediaFailed = "media.failed";
+
+    /// <summary>Real-time only, while a conversion runs: not stored for webhooks.</summary>
+    public const string MediaProgress = "media.progress";
+
+    public static readonly string[] All = [NoteCreated, NoteUpdated, NoteDeleted, MediaReady, MediaFailed];
+#else
 
     public static readonly string[] All = [NoteCreated, NoteUpdated, NoteDeleted];
+#endif
 }
 
 /// <summary>

@@ -26,6 +26,8 @@ internal sealed partial class FileProcessor(
     TimeProvider time,
     ILogger<FileProcessor> logger)
 {
+    private const int MaxReasonLength = 200;
+
     /// <summary>
     /// Checks <paramref name="content"/> and updates <paramref name="file"/> to match; the caller saves it.
     /// The content goes to storage unless <paramref name="alreadyStored"/>, in which case a refused file's object is deleted.
@@ -72,7 +74,8 @@ internal sealed partial class FileProcessor(
         }
 
         file.Status = FileStatus.Rejected;
-        file.RejectionReason = reason;
+        // The column holds 200 characters; a long list of accepted types is cut, not lost with the save.
+        file.RejectionReason = reason.Length <= MaxReasonLength ? reason : string.Concat(reason.AsSpan(0, MaxReasonLength - 1), "…");
         file.ExpiresAt = time.GetUtcNow().AddHours(options.Value.RejectedFileHours);
         LogRejected(logger, file.Id, rejection);
         return rejection;

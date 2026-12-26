@@ -4,7 +4,7 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Ekin.Templates</PackageId>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <Title>Ekin .NET templates</Title>
     <Authors>erkmangelis</Authors>
     <Description>Two .NET 10 templates. ek-api: a hardened ASP.NET Core HTTP API with optional sign-in (ASP.NET Core Identity or OpenID Connect), PostgreSQL, SQL Server or SQLite, background jobs (hosted or Hangfire), a worker, multi-tenant organizations, plans and billing with Stripe or iyzico, .NET Aspire and AI agent guidance. ek-session: a real-time WebSocket session server with resumable sessions and rooms on a fixed tick, for multiplayer games, shared whiteboards and live apps.</Description>

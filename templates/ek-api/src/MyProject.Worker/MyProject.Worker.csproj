@@ -26,9 +26,15 @@
 <!--#if (UseRag) -->
     <Using Include="MyProject.Api.Features.Ai" />
 <!--#endif -->
+<!--#if (UseMedia) -->
+    <Using Include="MyProject.Api.Features.Media" />
+<!--#endif -->
     <Using Include="MyProject.Api.Features.Notes" />
 <!--#if (UseSearch) -->
     <Using Include="MyProject.Api.Features.Search" />
+<!--#endif -->
+<!--#if (UseMedia && UseWebhooks) -->
+    <Using Include="MyProject.Api.Features.Webhooks" />
 <!--#endif -->
     <Using Include="MyProject.Api.Infrastructure" />
 <!--#if (UseCache) -->
@@ -39,6 +45,9 @@
 <!--#endif -->
     <Using Include="MyProject.Api.Infrastructure.Idempotency" />
     <Using Include="MyProject.Api.Infrastructure.Jobs" />
+<!--#if (UseMedia) -->
+    <Using Include="MyProject.Api.Infrastructure.Storage" />
+<!--#endif -->
   </ItemGroup>
 <!--#if (UseLayered) -->
 
