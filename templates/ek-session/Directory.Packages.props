@@ -6,6 +6,9 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!--#endif -->
+    <!--#if (UseRedisPresence) -->
+    <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
+    <!--#endif -->
     <!--#if (UseTokenAuth) -->
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.26.0" />
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.26.0" />
@@ -29,6 +32,9 @@
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
     <!--#if (UsePostgres) -->
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <!--#endif -->
+    <!--#if (UseRedisPresence) -->
+    <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <!--#endif -->
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>

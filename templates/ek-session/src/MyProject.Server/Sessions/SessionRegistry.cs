@@ -14,6 +14,9 @@ internal sealed class SessionRegistry(IOptions<ServerOptions> options, ServerMet
 
     public IEnumerable<Session> All => _byToken.Values;
 
+    /// <summary>Sessions with a live connection: the people online on this server.</summary>
+    public int ConnectedCount => _byToken.Values.Count(session => session.IsConnected);
+
     /// <summary>
     /// The session for a hello: the one its resume token names, if it is still there, or a new one.
     /// Null when the server already holds <c>Server:MaxSessions</c>. The caller attaches the connection.

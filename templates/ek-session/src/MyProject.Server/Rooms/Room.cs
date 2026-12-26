@@ -24,6 +24,7 @@ internal sealed partial class Room : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _posting = new();
     private readonly TimeSpan _period;
+    private int _memberCount;
     private long _tick;
     private long _lastTickAt;
     private long _emptySince;
@@ -57,6 +58,9 @@ internal sealed partial class Room : IDisposable
     }
 
     public string Name { get; }
+
+    /// <summary>Members right now, for presence. Read from other threads, so it may be a moment behind.</summary>
+    public int MemberCount => Volatile.Read(ref _memberCount);
 
     /// <summary>True once the room stopped taking work; a new room of the same name may be made.</summary>
     public bool IsClosed
@@ -207,6 +211,7 @@ internal sealed partial class Room : IDisposable
             var member = new RoomMember(session.Id, session.Name);
             Broadcast(new MemberJoined(Name, session.Member));
             _members[session.Id] = (session, member);
+            Volatile.Write(ref _memberCount, _members.Count);
             session.AddRoom(Name);
             _game.Join(member);
         }
@@ -242,6 +247,7 @@ internal sealed partial class Room : IDisposable
             return;
         }
 
+        Volatile.Write(ref _memberCount, _members.Count);
         session.RemoveRoom(Name);
         _game.Leave(entry.Member);
         if (notify)

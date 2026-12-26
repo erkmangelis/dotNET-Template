@@ -4,6 +4,9 @@ using Microsoft.Extensions.Logging;
 #if (UsePostgres)
 using Testcontainers.PostgreSql;
 #endif
+#if (UseRedisPresence)
+using Testcontainers.Redis;
+#endif
 
 [assembly: AssemblyFixture(typeof(MyProject.Server.IntegrationTests.ServerFactory))]
 
@@ -23,6 +26,11 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
 
 #endif
+#if (UseRedisPresence)
+    // The same image compose runs.
+    private readonly RedisContainer _presence = new RedisBuilder("valkey/valkey:9.1.3-alpine").Build();
+
+#endif
     private readonly Lock _deriving = new();
 
     // WebApplicationFactory keeps the apps started from it in a plain List, which test classes running
@@ -35,19 +43,31 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
         }
     }
 
+#if (UsePostgres || UseRedisPresence)
 #if (UsePostgres)
     public string DatabaseConnectionString => _database.GetConnectionString();
 
+#endif
     public async ValueTask InitializeAsync()
     {
+#if (UsePostgres)
         await _database.StartAsync(TestContext.Current.CancellationToken);
+#endif
+#if (UseRedisPresence)
+        await _presence.StartAsync(TestContext.Current.CancellationToken);
+#endif
         _ = Server;
     }
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+#if (UsePostgres)
         await _database.DisposeAsync();
+#endif
+#if (UseRedisPresence)
+        await _presence.DisposeAsync();
+#endif
     }
 #else
     public ValueTask InitializeAsync()
@@ -94,6 +114,10 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseEnvironment("Testing");
 #if (UsePostgres)
         builder.UseSetting("ConnectionStrings:Database", _database.GetConnectionString());
+#endif
+#if (UseRedisPresence)
+        builder.UseSetting("ConnectionStrings:Presence", _presence.GetConnectionString());
+        builder.UseSetting("Presence:HeartbeatSeconds", "1");
 #endif
 #if (UseTokenAuth)
         builder.UseSetting("Auth:SigningKey", TestTokens.Options.SigningKey);

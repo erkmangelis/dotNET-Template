@@ -6,6 +6,7 @@ global using MyProject.Server.Auth;
 global using MyProject.Server.Data;
 #endif
 global using MyProject.Server.Infrastructure;
+global using MyProject.Server.Presence;
 global using MyProject.Server.Protocol;
 global using MyProject.Server.Rooms;
 global using MyProject.Server.Rooms.Dots;

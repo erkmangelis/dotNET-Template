@@ -18,6 +18,15 @@ internal sealed partial class RoomRegistry(
     private readonly Lock _lock = new();
     private readonly ILogger _logger = loggers.CreateLogger<Room>();
 
+    /// <summary>Rooms with members, and how many each has.</summary>
+    public Dictionary<string, int> MemberCounts()
+    {
+        lock (_lock)
+        {
+            return _rooms.Values.Where(room => room.MemberCount > 0).ToDictionary(room => room.Name, room => room.MemberCount, StringComparer.Ordinal);
+        }
+    }
+
     public int Count
     {
         get

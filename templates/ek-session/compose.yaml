@@ -23,6 +23,9 @@ services:
 #if (UsePostgres)
       ConnectionStrings__Database: Host=db;Database=app;Username=app;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
 #endif
+#if (UseRedisPresence)
+      ConnectionStrings__Presence: presence:6379,password=${PRESENCE_PASSWORD:?set PRESENCE_PASSWORD in .env}
+#endif
 #if (UseTokenAuth)
       # Where access tokens come from: an OpenID Connect authority, or a shared HS256 key and issuer.
       Auth__Authority: ${AUTH_AUTHORITY:-}
@@ -32,10 +35,16 @@ services:
 #endif
     ports:
       - "${SERVER_PORT:-8080}:8080"
-#if (UsePostgres)
+#if (UsePostgres || UseRedisPresence)
     depends_on:
+#if (UsePostgres)
       db:
         condition: service_healthy
+#endif
+#if (UseRedisPresence)
+      presence:
+        condition: service_healthy
+#endif
 #endif
     # Longer than Server:ShutdownTimeoutSeconds, so clients are told to come back before the kill.
     stop_grace_period: 35s
@@ -55,6 +64,24 @@ services:
       - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+#endif
+#if (UseRedisPresence)
+
+  # Valkey (BSD licence), the open fork of Redis: shared presence for every server instance.
+  presence:
+    image: valkey/valkey:9.1.3-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--requirepass", "${PRESENCE_PASSWORD:?set PRESENCE_PASSWORD in .env}", "--save", "", "--appendonly", "no"]
+    environment:
+      REDISCLI_AUTH: ${PRESENCE_PASSWORD:?set PRESENCE_PASSWORD in .env}
+    # Loopback only: reachable from `dotnet run` on this machine, never from the network.
+    ports:
+      - "127.0.0.1:${PRESENCE_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10

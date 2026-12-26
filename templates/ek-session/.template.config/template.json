@@ -496,6 +496,13 @@
           ]
         },
         {
+          "condition": "(!UseRedisPresence)",
+          "exclude": [
+            "src/MyProject.Server/Presence/RedisPresence.cs",
+            "tests/MyProject.Server.IntegrationTests/RedisPresenceTests.cs"
+          ]
+        },
+        {
           "condition": "(!UseAgents)",
           "exclude": [
             "AGENTS.md",

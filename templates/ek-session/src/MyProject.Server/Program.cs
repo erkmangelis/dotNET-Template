@@ -2,6 +2,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServerDefaults();
 builder.AddObservability();
+builder.AddPresence();
 #if (UsePostgres)
 builder.AddDatabase();
 #endif
@@ -14,6 +15,7 @@ await app.MigrateDatabaseAsync();
 app.UseServerDefaults();
 app.MapHealthEndpoints();
 app.MapSessionEndpoint("/ws");
+app.MapPresence("/presence");
 #if (UseTokenAuth)
 if (app.Environment.IsDevelopment())
 {
