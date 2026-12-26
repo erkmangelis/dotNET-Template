@@ -37,6 +37,8 @@ for db in postgres sqlserver sqlite; do
   SETS+=("$db/search-meilisearch|--auth none --db $db --fulltext meilisearch|SearchDbContext|Data/Migrations/Search")
   # AI usage records; their model is the same whatever the provider, sign-in and tenancy.
   SETS+=("$db/ai|--auth none --db $db --ai openai|AiDbContext|Data/Migrations/Ai")
+  # Media conversions; the same model whatever the sign-in and tenancy (owner and organization are plain columns).
+  SETS+=("$db/media|--auth none --db $db --media true|MediaDbContext|Data/Migrations/Media")
 done
 # PostgreSQL only: full-text search, PostGIS places and TimescaleDB readings.
 # The readings sets' InitialCreate has a hand-written create_hypertable call: re-add it if you regenerate it.

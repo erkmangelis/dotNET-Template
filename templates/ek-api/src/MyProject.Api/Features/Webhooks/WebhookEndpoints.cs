@@ -41,6 +41,16 @@ internal static class WebhookEndpoints
         return builder;
     }
 
+#if (UseMedia && UseWorker)
+    /// <summary>For the worker: events its jobs publish are written to the delivery table, which the API sends from.</summary>
+    public static IServiceCollection AddWebhookEvents(this IServiceCollection services)
+    {
+        ModuleDatabase.Add<WebhooksDbContext>(services, WebhooksDbContext.HistoryTable);
+        services.AddScoped<IAppEventSink, WebhookEventSink>();
+        return services;
+    }
+
+#endif
     public static IEndpointRouteBuilder MapWebhookEndpoints(this IEndpointRouteBuilder routes)
     {
         var webhooks = routes.MapGroup("/webhooks").WithTags("Webhooks");

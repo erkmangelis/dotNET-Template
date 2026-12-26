@@ -396,6 +396,26 @@ public sealed partial class TemplateSnapshotTests
             auth, db, "none", "claude", workerAndMonitoring ? "hangfire" : "hosted", architecture: architecture, tenancy: tenancy,
             grpc: grpc, graphql: graphql, helm: helm, iac: iac, worker: workerAndMonitoring, monitoring: workerAndMonitoring);
 
+    /// <summary>
+    /// <c>--media</c> (which needs storage and Hangfire), alone, with the worker, webhooks and real-time
+    /// events it reports through, and with tenancy on the modular layout.
+    /// </summary>
+    public static TheoryData<string, string, string, string, bool, bool> MediaCombinations => new()
+    {
+        { "none", "postgres", "compact", "none", false, false },
+        { "identity", "postgres", "compact", "none", true, true },
+        { "identity", "sqlite", "modular", "shared", false, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(MediaCombinations))]
+    public Task Media_matches_its_snapshots(string auth, string db, string architecture, string tenancy, bool worker, bool events) =>
+        VerifyAsync(
+            Scenario(auth, db, "none", "claude", "hangfire") + (architecture == "compact" ? "" : $".{architecture}") + ".storage-s3"
+                + (tenancy == "none" ? "" : $".tenancy-{tenancy}") + (events ? ".realtime.webhooks" : "") + (worker ? ".worker" : "") + ".media",
+            auth, db, "none", "claude", "hangfire", worker: worker, storage: "s3", realtime: events, webhooks: events,
+            architecture: architecture, tenancy: tenancy, media: true);
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -445,7 +465,8 @@ public sealed partial class TemplateSnapshotTests
         bool grpc = false,
         bool graphql = false,
         bool helm = false,
-        string iac = "none")
+        string iac = "none",
+        bool media = false)
     {
         string[] templateArgs =
         [
@@ -458,7 +479,7 @@ public sealed partial class TemplateSnapshotTests
             "--grpc", grpc ? "true" : "false", "--graphql", graphql ? "true" : "false",
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
             "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false",
-            "--helm", helm ? "true" : "false", "--iac", iac, "--agents", agents,
+            "--helm", helm ? "true" : "false", "--iac", iac, "--media", media ? "true" : "false", "--agents", agents,
         ];
         var options = new TemplateVerifierOptions(templateName: "ek-api")
         {

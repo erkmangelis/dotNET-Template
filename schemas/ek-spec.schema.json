@@ -228,6 +228,11 @@
           "type": "boolean",
           "default": false
         },
+        "media": {
+          "description": "Add media processing: an uploaded video or audio file becomes a job that runs FFmpeg, making an MP4, HLS in up to three sizes and a poster, or a loudness-normalised AAC file. Implies --storage s3 and --jobs hangfire.",
+          "type": "boolean",
+          "default": false
+        },
         "aspire": {
           "description": "Add a .NET Aspire AppHost that starts the API, the worker and the database for local development.",
           "type": "boolean",

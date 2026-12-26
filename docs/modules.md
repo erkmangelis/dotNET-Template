@@ -33,6 +33,7 @@ has the full option table with values and defaults.
 | `--db` | [database.md](../templates/ek-api/docs/database.md), [dapper.md](../templates/ek-api/docs/dapper.md) | Migrations, metadata, soft delete, audit, the migration bundle, backups, hand-written SQL |
 | `--jobs` | [background-work.md](../templates/ek-api/docs/background-work.md) | Queued and recurring jobs, retries, idempotency, distributed locks |
 | `--storage s3` | [files.md](../templates/ek-api/docs/files.md) | Uploads, signed links, resumable uploads, scanning, cleanup |
+| `--media` | [media.md](../templates/ek-api/docs/media.md) | FFmpeg conversion to HLS, MP4 and normalised audio, signed playback, limits on hostile files |
 | `--documents` | [documents.md](../templates/ek-api/docs/documents.md) | CSV and Excel import and export, PDF reports |
 | `--realtime` | [realtime.md](../templates/ek-api/docs/realtime.md) | SignalR, server-sent events and WebSockets |
 | `--notifications` | [notifications.md](../templates/ek-api/docs/notifications.md) | The inbox, preferences, email, push and SMS delivery |

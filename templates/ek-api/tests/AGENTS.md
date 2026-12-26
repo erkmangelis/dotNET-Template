@@ -14,6 +14,9 @@ Rules for the test projects. The root `AGENTS.md` still applies.
 <!--#elif (UseSqlite) -->
   Runs against a temporary SQLite file; no Docker.
 <!--#endif -->
+<!--#if (UseMedia) -->
+  The media tests need FFmpeg on the PATH: they make their clips with it at run time.
+<!--#endif -->
 <!--#if (!UseCompact) -->
 - `tests/MyProject.ArchitectureTests`: fails when a project references one it must not. Never
   weaken a rule to make a change pass; move the code instead. See `docs/architecture.md`.

@@ -37,6 +37,10 @@ Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live
 [docs/files.md](docs/files.md) covers uploads, downloads, signed links and file cleanup; run
 `docker compose up -d storage` and set the storage keys in user secrets first.
 <!--#endif -->
+<!--#if (UseMedia) -->
+[docs/media.md](docs/media.md) covers video and audio conversion, playback links and the limits on
+uploaded files; install FFmpeg to run conversions and the tests locally.
+<!--#endif -->
 <!--#if (UseSearch) -->
 [docs/search.md](docs/search.md) covers full-text search, what users can type and rebuilding the index.
 <!--#endif -->
