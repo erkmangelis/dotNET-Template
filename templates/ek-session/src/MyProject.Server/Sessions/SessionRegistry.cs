@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 namespace MyProject.Server.Sessions;
 
 /// <summary>Every live session, found by its secret token when a client resumes.</summary>
-internal sealed class SessionRegistry(IOptions<ServerOptions> options, IMessageCodec codec, ServerMetrics metrics, TimeProvider time)
+internal sealed class SessionRegistry(IOptions<ServerOptions> options, ServerMetrics metrics, TimeProvider time)
 {
     private readonly ConcurrentDictionary<string, Session> _byToken = new(StringComparer.Ordinal);
     private readonly Lock _creating = new();
@@ -18,7 +18,7 @@ internal sealed class SessionRegistry(IOptions<ServerOptions> options, IMessageC
     /// The session for a hello: the one its resume token names, if it is still there, or a new one.
     /// Null when the server already holds <c>Server:MaxSessions</c>. The caller attaches the connection.
     /// </summary>
-    public (Session Session, bool Resumed)? Find(Hello hello, string name, int version)
+    public (Session Session, bool Resumed)? Find(Hello hello, string name, int version, IMessageCodec codec)
     {
         if (hello.Resume is { } resume && _byToken.TryGetValue(resume.Token, out var existing) && !existing.HasExpired())
         {

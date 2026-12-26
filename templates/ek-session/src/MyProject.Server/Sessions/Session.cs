@@ -9,7 +9,8 @@ namespace MyProject.Server.Sessions;
 internal sealed class Session(string id, string token, string name, int version, ServerOptions options, IMessageCodec codec, ServerMetrics metrics, TimeProvider time)
 {
     private readonly Lock _lock = new();
-    private readonly ReplayBuffer _replay = new(options.ReplayBufferLength);
+    private ReplayBuffer _replay = new(options.ReplayBufferLength);
+    private IMessageCodec _codec = codec;
     private readonly HashSet<string> _rooms = new(StringComparer.Ordinal);
     private IClientConnection? _connection;
     private long _seq;
@@ -38,6 +39,18 @@ internal sealed class Session(string id, string token, string name, int version,
             lock (_lock)
             {
                 return _connection is not null;
+            }
+        }
+    }
+
+    /// <summary>The codec of the session's current connection: rooms encode state with it.</summary>
+    public IMessageCodec Codec
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _codec;
             }
         }
     }
@@ -101,7 +114,7 @@ internal sealed class Session(string id, string token, string name, int version,
     {
         lock (_lock)
         {
-            var bytes = codec.Encode(message with { Seq = ++_seq });
+            var bytes = _codec.Encode(message with { Seq = ++_seq });
             _replay.Add(_seq, bytes);
             if (_connection is { } connection && !connection.TrySend(new OutboundMessage(bytes, Reliable: true)))
             {
@@ -122,7 +135,7 @@ internal sealed class Session(string id, string token, string name, int version,
     }
 
     /// <summary>Sends an answer to this connection only (an error, a pong): no sequence number, no replay.</summary>
-    public void Reply(ServerMessage message) => SendDroppable(codec.Encode(message));
+    public void Reply(ServerMessage message) => SendDroppable(Codec.Encode(message));
 
     /// <summary>Rate-limit errors go out at most once a second, so a flood does not turn into a flood of errors.</summary>
     public bool ShouldNoticeRateLimit()
@@ -153,7 +166,14 @@ internal sealed class Session(string id, string token, string name, int version,
             var previous = _connection;
             _connection = connection;
             _detachedAt = null;
-            connection.TrySend(new OutboundMessage(codec.Encode(welcome(this)), Reliable: true));
+            if (connection.Codec != _codec)
+            {
+                // Resumed with another codec: kept messages are in the old one, so start afresh.
+                _codec = connection.Codec;
+                _replay = new ReplayBuffer(options.ReplayBufferLength);
+            }
+
+            connection.TrySend(new OutboundMessage(_codec.Encode(welcome(this)), Reliable: true));
             if (lastSeq is not { } last)
             {
                 return (previous, true);

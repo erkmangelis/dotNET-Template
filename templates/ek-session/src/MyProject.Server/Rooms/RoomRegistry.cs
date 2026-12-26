@@ -7,7 +7,6 @@ namespace MyProject.Server.Rooms;
 internal sealed partial class RoomRegistry(
     IOptions<RoomOptions> options,
     IRoomGameFactory games,
-    IMessageCodec codec,
     ServerMetrics metrics,
     TimeProvider time,
     ILoggerFactory loggers)
@@ -46,7 +45,7 @@ internal sealed partial class RoomRegistry(
                         return ErrorCodes.ServerFull;
                     }
 
-                    room = new Room(name, games.Create(name), options.Value, codec, metrics, time, _logger, RemoveIfIdle);
+                    room = new Room(name, games.Create(name), options.Value, metrics, time, _logger, RemoveIfIdle);
                     _rooms[name] = room;
                     room.Start();
                 }

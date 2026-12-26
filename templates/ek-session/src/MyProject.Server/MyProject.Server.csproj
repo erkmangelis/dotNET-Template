@@ -12,6 +12,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--#if (UseMessagePack) -->
+    <PackageReference Include="MessagePack" />
+    <!--#endif -->
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />

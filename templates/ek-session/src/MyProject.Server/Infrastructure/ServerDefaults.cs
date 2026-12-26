@@ -48,7 +48,13 @@ internal static class ServerDefaults
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ServerMetrics>();
-        services.AddSingleton<IMessageCodec, JsonMessageCodec>();
+        // The first codec is the default for clients that ask for no subprotocol.
+        services.AddSingleton<JsonMessageCodec>();
+        services.AddSingleton<IMessageCodec>(provider => provider.GetRequiredService<JsonMessageCodec>());
+#if (UseMessagePack)
+        services.AddSingleton<IMessageCodec, MessagePackMessageCodec>();
+#endif
+        services.AddSingleton<MessageCodecs>();
         services.AddSingleton<ConnectionLimiter>();
         services.AddSingleton<SessionRegistry>();
         services.AddSingleton<SessionHost>();

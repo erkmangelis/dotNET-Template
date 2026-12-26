@@ -28,19 +28,24 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
     }
 
     /// <summary>Opens a WebSocket to /ws and, unless <paramref name="hello"/> is false, says hello.</summary>
-    public Task<TestClient> ConnectAsync(string name = "Guest", bool hello = true, string? origin = null) =>
-        ConnectAsync(this, name, hello, origin);
+    public Task<TestClient> ConnectAsync(string name = "Guest", bool hello = true, string? origin = null, string? subprotocol = null) =>
+        ConnectAsync(this, name, hello, origin, subprotocol);
 
-    public static async Task<TestClient> ConnectAsync(WebApplicationFactory<Program> factory, string name = "Guest", bool hello = true, string? origin = null)
+    public static async Task<TestClient> ConnectAsync(WebApplicationFactory<Program> factory, string name = "Guest", bool hello = true, string? origin = null, string? subprotocol = null)
     {
         var client = factory.Server.CreateWebSocketClient();
+        if (subprotocol is not null)
+        {
+            client.SubProtocols.Add(subprotocol);
+        }
+
         if (origin is not null)
         {
             client.ConfigureRequest = request => request.Headers.Origin = origin;
         }
 
         var socket = await client.ConnectAsync(new Uri(factory.Server.BaseAddress, "/ws"), TestContext.Current.CancellationToken);
-        var test = new TestClient(socket);
+        var test = new TestClient(socket, binary: subprotocol == "ek-msgpack");
         if (hello)
         {
             await test.SendAsync(new { type = "hello", versions = TestClient.Versions, name });

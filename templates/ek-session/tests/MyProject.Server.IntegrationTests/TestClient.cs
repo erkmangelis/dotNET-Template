@@ -1,11 +1,17 @@
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+#if (UseMessagePack)
+using MessagePack;
+#endif
 
 namespace MyProject.Server.IntegrationTests;
 
-/// <summary>A test's end of a WebSocket: sends JSON and waits for a given message type.</summary>
-public sealed class TestClient(WebSocket socket) : IAsyncDisposable
+/// <summary>
+/// A test's end of a WebSocket: sends JSON and waits for a given message type. A binary client
+/// (the ek-msgpack subprotocol) writes and reads the same messages as MessagePack.
+/// </summary>
+public sealed class TestClient(WebSocket socket, bool binary = false) : IAsyncDisposable
 {
     public static readonly int[] Versions = [1];
 
@@ -16,7 +22,16 @@ public sealed class TestClient(WebSocket socket) : IAsyncDisposable
     public Task SendAsync(object message) => SendTextAsync(JsonSerializer.Serialize(message, JsonSerializerOptions.Web));
 
     public Task SendTextAsync(string text) =>
+#if (UseMessagePack)
+        binary
+            ? socket.SendAsync(MessagePackSerializer.ConvertFromJson(Encoding.UTF8.GetBytes(text)), WebSocketMessageType.Binary, endOfMessage: true, TestContext.Current.CancellationToken)
+            : socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, endOfMessage: true, TestContext.Current.CancellationToken);
+#else
         socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, endOfMessage: true, TestContext.Current.CancellationToken);
+#endif
+
+    /// <summary>The frame type of the last message read: text for JSON, binary for MessagePack.</summary>
+    public WebSocketMessageType LastMessageType { get; private set; }
 
     /// <summary>The next message of <paramref name="type"/>, skipping others (room state ticks, mostly).</summary>
     public async Task<JsonElement> ReceiveAsync(string type)
@@ -70,6 +85,14 @@ public sealed class TestClient(WebSocket socket) : IAsyncDisposable
             count += result.Count;
             if (result.EndOfMessage)
             {
+                LastMessageType = result.MessageType;
+#if (UseMessagePack)
+                if (binary)
+                {
+                    return JsonDocument.Parse(MessagePackSerializer.ConvertToJson(_buffer.AsSpan(0, count))).RootElement.Clone();
+                }
+
+#endif
                 return JsonDocument.Parse(_buffer.AsMemory(0, count)).RootElement.Clone();
             }
         }

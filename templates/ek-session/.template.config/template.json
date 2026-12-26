@@ -40,6 +40,92 @@
     }
   },
   "symbols": {
+    "transport": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "How clients connect. WebSocket always works (browsers, engines); 'udp' adds a LiteNetLib UDP listener beside it for native game clients that want lower latency.",
+      "choices": [
+        {
+          "choice": "websocket",
+          "description": "WebSocket only, over the same HTTP port."
+        },
+        {
+          "choice": "udp",
+          "description": "WebSocket plus a LiteNetLib UDP listener on its own port: reliable ordered messages for events, unreliable sequenced packets for state."
+        }
+      ],
+      "defaultValue": "websocket"
+    },
+    "codec": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "How messages are encoded on the wire. JSON always works; 'messagepack' adds a binary codec that clients pick with the ek-msgpack subprotocol.",
+      "choices": [
+        {
+          "choice": "json",
+          "description": "JSON text frames only."
+        },
+        {
+          "choice": "messagepack",
+          "description": "JSON plus MessagePack binary frames: the same message shapes, about a third smaller."
+        }
+      ],
+      "defaultValue": "json"
+    },
+    "auth": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Sign-in. 'token' makes every hello carry a JWT from your identity provider (or ek-api), checked against its signing keys; the name and user id come from the token.",
+      "choices": [
+        {
+          "choice": "none",
+          "description": "Anyone can connect and pick a name."
+        },
+        {
+          "choice": "token",
+          "description": "A JWT in the hello message, validated against an OpenID Connect authority or a shared signing key. A development endpoint issues test tokens."
+        }
+      ],
+      "defaultValue": "none"
+    },
+    "db": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "A database for what outlives a room: chat history and match results, written in the background so a room never waits on it.",
+      "choices": [
+        {
+          "choice": "none",
+          "description": "Nothing is stored; rooms live in memory only."
+        },
+        {
+          "choice": "postgres",
+          "description": "PostgreSQL with EF Core migrations: chat history replayed to people who join, and results of finished rounds."
+        }
+      ],
+      "defaultValue": "none"
+    },
+    "presence": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Who is online. 'redis' shares presence across server instances, so /presence and room lists show everyone when you run more than one.",
+      "choices": [
+        {
+          "choice": "none",
+          "description": "Presence for this server only, in memory."
+        },
+        {
+          "choice": "redis",
+          "description": "Presence in Redis with heartbeats and expiry, shared by every server instance."
+        }
+      ],
+      "defaultValue": "none"
+    },
+    "aspire": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Add a .NET Aspire AppHost that starts the server and the services it uses (PostgreSQL, Redis) for local development.",
+      "defaultValue": "false"
+    },
     "agents": {
       "type": "parameter",
       "datatype": "choice",
@@ -107,6 +193,144 @@
           {
             "condition": "(true)",
             "value": "none"
+          }
+        ]
+      }
+    },
+    "UseUdp": {
+      "type": "computed",
+      "value": "(transport == \"udp\")"
+    },
+    "TransportValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_TRANSPORT",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(transport == \"udp\")",
+            "value": "udp"
+          },
+          {
+            "condition": "(true)",
+            "value": "websocket"
+          }
+        ]
+      }
+    },
+    "UseMessagePack": {
+      "type": "computed",
+      "value": "(codec == \"messagepack\")"
+    },
+    "CodecValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_CODEC",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(codec == \"messagepack\")",
+            "value": "messagepack"
+          },
+          {
+            "condition": "(true)",
+            "value": "json"
+          }
+        ]
+      }
+    },
+    "UseTokenAuth": {
+      "type": "computed",
+      "value": "(auth == \"token\")"
+    },
+    "AuthValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_AUTH",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(auth == \"token\")",
+            "value": "token"
+          },
+          {
+            "condition": "(true)",
+            "value": "none"
+          }
+        ]
+      }
+    },
+    "UsePostgres": {
+      "type": "computed",
+      "value": "(db == \"postgres\")"
+    },
+    "DbValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_DB",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(db == \"postgres\")",
+            "value": "postgres"
+          },
+          {
+            "condition": "(true)",
+            "value": "none"
+          }
+        ]
+      }
+    },
+    "UseRedisPresence": {
+      "type": "computed",
+      "value": "(presence == \"redis\")"
+    },
+    "PresenceValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_PRESENCE",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(presence == \"redis\")",
+            "value": "redis"
+          },
+          {
+            "condition": "(true)",
+            "value": "none"
+          }
+        ]
+      }
+    },
+    "UseAspire": {
+      "type": "computed",
+      "value": "(aspire)"
+    },
+    "AspireValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_ASPIRE\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(UseAspire)",
+            "value": "true"
+          },
+          {
+            "condition": "(true)",
+            "value": "false"
           }
         ]
       }
@@ -248,6 +472,13 @@
   "sources": [
     {
       "modifiers": [
+        {
+          "condition": "(!UseMessagePack)",
+          "exclude": [
+            "src/MyProject.Server/Protocol/MessagePackMessageCodec.cs",
+            "tests/MyProject.Server.UnitTests/MessagePackCodecTests.cs"
+          ]
+        },
         {
           "condition": "(!UseAgents)",
           "exclude": [
