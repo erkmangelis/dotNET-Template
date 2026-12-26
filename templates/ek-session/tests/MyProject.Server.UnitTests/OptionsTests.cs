@@ -18,6 +18,15 @@ public sealed class OptionsTests
     }
 
     [Fact]
+    public void A_blank_origin_from_an_unset_variable_means_none()
+    {
+        var options = new ServerOptions { AllowedOrigins = ["", "  "] };
+
+        Assert.Empty(options.AllowedOrigins);
+        Assert.True(ServerOptions.AreValid(options));
+    }
+
+    [Fact]
     public void A_burst_below_the_rate_is_refused()
     {
         Assert.False(ServerOptions.AreValid(new ServerOptions { MessagesPerSecond = 30, MessageBurst = 10 }));
