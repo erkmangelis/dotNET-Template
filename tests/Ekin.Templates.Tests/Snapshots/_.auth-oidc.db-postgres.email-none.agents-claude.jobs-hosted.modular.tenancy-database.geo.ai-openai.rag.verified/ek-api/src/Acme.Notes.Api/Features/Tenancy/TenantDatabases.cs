@@ -152,7 +152,7 @@ internal sealed partial class TenantDatabases(
             {
                 await MigrateAsync(new TenantDatabase(name), cancellationToken);
             }
-            catch (DbException exception)
+            catch (Exception exception) when (IsDatabaseError(exception))
             {
                 LogMigrationFailed(logger, organizationId, exception);
             }
@@ -175,7 +175,7 @@ internal sealed partial class TenantDatabases(
                 var pending = await db.Database.GetPendingMigrationsAsync(cancellationToken);
                 statuses.Add(new TenantDatabaseStatus(organizationId, name, applied.Count(), [.. pending], null));
             }
-            catch (DbException exception)
+            catch (Exception exception) when (IsDatabaseError(exception))
             {
                 LogUnreachable(logger, organizationId, exception);
                 statuses.Add(new TenantDatabaseStatus(organizationId, name, 0, [], "The database could not be reached. See the logs."));
@@ -276,6 +276,10 @@ internal sealed partial class TenantDatabases(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Could not migrate the database of organization {OrganizationId}")]
     private static partial void LogMigrationFailed(ILogger logger, Guid organizationId, Exception exception);
+
+    // SQL Server's provider wraps a failed connection (a database that was just dropped, say) in an
+    // InvalidOperationException that suggests retries, so look one level in as well.
+    private static bool IsDatabaseError(Exception exception) => exception is DbException || exception.InnerException is DbException;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Skipped database {Database}: it was dropped while the work ran")]
     private static partial void LogSkippedGone(ILogger logger, string database, Exception exception);
