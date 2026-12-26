@@ -37,7 +37,7 @@ because later releases reuse every idea in it.
 ## 1. Delivering it as a `dotnet new` template
 
 **The choice.** The template ships as a NuGet package (`Ekin.Templates.0.1.0.nupkg`) that
-`dotnet new install` understands. You generate a project with `dotnet new ek-api -n RideSense`.
+`dotnet new install` understands. You generate a project with `dotnet new ek-api -n MyService`.
 
 **Why.** There are three common ways to start projects from a shared base:
 
