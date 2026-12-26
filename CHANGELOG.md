@@ -44,6 +44,9 @@ than one template. The learning doc is [docs/learning/r14a-session-server.md](do
 - The NuGet packages (`Ekin.Templates` and the `Ekin` tool) link to the project website,
   [getekin.dev](https://getekin.dev), as their project URL, and show the Ekin logo as their icon
   (`assets/icon.png`, rendered from `assets/icon.svg`). The source link still points at GitHub.
+- The README links are full GitHub addresses: nuget.org shows the README on the package page,
+  where relative links led nowhere. The `Ekin.Templates` description and tags name both
+  templates, and the tool's README installs from nuget.org and shows `--template session`.
 
 ## [1.1.0] - 2026-12-24
 
