@@ -84,7 +84,7 @@ jobs:
           path: artifacts
       - name: Install ffmpeg
         # The media tests make their clips with ffmpeg, and the compose check converts one.
-        if: matrix.media == true
+        if: matrix.media == 'true'
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - name: Generate, build, test and run in docker compose
         run: >
