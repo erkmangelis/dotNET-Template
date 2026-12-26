@@ -18,6 +18,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
+#if (UseUdp)
+EXPOSE 5091/udp
+#endif
 COPY --from=build /app/publish .
 # The Development test page is not served in Production; leave it out of the image.
 RUN rm -rf wwwroot

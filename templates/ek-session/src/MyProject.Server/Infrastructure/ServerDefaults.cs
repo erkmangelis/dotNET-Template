@@ -78,6 +78,14 @@ internal static class ServerDefaults
         services.AddSingleton<IRoomGameFactory, DotsGameFactory>();
         services.AddSingleton<DrainState>();
         services.AddHostedService<SessionReaper>();
+#if (UseUdp)
+        services.AddOptions<UdpOptions>()
+            .BindConfiguration(UdpOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<UdpTransport>();
+        services.AddHostedService(provider => provider.GetRequiredService<UdpTransport>());
+#endif
         services.AddHostedService<GracefulShutdown>();
 
         return builder;

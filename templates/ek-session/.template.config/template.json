@@ -503,6 +503,14 @@
           ]
         },
         {
+          "condition": "(!UseUdp)",
+          "exclude": [
+            "src/MyProject.Server/Transport/Udp/**",
+            "tests/MyProject.Server.IntegrationTests/UdpTests.cs",
+            "tests/MyProject.Server.IntegrationTests/UdpTestClient.cs"
+          ]
+        },
+        {
           "condition": "(!UseAgents)",
           "exclude": [
             "AGENTS.md",

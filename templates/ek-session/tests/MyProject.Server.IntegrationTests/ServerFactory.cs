@@ -115,6 +115,10 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
 #if (UsePostgres)
         builder.UseSetting("ConnectionStrings:Database", _database.GetConnectionString());
 #endif
+#if (UseUdp)
+        // A free port for each test server, so parallel runs and derived servers never clash.
+        builder.UseSetting("Udp:Port", "0");
+#endif
 #if (UseRedisPresence)
         builder.UseSetting("ConnectionStrings:Presence", _presence.GetConnectionString());
         builder.UseSetting("Presence:HeartbeatSeconds", "1");

@@ -12,3 +12,6 @@ global using MyProject.Server.Rooms;
 global using MyProject.Server.Rooms.Dots;
 global using MyProject.Server.Sessions;
 global using MyProject.Server.Transport;
+#if (UseUdp)
+global using MyProject.Server.Transport.Udp;
+#endif
