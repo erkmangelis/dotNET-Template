@@ -17,6 +17,7 @@ internal sealed partial class UdpTransport : BackgroundService
     // The codec a client asked for, from its connection request until LiteNetLib reports it connected.
     private readonly ConcurrentDictionary<string, IMessageCodec> _accepting = new(StringComparer.Ordinal);
     private readonly NetManager _manager;
+    private readonly Lock _stopLock = new();
     private readonly IOptions<UdpOptions> _options;
     private readonly IOptions<ServerOptions> _server;
     private readonly MessageCodecs _codecs;
@@ -91,7 +92,7 @@ internal sealed partial class UdpTransport : BackgroundService
     {
         await base.StopAsync(cancellationToken);
         // Sessions were told to come back (server-closing) while draining; this sends the disconnects.
-        _manager.Stop(sendDisconnectMessages: true);
+        StopManager(sendDisconnectMessages: true);
     }
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
@@ -102,8 +103,18 @@ internal sealed partial class UdpTransport : BackgroundService
 
     public override void Dispose()
     {
-        _manager.Stop();
+        StopManager(sendDisconnectMessages: false);
         base.Dispose();
+    }
+
+    // NetManager.Stop is not safe to call from two threads at once (both pass its running check, and the
+    // second joins a thread the first already cleared), and a stop can overlap disposal.
+    private void StopManager(bool sendDisconnectMessages)
+    {
+        lock (_stopLock)
+        {
+            _manager.Stop(sendDisconnectMessages);
+        }
     }
 
     private void OnConnectionRequest(ConnectionRequest request)

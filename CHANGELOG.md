@@ -48,6 +48,9 @@ generated without the new options is the 1.2.0 server. The learning doc is
 
 ### Fixed
 
+- With `--transport udp`, a stop that overlapped disposal could crash in LiteNetLib's `Stop` (two
+  threads past its running check); the transport now stops once. With `--presence redis`, a second
+  stop no longer touches a closed connection.
 - `ek-session` in compose no longer fails to start when `ALLOWED_ORIGIN` is empty: blank entries
   in `Server:AllowedOrigins` are ignored.
 
