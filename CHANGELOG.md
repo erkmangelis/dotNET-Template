@@ -4,11 +4,49 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+A second template: `ek-session`, a real-time session server, and an `ek` that knows there is more
+than one template. The learning doc is [docs/learning/r14a-session-server.md](docs/learning/r14a-session-server.md).
+
+### Added
+
+- The `ek-session` template (identity `Ekin.Templates.Session`, in the same `Ekin.Templates`
+  package): an ASP.NET Core server whose clients hold a WebSocket open at `/ws`. A versioned `hello`
+  handshake starts a session; a 128-bit resume token brings it back after a dropped connection,
+  with the reliable messages it missed (or fresh room state when too many were missed). Rooms are
+  actors on a bounded channel, each running its `IRoomGame` on a fixed tick (`Rooms:TickRate`, 20)
+  on `TimeProvider`, skipping late ticks instead of queueing them. Every connection has one bounded
+  send queue and one writer, and a client whose queue fills is closed (4002), never waited for.
+  Limits on message size, messages per second (token bucket), connections per IP, sessions, rooms
+  and members; an origin allowlist against cross-site WebSocket hijacking; graceful draining
+  (`server-closing`, 1012, 503 and a failing `/health/ready` while stopping); OpenTelemetry metrics
+  on the `<Project>.Server` meter; a dots sample game and a Development-only browser test page; a
+  k6 WebSocket load test; unit and WebSocket integration tests; a Dockerfile and compose with the
+  Cloudflare Tunnel profile; docs (`protocol.md`, `rooms.md`, `deployment.md`, `load-testing.md`);
+  and `--agents` with recipes for a new room game and a new protocol message.
+- `ek new --template <template>` (`-t`; `api`, `session`, a short name or an identity), asked
+  interactively when nothing else is given. `ek templates` lists them. `ek list`, `ek schema` and
+  `ek matrix` take `--template`. `ek new --spec`, `ek check` and `ek update` use the template the
+  spec or `template-origin.json` names; with none it is `ek-api`, as before.
+- `catalog/templates.json` lists the templates; `catalog/session/` holds `ek-session`'s options and
+  presets (`minimal`, `assisted`); `schemas/ek-session-spec.schema.json` its spec schema.
+- `ek matrix` adds a row for any option value no preset or pairwise row covers, so a template with
+  a single option still tests every value. The `ek-api` matrix is unchanged.
+- CI: a `session-acceptance` job runs `scripts/acceptance-session.sh` for every row of
+  `ek matrix --template session`: build, format, tests, vulnerable packages, style and analyzer
+  rules, gitleaks, and in docker compose a real WebSocket session with a resume, the k6 load test,
+  and a stop that must tell connected clients to come back. Snapshot tests pin `ek-session`'s output
+  for every `--agents` value.
+
 ### Changed
 
 - The NuGet packages (`Ekin.Templates` and the `Ekin` tool) link to the project website,
   [getekin.dev](https://getekin.dev), as their project URL, and show the Ekin logo as their icon
   (`assets/icon.png`, rendered from `assets/icon.svg`). The source link still points at GitHub.
+- The README links are full GitHub addresses: nuget.org shows the README on the package page,
+  where relative links led nowhere. The `Ekin.Templates` description and tags name both
+  templates, and the tool's README installs from nuget.org and shows `--template session`.
 
 ## [1.1.0] - 2026-12-24
 

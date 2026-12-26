@@ -1,5 +1,7 @@
 # Modules: one page per option
 
+This page covers `ek-api`. The `ek-session` template's guides are [at the end](#ek-session).
+
 Each option of `ek-api` comes with a guide inside the generated project, under `docs/`. This page
 lists them so you can read a guide before you choose the option. The links open the template's copy,
 which still has the template's conditional markers (`<!--#if ... -->`) and the placeholder name
@@ -61,3 +63,20 @@ has the full option table with values and defaults.
 | `claude` | `shared`, plus `CLAUDE.md` importing `AGENTS.md`. Claude Code reads the nested AGENTS.md files itself. |
 | `copilot` | `shared`, plus `.github/copilot-instructions.md` and `.github/instructions/*.instructions.md`, one per scoped AGENTS.md, for the Copilot features that do not read AGENTS.md. A test keeps each copy identical to its AGENTS.md. |
 | `all` | Every adapter above. |
+
+## ek-session
+
+Every `ek-session` project has these guides under `docs/`. The links open the template's copy.
+
+| Guide | What it covers |
+| --- | --- |
+| [protocol.md](../templates/ek-session/docs/protocol.md) | The messages, the versioned handshake, resuming after a drop, errors, close codes, origins |
+| [rooms.md](../templates/ek-session/docs/rooms.md) | How a room runs (actor, tick), writing your own room logic, limits |
+| [deployment.md](../templates/ek-session/docs/deployment.md) | Settings, TLS and proxies, restarts and draining, more than one server |
+| [load-testing.md](../templates/ek-session/docs/load-testing.md) | The k6 WebSocket load test and what its numbers mean |
+| [analyzers.md](../templates/ek-session/docs/analyzers.md) | The project's own analyzer rules, EK0001 to EK0003 |
+| [security-scanning.md](../templates/ek-session/docs/security-scanning.md) | CodeQL, gitleaks and the vulnerable package check |
+
+`--agents` works as for `ek-api`: `shared` gives `AGENTS.md`, `tests/AGENTS.md`, the recipes
+`.ai/workflows/add-room-game.md`, `add-message.md` and `review-change.md`, and `AgentGuidanceTests`;
+`claude` and `copilot` add their adapters.

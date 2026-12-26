@@ -1,0 +1,291 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "erkmangelis",
+  "classifications": [
+    "Web",
+    "Real-time",
+    "Game",
+    "Service"
+  ],
+  "identity": "Ekin.Templates.Session",
+  "groupIdentity": "Ekin.Templates.Session",
+  "name": "Real-time session server (Ekin)",
+  "description": "A real-time session server on .NET 10: WebSocket sessions with a versioned handshake and resume after drops, rooms that run on a fixed tick, reliable and droppable messages, per-client rate limits and send queues, origin checks, graceful draining, OpenTelemetry metrics, a k6 load test, a browser test client, containers and AI agent guidance. For multiplayer games, virtual offices, shared whiteboards and live quizzes.",
+  "shortName": "ek-session",
+  "sourceName": "MyProject",
+  "guids": [
+    "549e70e9-7f53-4444-a4be-9713021452c2"
+  ],
+  "preferNameDirectory": true,
+  "defaultName": "MyServer",
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "forms": {
+    "slug": {
+      "identifier": "chain",
+      "steps": [
+        "slugLowerCase",
+        "slugReplace"
+      ]
+    },
+    "slugLowerCase": {
+      "identifier": "lowerCaseInvariant"
+    },
+    "slugReplace": {
+      "identifier": "replace",
+      "pattern": "[^a-z0-9]+",
+      "replacement": "-"
+    }
+  },
+  "symbols": {
+    "agents": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Guidance files for AI coding agents: AGENTS.md files, workflow recipes and task handoffs, plus optional assistant adapters.",
+      "choices": [
+        {
+          "choice": "none",
+          "description": "No agent guidance files."
+        },
+        {
+          "choice": "shared",
+          "description": "AGENTS.md, read by most coding agents."
+        },
+        {
+          "choice": "claude",
+          "description": "AGENTS.md plus a CLAUDE.md that imports it."
+        },
+        {
+          "choice": "copilot",
+          "description": "AGENTS.md plus GitHub Copilot instructions (.github/copilot-instructions.md and path-specific instructions)."
+        },
+        {
+          "choice": "all",
+          "description": "AGENTS.md plus every supported adapter: CLAUDE.md and the GitHub Copilot instructions."
+        }
+      ],
+      "defaultValue": "shared"
+    },
+    "UseAgents": {
+      "type": "computed",
+      "value": "(agents != \"none\")"
+    },
+    "UseClaude": {
+      "type": "computed",
+      "value": "(agents == \"claude\" || agents == \"all\")"
+    },
+    "UseCopilot": {
+      "type": "computed",
+      "value": "(agents == \"copilot\" || agents == \"all\")"
+    },
+    "AgentsValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_AGENTS",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(agents == \"claude\")",
+            "value": "claude"
+          },
+          {
+            "condition": "(agents == \"copilot\")",
+            "value": "copilot"
+          },
+          {
+            "condition": "(agents == \"all\")",
+            "value": "all"
+          },
+          {
+            "condition": "(agents == \"shared\")",
+            "value": "shared"
+          },
+          {
+            "condition": "(true)",
+            "value": "none"
+          }
+        ]
+      }
+    },
+    "TemplateVersion": {
+      "type": "generated",
+      "generator": "constant",
+      "replaces": "EK_TEMPLATE_VERSION",
+      "parameters": {
+        "value": "1.2.0"
+      }
+    },
+    "AppSlug": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "slug",
+      "replaces": "ek-app-slug",
+      "description": "The project name made safe for Docker Compose project and image names."
+    }
+  },
+  "SpecialCustomOperations": {
+    "**/Dockerfile": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [
+              "#if"
+            ],
+            "else": [
+              "#else"
+            ],
+            "elseif": [
+              "#elseif"
+            ],
+            "endif": [
+              "#endif"
+            ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
+    "**/.env.example": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [
+              "#if"
+            ],
+            "else": [
+              "#else"
+            ],
+            "elseif": [
+              "#elseif"
+            ],
+            "endif": [
+              "#endif"
+            ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
+    "**/.editorconfig": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [
+              "#if"
+            ],
+            "else": [
+              "#else"
+            ],
+            "elseif": [
+              "#elseif"
+            ],
+            "endif": [
+              "#endif"
+            ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
+    "**/.gitleaks.toml": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [
+              "#if"
+            ],
+            "else": [
+              "#else"
+            ],
+            "elseif": [
+              "#elseif",
+              "#elif"
+            ],
+            "endif": [
+              "#endif"
+            ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
+    "**/.dockerignore": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [
+              "#if"
+            ],
+            "else": [
+              "#else"
+            ],
+            "elseif": [
+              "#elseif"
+            ],
+            "endif": [
+              "#endif"
+            ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!UseAgents)",
+          "exclude": [
+            "AGENTS.md",
+            "tests/AGENTS.md",
+            ".ai/**",
+            "tests/MyProject.Server.UnitTests/AgentGuidanceTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseCopilot)",
+          "exclude": [
+            ".github/copilot-instructions.md",
+            ".github/instructions/**"
+          ]
+        },
+        {
+          "condition": "(!UseClaude)",
+          "exclude": [
+            "CLAUDE.md"
+          ]
+        },
+        {
+          "exclude": [
+            ".template.config/**",
+            "**/bin/**",
+            "**/obj/**",
+            "**/TestResults/**",
+            "**/*.user",
+            ".env"
+          ]
+        }
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    {
+      "path": "src/MyProject.Server/MyProject.Server.csproj"
+    }
+  ]
+}

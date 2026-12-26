@@ -1,0 +1,127 @@
+# Protocol
+
+Clients talk to the server over one WebSocket at `/ws`. Every message is a JSON object in a text
+frame, with a `type` field that says what it is. This page is the contract for client authors: a
+browser, a game engine (Godot, Unity, Unreal), a mobile app or another server.
+
+## Connecting
+
+1. Open `ws://host/ws` (or `wss://` behind TLS). A browser's `Origin` must be allowed; see
+   [Origins](#origins). Clients that send no `Origin` (engines, apps, servers) always pass.
+2. Send `hello` within `Server:HandshakeTimeoutSeconds` (10). Anything else first closes the
+   connection with 1008.
+3. The server answers `welcome` with your session id and a resume token. Keep the token; it is how
+   you come back after a drop.
+
+```json
+{"type":"hello","versions":[1],"name":"Ana"}
+{"type":"welcome","version":1,"sessionId":"s_ckU0LX1F","token":"your-resume-token","resumed":false,"resumeSeconds":30,"rooms":[]}
+```
+
+`versions` lists every protocol version the client speaks; the server picks the highest one it also
+speaks and says which in `welcome.version`. A client that speaks none of the server's versions gets
+an `unsupported-version` error. This is how the protocol changes without breaking old clients.
+
+## Messages from clients
+
+| type | fields | what it does |
+| --- | --- | --- |
+| `hello` | `versions`, `name`?, `resume`? | Starts or resumes a session. First message only. |
+| `join` | `room` | Joins a room (1 to 32 of `a-z`, `0-9`, `-`, not starting or ending with `-`). |
+| `leave` | `room` | Leaves a room. |
+| `input` | `room`, `data` | Input for the room's game; `data` is whatever the game expects. |
+| `chat` | `room`, `text` | Sends text to everyone in the room. |
+| `ping` | | Answered with `pong`. WebSocket pings already keep the connection alive. |
+
+Every client message may carry an `id` (a number). An error caused by that message has it in
+`replyTo`, so a client can tell which request failed. Unknown fields are refused, so a typo is an
+error, not a silently ignored field.
+
+## Messages from the server
+
+| type | fields | when |
+| --- | --- | --- |
+| `welcome` | `version`, `sessionId`, `token`, `resumed`, `resumeSeconds`, `rooms` | After `hello`. |
+| `joined` | `room`, `members`, `state`? | You joined a room. `state` is the game's full snapshot. |
+| `left` | `room` | You left a room. |
+| `member-joined` | `room`, `member` | Someone else joined. |
+| `member-left` | `room`, `memberId` | Someone else left, or their session ended. |
+| `state` | `room`, `tick`, `data` | The room's game state, sent on ticks when something changed. |
+| `chat` | `room`, `from`, `text` | Chat in a room, yours included. |
+| `pong` | | Answer to `ping`. |
+| `error` | `code`, `message`, `replyTo`? | A message was refused. See [Errors](#errors). |
+| `server-closing` | `retryAfterSeconds` | The server is stopping. Reconnect after that long. |
+
+### Reliable and droppable messages
+
+Membership changes and chat are **reliable**: each has a `seq`, counting up from 1 per session, and
+the server keeps the last `Server:ReplayBufferLength` (256) of them. `state` is **droppable**: it has
+no `seq`, and when a client falls behind the next one replaces it. The server never waits for a slow
+client: if its send queue (`Server:SendQueueLength`) fills, it is closed with 4002 and can resume.
+
+## Resuming after a drop
+
+Mobile networks drop, laptops sleep, Wi-Fi changes. A session outlives its connection for
+`Server:ResumeSeconds` (30). To resume, reconnect and send the token and the last `seq` you saw:
+
+```json
+{"type":"hello","versions":[1],"resume":{"token":"your-resume-token","lastSeq":41}}
+```
+
+The `welcome` says `"resumed": true` and lists your rooms; then the reliable messages after 41 follow
+in order. If some of them are no longer kept, you get a fresh `joined` for each room instead, with
+the full state. An unknown or expired token starts a new session (`"resumed": false`).
+
+A client that is done closes with code 1000: its session ends at once and its rooms see it leave.
+Any other close keeps the session for a resume. A connection that resumes a session closes the
+session's old connection with 4001.
+
+## Errors
+
+| code | meaning |
+| --- | --- |
+| `bad-message` | Not valid JSON, an unknown `type`, a missing or unknown field. The connection closes (1007). |
+| `handshake-first` | The first message was not `hello`. Closes (1008). |
+| `unsupported-version` | No protocol version in common. Closes (1008). |
+| `invalid-name` | A name over 32 characters or with control characters. Closes (1008). |
+| `server-full` | `Server:MaxSessions` reached. Closes (1013); try later. |
+| `rate-limited` | Over `Server:MessagesPerSecond`. Messages are dropped; sent at most once a second. |
+| `invalid-room` | A room name that breaks the rules above. |
+| `room-full` | The room has `Rooms:Capacity` members. |
+| `too-many-rooms` | The session is in `Server:MaxRoomsPerSession` rooms already. |
+| `not-in-room` | `leave`, `input` or `chat` for a room you are not in. |
+| `bad-input` | The game refused the `input` data. |
+| `invalid-text` | Empty chat, over `Rooms:MaxChatLength`, or with control characters. |
+| `busy` | The room's inbox is full. Send less, or try again shortly. |
+
+## Close codes
+
+| code | meaning |
+| --- | --- |
+| 1000 | Normal close. |
+| 1003 | A binary frame; send text. |
+| 1007 | A message that is not the protocol. |
+| 1008 | Handshake broken: no `hello`, unsupported version or bad name. |
+| 1009 | A message over `Server:MaxMessageBytes` (4096). |
+| 1012 | The server is restarting; resume after `retryAfterSeconds`. |
+| 1013 | The server is full; try again later. |
+| 4001 | The session was resumed on another connection. |
+| 4002 | Too slow: the send queue filled up. Resume. |
+| 4003 | No `hello` in time. |
+
+Reconnect after 1006 (dropped), 1012, 1013 and 4002 with a growing delay (1 s, 2 s, 4 s, up to 10 s)
+and your resume token. Do not reconnect after 1008, 4001 or a 1000 you sent.
+
+## Origins
+
+Browsers send an `Origin` header, and any web site can open a WebSocket to any server with your
+users' browser. So a browser's origin must be listed in `Server:AllowedOrigins`. With an empty list,
+any browser may connect in Development and none in Production. Clients without an `Origin` (game
+engines, apps, servers) always pass; they are not a browser acting for someone else.
+
+## Clients
+
+The Development test page (`src/MyProject.Server/wwwroot/client.js`) is a complete small client:
+handshake, resume with back-off, rooms, chat and drawing state. Engine clients follow the same
+steps: Godot has `WebSocketPeer`, Unity `System.Net.WebSockets.ClientWebSocket` (or a WebSocket
+package for WebGL builds), and both read and write JSON with their built-in parsers.

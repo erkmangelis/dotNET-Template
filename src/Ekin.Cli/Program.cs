@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Ekin.Cli;
 
-var catalog = Catalog.Embedded;
+var catalogs = Catalogs.Embedded;
 using var cancellation = new CancellationTokenSource();
 Console.CancelKeyPress += (_, eventArgs) =>
 {
@@ -11,13 +11,15 @@ Console.CancelKeyPress += (_, eventArgs) =>
 
 try
 {
+    var (catalog, templateNamed) = CommandLine.PickTemplate(args, catalogs);
     var arguments = CommandLine.Parse(args, catalog);
     return arguments.Command switch
     {
-        "new" => await Commands.NewAsync(catalog, arguments, cancellation.Token),
+        "new" => await Commands.NewAsync(catalogs, catalog, templateNamed, arguments, cancellation.Token),
         "update" => await Commands.UpdateAsync(catalog, arguments, cancellation.Token),
         "check" => Commands.Check(catalog, arguments),
-        "list" => Commands.List(catalog),
+        "list" => Commands.List(catalogs, catalog, templateNamed),
+        "templates" => Commands.Templates(catalogs),
         "schema" => Commands.Schema(catalog),
         "matrix" => Commands.Matrix(catalog, arguments),
         "version" => Commands.Version(),
@@ -43,7 +45,7 @@ catch (OperationCanceledException)
 
 internal static class Commands
 {
-    public static async Task<int> NewAsync(Catalog catalog, CommandLine arguments, CancellationToken cancellationToken)
+    public static async Task<int> NewAsync(Catalogs catalogs, Catalog catalog, bool templateNamed, CommandLine arguments, CancellationToken cancellationToken)
     {
         var spec = arguments.Value("spec") is { } specPath ? ProjectSpec.Read(specPath) : new ProjectSpec();
         var name = arguments.Positional.ElementAtOrDefault(0) ?? spec.Name;
@@ -55,6 +57,11 @@ internal static class Commands
         }
 
         var interactive = !arguments.Flag("yes") && !Console.IsInputRedirected;
+        if (interactive && !templateNamed && arguments.TemplateOptions.Count == 0 && arguments.Value("preset") is null)
+        {
+            catalog = Prompter.AskTemplate(catalogs);
+        }
+
         if (interactive)
         {
             (name, preset) = Prompter.Ask(catalog, name, preset, options, arguments.TemplateOptions.Count > 0 || arguments.Value("spec") is not null);
@@ -187,8 +194,27 @@ internal static class Commands
         return 0;
     }
 
-    public static int List(Catalog catalog)
+    public static int Templates(Catalogs catalogs)
     {
+        foreach (var entry in catalogs.Templates)
+        {
+            var template = entry.Catalog.Template;
+            Console.WriteLine($"  {template.ShortName,-12} {entry.Summary}");
+            Console.WriteLine($"  {"",-12} ek new <name> --template {entry.Alias}{(ReferenceEquals(entry.Catalog, catalogs.Default) ? " (the default)" : "")}");
+        }
+
+        return 0;
+    }
+
+    public static int List(Catalogs catalogs, Catalog catalog, bool templateNamed)
+    {
+        if (!templateNamed)
+        {
+            Console.WriteLine("Templates (pick one with --template; see 'ek templates'):");
+            Templates(catalogs);
+            Console.WriteLine();
+        }
+
         Console.WriteLine($"Template {catalog.Template.ShortName} ({catalog.Template.Identity}) {TemplatePackages.ToolVersion}");
         Console.WriteLine();
         Console.WriteLine("Options:");
@@ -202,7 +228,7 @@ internal static class Commands
         }
 
         Console.WriteLine();
-        Console.WriteLine("Rules:");
+        Console.WriteLine(catalog.Rules.Count > 0 ? "Rules:" : "Rules: none; every combination is supported.");
         foreach (var rule in catalog.Rules)
         {
             Console.WriteLine($"  {rule.Id}: {rule.Reason}");
@@ -255,20 +281,25 @@ internal static class Commands
         Console.WriteLine($"""
             ek {TemplatePackages.ToolVersion}: generate and update projects from the Ekin .NET templates.
 
-            ek new [<name>] [--preset <preset>] [--spec <file>] [--<option> <value>]... [-o <dir>]
-                   [--save-spec <file>] [--package <nupkg>] [--dry-run] [-y]
+            ek new [<name>] [-t <template>] [--preset <preset>] [--spec <file>] [--<option> <value>]...
+                   [-o <dir>] [--save-spec <file>] [--package <nupkg>] [--dry-run] [-y]
                 Asks for anything not given (unless -y or input is redirected), checks the
                 combination against the rules, and runs dotnet new. --dry-run prints the spec
-                and the equivalent dotnet new command instead.
+                and the equivalent dotnet new command instead. The template is ek-api unless
+                --template (or a spec) names another; asked when nothing else is given.
             ek update [<project dir>] [--to <version|nupkg>] [--from <version|nupkg>] [--source <dir>]
                       [--dry-run] [--allow-dirty]
                 Three-way merges the template's changes since the project's version (from its
                 template-origin.json) into the project. Conflicts get markers; nothing you changed
-                is overwritten. Needs a clean git working tree.
+                is overwritten. Needs a clean git working tree. The project's template comes
+                from its template-origin.json.
             ek check <spec> [--<option> <value>]...   Validates a spec and prints the resolved options.
-            ek list                                   Options, rules and presets.
-            ek schema                                 The JSON Schema of a spec.
-            ek matrix [--github]                      The CI acceptance matrix (presets plus pairwise).
+            ek templates                              The templates: ek-api, ek-session.
+            ek list [-t <template>]                   Options, rules and presets of a template.
+            ek schema [-t <template>]                 The JSON Schema of a template's spec.
+            ek matrix [-t <template>] [--github]      The CI acceptance matrix (presets plus pairwise).
+
+            <template> is a short name (ek-session) or its alias (session).
             ek version
             """);
         return 0;

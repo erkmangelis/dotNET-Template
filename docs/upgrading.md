@@ -1,6 +1,6 @@
 # Upgrading a generated project
 
-A project made from `ek-api` records its template version and options in `template-origin.json`.
+A project made from `ek-api` or `ek-session` records its template version and options in `template-origin.json`.
 `ek update` uses that to bring in a newer template's changes while keeping yours. This guide covers
 how to run an update and what to check after each version.
 
@@ -43,6 +43,7 @@ Only changes that may need something from you are listed. Everything else is in
 
 | Version | Check |
 | --- | --- |
+| 1.2.0 | No action for `ek-api` projects. `ek` now also generates `ek-session` projects (`ek new --template session`). |
 | 1.1.0 | With `--auth identity` or `external`: outside Development the app needs `DataProtection__Certificate` (from `bash scripts/dataprotection-certificate.sh`) or it refuses to start; `DataProtection__AllowUnencryptedKeys=true` is the opt-out. The `AccountSecurity` migration adds `UserSessions`. Clients should answer 403 `reauthentication_required` by calling `POST /v1/auth/reauthenticate`. The API now calls `api.pwnedpasswords.com` when a password is set (`BreachedPasswords__Enabled=false` turns it off). |
 | 1.0.0 | No action. |
 | 0.18.0 | `--agents` gains `copilot` and `all`. With any value but `none`, the project gets scoped `AGENTS.md` files, `.ai/workflows/` and an `AgentGuidanceTests` unit test that fails when the guidance names a file that does not exist. If you moved folders, fix the paths the test reports. |

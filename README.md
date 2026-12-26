@@ -9,12 +9,18 @@ them and keeps those projects up to date. *Ekin* is Turkish for "a sown field", 
 "sow!": the template is the seed you plant with `ek new`, and `ek update` tends the field each
 season.
 
-There is one template today: **`ek-api`**, a hardened ASP.NET Core HTTP API that fixes the
-security, testing and secrets gaps that come up again and again in project reviews.
+There are two templates:
+
+- **`ek-api`**, a hardened ASP.NET Core HTTP API that fixes the security, testing and secrets gaps
+  that come up again and again in project reviews.
+- **`ek-session`**, a real-time session server: clients hold a WebSocket open, start a session they
+  can resume after a dropped connection, and join rooms whose logic runs on a fixed tick. For
+  multiplayer games, virtual offices, shared whiteboards and live quizzes.
 
 ```bash
 dotnet new install Ekin.Templates
-dotnet new ek-api -n RideSense --auth identity --db postgres --agents claude
+dotnet new ek-api -n Acme.Notes --auth identity --db postgres --agents claude
+dotnet new ek-session -n Acme.Arena
 ```
 
 Or click **Use this template** on [ekin-api-template](https://github.com/erkmangelis/ekin-api-template):
@@ -25,25 +31,26 @@ Or with the tool, which asks what you need, offers presets and rejects unsupport
 
 ```bash
 dotnet tool install --global Ekin
-ek new RideSense --preset saas-api
+ek new Acme.Notes --preset saas-api
+ek new Acme.Arena --template session
 ek update        # later, inside the project: merge a newer template version's changes
 ```
 
 Before 0.17 the packages were called `Erkmangelis.Templates` and `Erkmangelis.Ek`. Projects made
 with them update across the rename with `ek update`; see
-[Moving from the Erkmangelis packages](docs/cli.md#moving-from-the-erkmangelis-packages).
+[Moving from the Erkmangelis packages](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/cli.md#moving-from-the-erkmangelis-packages).
 
-New here? Follow [docs/getting-started.md](docs/getting-started.md). The tool: [docs/cli.md](docs/cli.md).
+New here? Follow [docs/getting-started.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/getting-started.md). The tool: [docs/cli.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/cli.md).
 
 | To | Read |
 | --- | --- |
-| See every feature and where it lives | [docs/catalogue.md](docs/catalogue.md) |
-| Find the guide for an option | [docs/modules.md](docs/modules.md) |
-| Update a generated project | [docs/upgrading.md](docs/upgrading.md) |
-| Bring an existing project up to the baseline | [docs/adoption.md](docs/adoption.md) |
-| Understand a design decision | [docs/decisions](docs/decisions/README.md) |
-| Learn why it is built this way, release by release | [docs/learning](docs/learning/README.md) |
-| Work on Ekin itself | [docs/conventions.md](docs/conventions.md) |
+| See every feature and where it lives | [docs/catalogue.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/catalogue.md) |
+| Find the guide for an option | [docs/modules.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/modules.md) |
+| Update a generated project | [docs/upgrading.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/upgrading.md) |
+| Bring an existing project up to the baseline | [docs/adoption.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/adoption.md) |
+| Understand a design decision | [docs/decisions](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/decisions/README.md) |
+| Learn why it is built this way, release by release | [docs/learning](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/learning/README.md) |
+| Work on Ekin itself | [docs/conventions.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/conventions.md) |
 
 ## Options
 
@@ -84,16 +91,16 @@ database, so with `--db none` they generate the PostgreSQL output, as do `--full
 when `--auth` is `none`; `--worker` means `--jobs hangfire`; `--tenancy database` means `--messaging none`; `--billing` means `--tenancy shared` when `--tenancy` is `none`; `--graphql` needs a database (PostgreSQL when `--db` is `none`); `--iac hetzner` means `--helm` and `--db postgres`, and `--helm` doesn't go with `--db sqlite`. Every project gets outbound HTTP clients with
 timeouts, retries, a circuit breaker and a host allowlist (Microsoft.Extensions.Http.Resilience), and the template's own
 Roslyn analyzers (EK0001 time from `TimeProvider`, EK0002 no blocking on tasks, EK0003 no `async void`). These rules live in
-[catalog/modules.json](catalog/modules.json): `ek` applies them and rejects a combination that
+[catalog/modules.json](https://github.com/erkmangelis/dotNET-Template/blob/main/catalog/modules.json): `ek` applies them and rejects a combination that
 breaks one, with the reason. Presets (`minimal`, `saas-api`, `api-worker` alias `ek-worker`,
-`sso-api`, `single-box`, `realtime`, `service`, `telemetry`, `assistant`) live in [catalog/presets.json](catalog/presets.json).
+`sso-api`, `single-box`, `realtime`, `service`, `telemetry`, `assistant`) live in [catalog/presets.json](https://github.com/erkmangelis/dotNET-Template/blob/main/catalog/presets.json).
 
 ## Supported means tested
 
 Every combination the catalog's rules accept is supported, and CI tests a set chosen from the
 catalog by `ek matrix`: every preset, plus combinations that cover every pair of option values that
 can occur together (43 in all, instead of the tens of millions of possible combinations). For each, CI runs
-the acceptance test ([scripts/acceptance.sh](scripts/acceptance.sh)):
+the acceptance test ([scripts/acceptance.sh](https://github.com/erkmangelis/dotNET-Template/blob/main/scripts/acceptance.sh)):
 
 1. generates the project outside the source tree from the packed `.nupkg`,
 2. checks that no template markers and nothing from unselected options are left behind,
@@ -112,6 +119,12 @@ the acceptance test ([scripts/acceptance.sh](scripts/acceptance.sh)):
 
 It also fails on any package with a known vulnerability.
 
+`ek-session` has its own matrix (`ek matrix --template session`: both presets and every `--agents`
+value) and acceptance test ([scripts/acceptance-session.sh](https://github.com/erkmangelis/dotNET-Template/blob/main/scripts/acceptance-session.sh)): the same
+build, format, test, style and analyzer checks, then in docker compose a real WebSocket session
+(hello, join, chat, resume after a drop), the k6 WebSocket load test, and a stop that must tell
+connected clients to come back.
+
 A `kubernetes` job installs the Helm chart on a throwaway kind cluster with the generated
 `scripts/kind-deploy.sh` and runs `helm test`, for the `saas-api` preset with gRPC, GraphQL and the
 Hetzner recipe (whose OpenTofu code it formats and validates) and for SQL Server with a worker and
@@ -121,9 +134,9 @@ CI also generates projects with every released minor version from 0.1.0 on, comm
 the team's own, runs `ek update` to the current version and runs the same acceptance test on the
 result, and builds the API and worker images for amd64 and arm64.
 
-Snapshot tests ([tests/Ekin.Templates.Tests](tests/Ekin.Templates.Tests)) pin the
+Snapshot tests ([tests/Ekin.Templates.Tests](https://github.com/erkmangelis/dotNET-Template/tree/main/tests/Ekin.Templates.Tests)) pin the
 generated files for each combination, so every change to the output shows up in review. Tool tests
-([tests/Ekin.Cli.Tests](tests/Ekin.Cli.Tests)) check the catalog against the template's
+([tests/Ekin.Cli.Tests](https://github.com/erkmangelis/dotNET-Template/tree/main/tests/Ekin.Cli.Tests)) check the catalog against the template's
 symbols, that `ek new` and plain `dotnet new` give identical output for every preset, and the update
 merge. `--agents` only adds or removes agent guidance files, which a snapshot test checks.
 
@@ -154,30 +167,31 @@ dotnet run --project src/Ekin.Cli -- new       # the tool, from source
 scripts/acceptance.sh --auth identity --db postgres --email smtp --jobs hangfire --worker true --agents claude --compose
 ```
 
-Template sources live in [templates/ek-api](templates/ek-api). Conditional code uses the template
+Template sources live in [templates/ek-api](https://github.com/erkmangelis/dotNET-Template/tree/main/templates/ek-api) and [templates/ek-session](https://github.com/erkmangelis/dotNET-Template/tree/main/templates/ek-session). Conditional code uses the template
 engine's `#if (UsePostgres)`-style symbols defined in
-[template.json](templates/ek-api/.template.config/template.json). After an intended change to the
+[template.json](https://github.com/erkmangelis/dotNET-Template/blob/main/templates/ek-api/.template.config/template.json). After an intended change to the
 output, run the snapshot tests and accept the new output with `scripts/accept-snapshots.sh`, then review the snapshot diff.
 
 Migrations ship pre-generated in `templates/ek-api/.migrations`, one set per sign-in mode. After a
 change to the EF model, run `scripts/add-migration.sh <Name>` to add a migration to every set from
 the current template; running it again with the newest migration's name replaces that migration.
 
-A new option also needs an entry in [catalog/modules.json](catalog/modules.json), a line in the
-template's `template-origin.json` and a regenerated [spec schema](schemas/ek-spec.schema.json); the
-tool tests say which one is missing. See [docs/cli.md](docs/cli.md#maintainers).
+A new option also needs an entry in [catalog/modules.json](https://github.com/erkmangelis/dotNET-Template/blob/main/catalog/modules.json) (for `ek-session`,
+[catalog/session/modules.json](https://github.com/erkmangelis/dotNET-Template/blob/main/catalog/session/modules.json)), a line in the template's
+`template-origin.json` and a regenerated [spec schema](https://github.com/erkmangelis/dotNET-Template/blob/main/schemas/ek-spec.schema.json); the tool tests
+say which one is missing. See [docs/cli.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/cli.md#maintainers).
 
 Releases: push a `v*` tag. The release workflow packs the template and the `ek` tool, attests their
 build provenance and attaches both `.nupkg` files to a GitHub release; from 1.0 it then publishes
 them to nuget.org through Trusted Publishing once a maintainer approves the run. See
-[CHANGELOG.md](CHANGELOG.md) and [docs/conventions.md](docs/conventions.md).
+[CHANGELOG.md](https://github.com/erkmangelis/dotNET-Template/blob/main/CHANGELOG.md) and [docs/conventions.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/conventions.md).
 
-Security baseline: [docs/asvs-l1.md](docs/asvs-l1.md) and [docs/asvs-l2.md](docs/asvs-l2.md) map
+Security baseline: [docs/asvs-l1.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/asvs-l1.md) and [docs/asvs-l2.md](https://github.com/erkmangelis/dotNET-Template/blob/main/docs/asvs-l2.md) map
 OWASP ASVS Levels 1 and 2 to what the template covers, what each project still owns, and the Level 2
-gaps that remain. Report vulnerabilities privately: [SECURITY.md](SECURITY.md). The repository's
+gaps that remain. Report vulnerabilities privately: [SECURITY.md](https://github.com/erkmangelis/dotNET-Template/blob/main/SECURITY.md). The repository's
 supply-chain practices are scored weekly by [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/erkmangelis/dotNET-Template).
 
 ## Licence
 
-[MIT](LICENSE): use Ekin and the projects it generates for anything, including closed-source and
+[MIT](https://github.com/erkmangelis/dotNET-Template/blob/main/LICENSE): use Ekin and the projects it generates for anything, including closed-source and
 commercial work.

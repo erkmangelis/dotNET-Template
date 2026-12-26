@@ -1,0 +1,124 @@
+﻿using System.Text.RegularExpressions;
+using Microsoft.Extensions.Options;
+
+namespace Acme.Live.Server.Rooms;
+
+/// <summary>The running rooms by name. A room starts when the first member asks to join it and closes when it has been empty for <c>Rooms:IdleSeconds</c>.</summary>
+internal sealed partial class RoomRegistry(
+    IOptions<RoomOptions> options,
+    IRoomGameFactory games,
+    IMessageCodec codec,
+    ServerMetrics metrics,
+    TimeProvider time,
+    ILoggerFactory loggers)
+{
+    private readonly Dictionary<string, Room> _rooms = new(StringComparer.Ordinal);
+    private readonly Lock _lock = new();
+    private readonly ILogger _logger = loggers.CreateLogger<Room>();
+
+    public int Count
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _rooms.Count;
+            }
+        }
+    }
+
+    /// <summary>Lower-case letters, digits and dashes, up to 32: safe in logs, URLs and metrics.</summary>
+    public static bool IsValidName(string name) => ValidName().IsMatch(name);
+
+    /// <summary>Queues work for a room, starting the room if it is not running. Answers why not, or null when queued.</summary>
+    public string? PostOrStart(string name, RoomWork work)
+    {
+        // A room that closed between the lookup and the post is replaced by a new one: try twice.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            Room room;
+            lock (_lock)
+            {
+                if (!_rooms.TryGetValue(name, out room!))
+                {
+                    if (_rooms.Count >= options.Value.MaxRooms)
+                    {
+                        return ErrorCodes.ServerFull;
+                    }
+
+                    room = new Room(name, games.Create(name), options.Value, codec, metrics, time, _logger, RemoveIfIdle);
+                    _rooms[name] = room;
+                    room.Start();
+                }
+            }
+
+            if (room.TryPost(work))
+            {
+                return null;
+            }
+
+            if (!room.IsClosed)
+            {
+                return ErrorCodes.Busy;
+            }
+        }
+
+        return ErrorCodes.Busy;
+    }
+
+    /// <summary>Queues work for a running room only. Answers why not, or null when queued.</summary>
+    public string? Post(string name, RoomWork work)
+    {
+        Room? room;
+        lock (_lock)
+        {
+            _rooms.TryGetValue(name, out room);
+        }
+
+        return room is null || room.IsClosed ? ErrorCodes.NotInRoom : room.TryPost(work) ? null : ErrorCodes.Busy;
+    }
+
+    /// <summary>Takes an expired session out of every room it was in.</summary>
+    public void LeaveAll(Session session)
+    {
+        foreach (var name in session.Rooms)
+        {
+            Post(name, new RoomWork.LeaveRoom(session, Notify: false));
+        }
+    }
+
+    public async Task StopAllAsync()
+    {
+        Room[] rooms;
+        lock (_lock)
+        {
+            rooms = [.. _rooms.Values];
+            _rooms.Clear();
+        }
+
+        await Task.WhenAll(rooms.Select(room => room.StopAsync()));
+    }
+
+    // Called by the room's own loop when it has been empty long enough. Only the registered room of
+    // that name is removed, and only if it closes with nothing waiting in its inbox.
+    private bool RemoveIfIdle(Room room)
+    {
+        lock (_lock)
+        {
+            if (_rooms.TryGetValue(room.Name, out var current) && ReferenceEquals(current, room) && room.TryCloseIdle())
+            {
+                _rooms.Remove(room.Name);
+                LogClosed(_logger, room.Name);
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$", RegexOptions.CultureInvariant)]
+    private static partial Regex ValidName();
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Room {Room} closed after being empty")]
+    private static partial void LogClosed(ILogger logger, string room);
+}

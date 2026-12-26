@@ -1,0 +1,263 @@
+using System.Threading.Channels;
+
+namespace MyProject.Server.Rooms;
+
+/// <summary>
+/// One room: an actor. A single loop reads the room's inbox and does one thing at a time (a join,
+/// an input, a tick), so the members and the game state are only ever touched by that loop and need
+/// no locks. A timer puts a tick into the inbox <c>Rooms:TickRate</c> times a second.
+/// </summary>
+internal sealed partial class Room : IDisposable
+{
+    private readonly Channel<RoomWork> _inbox;
+    private readonly Dictionary<string, (Session Session, RoomMember Member)> _members = new(StringComparer.Ordinal);
+    private readonly IRoomGame _game;
+    private readonly RoomOptions _options;
+    private readonly IMessageCodec _codec;
+    private readonly ServerMetrics _metrics;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private readonly Func<Room, bool> _closeWhenIdle;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Lock _posting = new();
+    private readonly TimeSpan _period;
+    private long _tick;
+    private long _lastTickAt;
+    private long _emptySince;
+    private Task _loop = Task.CompletedTask;
+    private Task _ticker = Task.CompletedTask;
+    private bool _closed;
+
+    public Room(string name, IRoomGame game, RoomOptions options, IMessageCodec codec, ServerMetrics metrics, TimeProvider time, ILogger logger, Func<Room, bool> closeWhenIdle)
+    {
+        Name = name;
+        _game = game;
+        _options = options;
+        _codec = codec;
+        _metrics = metrics;
+        _time = time;
+        _logger = logger;
+        _closeWhenIdle = closeWhenIdle;
+        _period = TimeSpan.FromSeconds(1.0 / options.TickRate);
+        _inbox = Channel.CreateBounded<RoomWork>(new BoundedChannelOptions(options.InboxLength)
+        {
+            SingleReader = true,
+            FullMode = BoundedChannelFullMode.Wait,
+        });
+        _lastTickAt = _emptySince = time.GetTimestamp();
+    }
+
+    public string Name { get; }
+
+    /// <summary>True once the room stopped taking work; a new room of the same name may be made.</summary>
+    public bool IsClosed
+    {
+        get
+        {
+            lock (_posting)
+            {
+                return _closed;
+            }
+        }
+    }
+
+    public void Start()
+    {
+        _ticker = TickAsync(_stop.Token);
+        _loop = RunAsync();
+    }
+
+    /// <summary>Queues work without waiting. False when the inbox is full or the room has closed.</summary>
+    public bool TryPost(RoomWork work)
+    {
+        lock (_posting)
+        {
+            return !_closed && _inbox.Writer.TryWrite(work);
+        }
+    }
+
+    /// <summary>
+    /// Closes the room if nothing is waiting in its inbox. Under the same lock as <see cref="TryPost"/>,
+    /// so no join can slip in between the check and the close.
+    /// </summary>
+    public bool TryCloseIdle()
+    {
+        lock (_posting)
+        {
+            if (_closed || _inbox.Reader.Count > 0)
+            {
+                return false;
+            }
+
+            _closed = true;
+            _inbox.Writer.TryComplete();
+            return true;
+        }
+    }
+
+    /// <summary>Stops taking work, lets the loop finish what is queued, and stops the timer.</summary>
+    public async Task StopAsync()
+    {
+        lock (_posting)
+        {
+            _closed = true;
+            _inbox.Writer.TryComplete();
+        }
+
+        await Task.WhenAll(_loop, _ticker);
+    }
+
+    public void Dispose() => _stop.Dispose();
+
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(_period, _time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (!_inbox.Writer.TryWrite(RoomWork.RunTick.Instance))
+                {
+                    _metrics.TickSkipped();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task RunAsync()
+    {
+        await foreach (var work in _inbox.Reader.ReadAllAsync())
+        {
+            try
+            {
+                Handle(work);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // A bug in one message must not kill the room for everyone in it.
+                LogWorkFailed(_logger, exception, Name, work.GetType().Name);
+            }
+        }
+
+        // The inbox is closed and empty: stop the timer too, and let it finish before letting go.
+        await _stop.CancelAsync();
+        await _ticker;
+        Dispose();
+    }
+
+    private void Handle(RoomWork work)
+    {
+        switch (work)
+        {
+            case RoomWork.RunTick:
+                RunTick();
+                break;
+            case RoomWork.JoinRoom join:
+                Join(join.Session);
+                break;
+            case RoomWork.LeaveRoom leave:
+                Leave(leave.Session, leave.Notify);
+                break;
+            case RoomWork.GameInput input when _members.TryGetValue(input.Session.Id, out var entry):
+                if (!_game.Input(entry.Member, input.Data))
+                {
+                    input.Session.Reply(new ErrorMessage(ErrorCodes.BadInput, "That input is not valid in this room.", input.ReplyTo));
+                }
+
+                break;
+            case RoomWork.SendChat chat when _members.TryGetValue(chat.Session.Id, out _):
+                Broadcast(new ChatMessage(Name, chat.Session.Member, chat.Text));
+                break;
+            case RoomWork.GameInput or RoomWork.SendChat:
+                // The member left between sending and this loop reading it; nothing to do.
+                break;
+        }
+    }
+
+    private void Join(Session session)
+    {
+        if (!_members.ContainsKey(session.Id))
+        {
+            if (_members.Count >= _options.Capacity)
+            {
+                session.Reply(new ErrorMessage(ErrorCodes.RoomFull, $"Room {Name} is full."));
+                return;
+            }
+
+            var member = new RoomMember(session.Id, session.Name);
+            Broadcast(new MemberJoined(Name, session.Member));
+            _members[session.Id] = (session, member);
+            session.AddRoom(Name);
+            _game.Join(member);
+        }
+
+        // Also sent again to a member who is already here: a resumed client that missed messages
+        // asks for it to start from fresh state.
+        session.SendReliable(new Joined(Name, [.. _members.Values.Select(entry => entry.Session.Member)], _game.Snapshot()));
+    }
+
+    private void Leave(Session session, bool notify)
+    {
+        if (!_members.Remove(session.Id, out var entry))
+        {
+            return;
+        }
+
+        session.RemoveRoom(Name);
+        _game.Leave(entry.Member);
+        if (notify)
+        {
+            session.SendReliable(new Left(Name));
+        }
+
+        Broadcast(new MemberLeft(Name, session.Id));
+        if (_members.Count == 0)
+        {
+            _emptySince = _time.GetTimestamp();
+        }
+    }
+
+    private void RunTick()
+    {
+        var started = _time.GetTimestamp();
+        var elapsed = _time.GetElapsedTime(_lastTickAt, started);
+        _lastTickAt = started;
+        _tick++;
+
+        if (_members.Count == 0)
+        {
+            if (_time.GetElapsedTime(_emptySince, started) >= TimeSpan.FromSeconds(_options.IdleSeconds))
+            {
+                _closeWhenIdle(this);
+            }
+
+            return;
+        }
+
+        if (_game.Tick(elapsed) is { } state)
+        {
+            // Encoded once for everyone: state goes out every tick, so this is the hot path.
+            var bytes = _codec.Encode(new RoomState(Name, _tick, state));
+            foreach (var (session, _) in _members.Values)
+            {
+                session.SendDroppable(bytes);
+            }
+        }
+
+        _metrics.Tick(_time.GetElapsedTime(started), _period);
+    }
+
+    private void Broadcast(ServerMessage message)
+    {
+        foreach (var (session, _) in _members.Values)
+        {
+            session.SendReliable(message);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Room {Room} failed to handle {Work}")]
+    private static partial void LogWorkFailed(ILogger logger, Exception exception, string room, string work);
+}

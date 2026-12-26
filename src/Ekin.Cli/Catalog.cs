@@ -3,8 +3,8 @@ using System.Text.Json.Nodes;
 namespace Ekin.Cli;
 
 /// <summary>
-/// The template's options, the rules between them and the presets, read from catalog/modules.json
-/// and catalog/presets.json. Every rule the CLI applies lives here, not in code; a test checks the
+/// One template's options, the rules between them and the presets, read from its catalog files
+/// (catalog/modules.json and catalog/presets.json for ek-api; catalog/templates.json lists them all). Every rule the CLI applies lives here, not in code; a test checks the
 /// options against the template's real symbols and the rules against the template's own output.
 /// </summary>
 public sealed class Catalog
@@ -17,7 +17,8 @@ public sealed class Catalog
 
     public required IReadOnlyList<Preset> Presets { get; init; }
 
-    public static Catalog Embedded { get; } = Load(ReadResource("catalog/modules.json"), ReadResource("catalog/presets.json"));
+    /// <summary>The ek-api catalog: the default template. <see cref="Catalogs.Embedded"/> has every template.</summary>
+    public static Catalog Embedded => Catalogs.Embedded.Default;
 
     public CatalogOption? FindOption(string name) => Options.FirstOrDefault(option => option.Name == name);
 
@@ -119,14 +120,6 @@ public sealed class Catalog
         System.Text.Json.JsonValueKind.String => node.GetValue<string>(),
         var kind => throw new InvalidDataException($"An option value must be a string or a boolean, not {kind}."),
     };
-
-    private static string ReadResource(string name)
-    {
-        using var stream = typeof(Catalog).Assembly.GetManifestResourceStream(name)
-            ?? throw new InvalidOperationException($"The {name} resource is missing from the tool.");
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
 }
 
 public sealed record TemplateInfo(string Identity, string ShortName, string Package)

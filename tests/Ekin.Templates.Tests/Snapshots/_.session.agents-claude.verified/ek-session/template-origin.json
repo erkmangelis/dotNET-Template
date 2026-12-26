@@ -1,0 +1,10 @@
+﻿{
+  "specVersion": 1,
+  "template": "Ekin.Templates.Session",
+  "package": "Ekin.Templates",
+  "version": "1.2.0",
+  "name": "Acme.Live",
+  "options": {
+    "agents": "claude"
+  }
+}

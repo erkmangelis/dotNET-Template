@@ -1,7 +1,7 @@
 # The `ek` tool
 
-`ek` is a dotnet tool that generates projects from the `ek-api` template and keeps them up to date
-with newer template versions. It carries the template package of its own version, so you do not
+`ek` is a dotnet tool that generates projects from the Ekin templates (`ek-api` and `ek-session`)
+and keeps them up to date with newer template versions. It carries the template package of its own version, so you do not
 need to install the template first, and it never changes the templates installed in `dotnet new`.
 
 ```bash
@@ -33,13 +33,34 @@ Running that command gives the same files (CI checks this for every preset). Oth
 
 | Flag | Does |
 | --- | --- |
+| `-t <template>` | The template: `api` (`ek-api`, the default) or `session` (`ek-session`). Asked when nothing else is given. |
 | `-o <dir>` | Where to generate. Default: a folder named after the project. |
 | `--spec <file>` | Read the name, preset and options from a spec file. Flags given next to it win. |
 | `--save-spec <file>` | Also write the resolved spec to a file, for example to review or reuse it. |
 | `--dry-run` | Print the spec and the `dotnet new` command, generate nothing. |
 | `--package <nupkg>` | Generate from another template package instead of the one `ek` carries. |
 
+## Templates
+
+```bash
+ek templates                                  # the templates and how to pick each
+ek new Arena --template session -y            # a real-time session server
+ek list --template session                    # its options and presets
+```
+
+| Template | Alias | What it makes |
+| --- | --- | --- |
+| `ek-api` | `api` | A hardened HTTP API, with options for sign-in, databases, jobs, files, real-time, tenancy, billing, search, AI and deployment. The default. |
+| `ek-session` | `session` | A real-time session server: WebSocket sessions with resume, rooms on a fixed tick, limits and draining. Options: `--agents` (more come in 1.3). |
+
+A template is named by its short name, its alias or its identity (`Ekin.Templates.Session`). Without
+`--template`, `ek new --spec` uses the template the spec names, `ek check` the one its spec names,
+and `ek update` the one the project's `template-origin.json` names; anything else is `ek-api`. Each
+template has its own options, rules and presets, so `--auth` is an unknown option for `ek-session`.
+
 ## Presets
+
+The `ek-api` presets:
 
 | Preset | For | Options |
 | --- | --- | --- |
@@ -53,8 +74,11 @@ Running that command gives the same files (CI checks this for every preset). Oth
 | `telemetry` | Devices that report where they are and what they measure | `--auth identity --db postgres --jobs hosted --fulltext postgres --geo --timeseries --cache memory --monitoring` |
 | `assistant` | An app with an AI assistant over its users' own notes | `--auth identity --db postgres --jobs hosted --fulltext postgres --ai ollama --rag --cache memory` |
 
-`ek list` prints the options, rules and presets. Presets live in
-[catalog/presets.json](../catalog/presets.json); options given next to a preset win over its values.
+The `ek-session` presets: `minimal` (`--agents none`) and `assisted` (`--agents all`).
+
+`ek list` prints the options, rules and presets of a template (`--template` for another one). Presets
+live in [catalog/presets.json](../catalog/presets.json) and [catalog/session/presets.json](../catalog/session/presets.json);
+options given next to a preset win over its values.
 
 ## Specs
 
@@ -179,11 +203,20 @@ no code in your project.
 
 ## Maintainers
 
-- `ek schema` prints the spec schema generated from the catalog. A test fails when
-  `schemas/ek-spec.schema.json` is stale: `dotnet run --project src/Ekin.Cli -- schema > schemas/ek-spec.schema.json`.
-- `ek matrix` prints the CI acceptance matrix: every preset, plus combinations that cover every pair
-  of option values the rules allow together. CI reads it, so a new option or value is tested
-  without editing the workflow.
-- A new template option needs a symbol in `template.json`, an entry in `catalog/modules.json` (with
-  any rules), a line in `template-origin.json`, a regenerated schema and, where it changes code,
+- [catalog/templates.json](../catalog/templates.json) lists the templates, the first being the
+  default. Each has its options and rules (`modules`), presets and checked-in spec schema. A test
+  fails when a folder under `templates/` has no entry.
+- `ek schema [-t <template>]` prints a template's spec schema generated from its catalog. A test fails
+  when the checked-in one is stale: `dotnet run --project src/Ekin.Cli -- schema > schemas/ek-spec.schema.json`
+  and `dotnet run --project src/Ekin.Cli -- schema -t session > schemas/ek-session-spec.schema.json`.
+- `ek matrix [-t <template>]` prints a template's CI acceptance matrix: every preset, plus
+  combinations that cover every pair of option values the rules allow together, plus a row for any
+  value still uncovered (a template with one option has no pairs). CI reads it, so a new option or
+  value is tested without editing the workflow. `ek-api` rows run `scripts/acceptance.sh`,
+  `ek-session` rows `scripts/acceptance-session.sh`.
+- A new template option needs a symbol in `template.json`, an entry in the template's modules file
+  (with any rules), a line in `template-origin.json`, a regenerated schema and, where it changes code,
   snapshot tests.
+- A new template needs a folder under `templates/` (its `template.json` with a `TemplateVersion`
+  symbol and a `template-origin.json`), an entry in `catalog/templates.json` with its modules,
+  presets and schema, an acceptance script, a CI job reading `ek matrix -t <alias>`, and snapshot tests.

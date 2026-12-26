@@ -1,0 +1,67 @@
+﻿using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using Microsoft.Extensions.Options;
+
+namespace Acme.Live.Server.Sessions;
+
+/// <summary>Every live session, found by its secret token when a client resumes.</summary>
+internal sealed class SessionRegistry(IOptions<ServerOptions> options, IMessageCodec codec, ServerMetrics metrics, TimeProvider time)
+{
+    private readonly ConcurrentDictionary<string, Session> _byToken = new(StringComparer.Ordinal);
+    private readonly Lock _creating = new();
+
+    public int Count => _byToken.Count;
+
+    public IEnumerable<Session> All => _byToken.Values;
+
+    /// <summary>
+    /// The session for a hello: the one its resume token names, if it is still there, or a new one.
+    /// Null when the server already holds <c>Server:MaxSessions</c>. The caller attaches the connection.
+    /// </summary>
+    public (Session Session, bool Resumed)? Find(Hello hello, string name, int version)
+    {
+        if (hello.Resume is { } resume && _byToken.TryGetValue(resume.Token, out var existing) && !existing.HasExpired())
+        {
+            metrics.SessionResumed();
+            return (existing, true);
+        }
+
+        lock (_creating)
+        {
+            if (_byToken.Count >= options.Value.MaxSessions)
+            {
+                return null;
+            }
+
+            var session = new Session(NewId(), NewToken(), name, version, options.Value, codec, metrics, time);
+            _byToken[session.Token] = session;
+            return (session, false);
+        }
+    }
+
+    /// <summary>Ends a session at once, for a client that said goodbye.</summary>
+    public bool Remove(Session session) => _byToken.TryRemove(new KeyValuePair<string, Session>(session.Token, session));
+
+    /// <summary>Removes the sessions whose resume time has run out, and returns them so their rooms can be left.</summary>
+    public IReadOnlyList<Session> RemoveExpired()
+    {
+        var expired = new List<Session>();
+        foreach (var (token, session) in _byToken)
+        {
+            if (session.HasExpired() && _byToken.TryRemove(new KeyValuePair<string, Session>(token, session)))
+            {
+                expired.Add(session);
+            }
+        }
+
+        return expired;
+    }
+
+    // 128 random bits: guessing a live token is hopeless. Base64url, so it is safe in JSON and URLs.
+    private static string NewToken() => Base64Url(RandomNumberGenerator.GetBytes(16));
+
+    private static string NewId() => "s_" + Base64Url(RandomNumberGenerator.GetBytes(6));
+
+    private static string Base64Url(byte[] bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+}

@@ -1,0 +1,19 @@
+{
+  "catalogVersion": 1,
+  "presets": [
+    {
+      "name": "minimal",
+      "description": "The session server on its own: rooms, the dots sample and the test page, no agent files.",
+      "options": {
+        "agents": "none"
+      }
+    },
+    {
+      "name": "assisted",
+      "description": "The session server with every AI agent guide: AGENTS.md, CLAUDE.md and the GitHub Copilot instructions.",
+      "options": {
+        "agents": "all"
+      }
+    }
+  ]
+}
