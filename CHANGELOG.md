@@ -4,6 +4,53 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+`ek-session` gets its options: how clients connect and encode messages, sign-in, a database, shared
+presence and Aspire, plus the `game` and `collab` presets. Defaults are unchanged, so a project
+generated without the new options is the 1.2.0 server. The learning doc is
+[docs/learning/r14b-session-options.md](docs/learning/r14b-session-options.md).
+
+### Added
+
+- `--codec json|messagepack`. With `messagepack`, a client that asks for the `ek-msgpack` WebSocket
+  subprotocol gets MessagePack binary frames (MessagePack-CSharp, MIT); the messages keep their
+  JSON shape and are checked by the same strict JSON contracts. Each connection keeps its own codec,
+  so browsers on JSON and engines on MessagePack share rooms; room state is encoded once per codec
+  per tick. An unknown subprotocol gets 400 before the upgrade.
+- `--auth none|token`. With `token`, every `hello` carries `accessToken`, a JWT checked for
+  signature, issuer, audience and expiry (Microsoft.IdentityModel, MIT): against an OpenID Connect
+  authority's rotating keys (`Auth:Authority`) or a shared HS256 key (`Auth:SigningKey`,
+  `Auth:Issuer`). The name and user come from the token; only the same user can resume a session.
+  A missing or bad token closes with 4004 (`unauthorized`). In Development, `POST /dev/token`
+  issues test tokens with a key made up at start, and the test page uses it.
+- `--db none|postgres`. Chat lines and round results go to PostgreSQL through EF Core, written in
+  batches by a background archive so a room never waits on the database (a full queue drops and
+  counts). A member who joins gets the room's latest chat as a `history` message. `IRoomGame` gains
+  `TakeResult()` for a game to report a finished round. Chat older than
+  `Database:ChatRetentionDays` (30) is deleted hourly. Migrations, a readiness check, compose and
+  Testcontainers tests come with it.
+- `/presence` in every project: people online and members per room. `--presence redis` shares it
+  across server instances through Redis or Valkey (StackExchange.Redis, MIT; compose runs Valkey):
+  each server writes its counts every few seconds with an expiry, so a dead server drops out.
+- `--transport websocket|udp`. With `udp`, a LiteNetLib (MIT) listener on `Udp:Port` (5091) sits
+  beside the WebSocket endpoint and speaks the same protocol: reliable ordered for events,
+  unreliable for room state. Clients connect with `Udp:ConnectionKey` and optionally a codec name.
+  UDP packets are not encrypted; the docs say what that means.
+- `--aspire`: an AppHost that starts the server with PostgreSQL and Valkey when chosen.
+- Presets `game` (UDP, MessagePack, tokens) and `collab` (tokens, PostgreSQL, Redis presence,
+  Aspire). The generated `docs/clients.md` has Godot (GDScript) and Unity (C#) clients, and a
+  LiteNetLib client with `--transport udp`.
+- `scripts/acceptance-session.sh` takes every option; in compose it also checks `/presence`, signs
+  its own tokens with `--auth token`, and checks chat history with `--db postgres`. CI runs it for
+  every row of `ek matrix --template session` (presets, pairwise and every value). Snapshot tests
+  also pin the `game` and `collab` presets.
+
+### Fixed
+
+- `ek-session` in compose no longer fails to start when `ALLOWED_ORIGIN` is empty: blank entries
+  in `Server:AllowedOrigins` are ignored.
+
 ## [1.2.0] - 2026-12-26
 
 A second template: `ek-session`, a real-time session server, and an `ek` that knows there is more
