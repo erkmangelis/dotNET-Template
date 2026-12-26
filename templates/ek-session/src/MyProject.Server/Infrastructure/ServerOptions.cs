@@ -54,9 +54,14 @@ internal sealed class ServerOptions
     /// <summary>
     /// Browser origins allowed to connect, such as <c>https://play.example.com</c>. Clients that send
     /// no Origin header (game engines, mobile apps, servers) are not affected. Empty: no browser may
-    /// connect, except in Development, where any may.
+    /// connect, except in Development, where any may. Blank entries are dropped, so an unset
+    /// variable such as <c>Server__AllowedOrigins__0=</c> means none rather than a broken origin.
     /// </summary>
-    public string[] AllowedOrigins { get; set; } = [];
+    public string[] AllowedOrigins
+    {
+        get;
+        set => field = [.. value.Where(origin => !string.IsNullOrWhiteSpace(origin))];
+    } = [];
 
     /// <summary>How long clients are told to wait before reconnecting when the server stops.</summary>
     [Range(1, 300)]
