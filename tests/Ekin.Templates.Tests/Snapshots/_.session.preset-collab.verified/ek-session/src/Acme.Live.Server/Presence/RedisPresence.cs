@@ -103,7 +103,9 @@ internal sealed partial class RedisPresence(
             await db.SortedSetRemoveAsync(Servers, _instance);
             await db.KeyDeleteAsync(Key(_instance));
         }
-        catch (Exception exception) when (exception is RedisException or TimeoutException)
+        // Best effort: the keys expire by themselves, and while the host is disposed the connection can
+        // close under this cleanup.
+        catch (Exception exception) when (exception is RedisException or TimeoutException or ObjectDisposedException)
         {
             LogPublishFailed(logger, exception);
         }
