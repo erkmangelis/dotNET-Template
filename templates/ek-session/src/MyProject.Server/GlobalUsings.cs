@@ -2,6 +2,9 @@
 #if (UseTokenAuth)
 global using MyProject.Server.Auth;
 #endif
+#if (UsePostgres)
+global using MyProject.Server.Data;
+#endif
 global using MyProject.Server.Infrastructure;
 global using MyProject.Server.Protocol;
 global using MyProject.Server.Rooms;

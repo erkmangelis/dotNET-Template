@@ -489,6 +489,13 @@
           ]
         },
         {
+          "condition": "(!UsePostgres)",
+          "exclude": [
+            "src/MyProject.Server/Data/**",
+            "tests/MyProject.Server.IntegrationTests/HistoryTests.cs"
+          ]
+        },
+        {
           "condition": "(!UseAgents)",
           "exclude": [
             "AGENTS.md",

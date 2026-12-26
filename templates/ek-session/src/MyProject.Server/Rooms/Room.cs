@@ -17,6 +17,10 @@ internal sealed partial class Room : IDisposable
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly Func<Room, bool> _closeWhenIdle;
+#if (UsePostgres)
+    private readonly RoomArchive _archive;
+    private readonly List<ChatEntry> _history = [];
+#endif
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _posting = new();
     private readonly TimeSpan _period;
@@ -27,7 +31,11 @@ internal sealed partial class Room : IDisposable
     private Task _ticker = Task.CompletedTask;
     private bool _closed;
 
+    #if (UsePostgres)
+    public Room(string name, IRoomGame game, RoomOptions options, ServerMetrics metrics, TimeProvider time, ILogger logger, Func<Room, bool> closeWhenIdle, RoomArchive archive)
+#else
     public Room(string name, IRoomGame game, RoomOptions options, ServerMetrics metrics, TimeProvider time, ILogger logger, Func<Room, bool> closeWhenIdle)
+#endif
     {
         Name = name;
         _game = game;
@@ -36,6 +44,9 @@ internal sealed partial class Room : IDisposable
         _time = time;
         _logger = logger;
         _closeWhenIdle = closeWhenIdle;
+#if (UsePostgres)
+        _archive = archive;
+#endif
         _period = TimeSpan.FromSeconds(1.0 / options.TickRate);
         _inbox = Channel.CreateBounded<RoomWork>(new BoundedChannelOptions(options.InboxLength)
         {
@@ -127,6 +138,11 @@ internal sealed partial class Room : IDisposable
 
     private async Task RunAsync()
     {
+#if (UsePostgres)
+        // Before the first join is handled, so the first member already gets the history.
+        _history.AddRange(await _archive.RecentChatAsync(Name));
+
+#endif
         await foreach (var work in _inbox.Reader.ReadAllAsync())
         {
             try
@@ -168,6 +184,9 @@ internal sealed partial class Room : IDisposable
                 break;
             case RoomWork.SendChat chat when _members.TryGetValue(chat.Session.Id, out _):
                 Broadcast(new ChatMessage(Name, chat.Session.Member, chat.Text));
+#if (UsePostgres)
+                Remember(chat.Session, chat.Text);
+#endif
                 break;
             case RoomWork.GameInput or RoomWork.SendChat:
                 // The member left between sending and this loop reading it; nothing to do.
@@ -195,7 +214,26 @@ internal sealed partial class Room : IDisposable
         // Also sent again to a member who is already here: a resumed client that missed messages
         // asks for it to start from fresh state.
         session.SendReliable(new Joined(Name, [.. _members.Values.Select(entry => entry.Session.Member)], _game.Snapshot()));
+#if (UsePostgres)
+        if (_history.Count > 0)
+        {
+            session.SendReliable(new ChatHistory(Name, [.. _history]));
+        }
+#endif
     }
+#if (UsePostgres)
+
+    private void Remember(Session from, string text)
+    {
+        var at = _time.GetUtcNow();
+        _archive.Chat(Name, from, text, at);
+        _history.Add(new ChatEntry(from.Member, text, at));
+        if (_history.Count > _archive.HistoryLength)
+        {
+            _history.RemoveAt(0);
+        }
+    }
+#endif
 
     private void Leave(Session session, bool notify)
     {
@@ -235,10 +273,18 @@ internal sealed partial class Room : IDisposable
             return;
         }
 
-        if (_game.Tick(elapsed) is { } state)
+        var state = _game.Tick(elapsed);
+#if (UsePostgres)
+        if (_game.TakeResult() is { } result)
+        {
+            _archive.Result(Name, result);
+        }
+
+#endif
+        if (state is not null)
         {
             // Encoded once per codec, not per member: state goes out every tick, so this is the hot path.
-            var message = new RoomState(Name, _tick, state);
+            var message = new RoomState(Name, _tick, state.Value);
             var encoded = new Dictionary<IMessageCodec, ReadOnlyMemory<byte>>(capacity: 2);
             foreach (var (session, _) in _members.Values)
             {

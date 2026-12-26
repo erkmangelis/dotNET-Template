@@ -1,14 +1,28 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Logging;
+#if (UsePostgres)
+using Testcontainers.PostgreSql;
+#endif
 
 [assembly: AssemblyFixture(typeof(MyProject.Server.IntegrationTests.ServerFactory))]
 
 namespace MyProject.Server.IntegrationTests;
 
+#if (UsePostgres)
+/// <summary>
+/// One running server for the whole test assembly, in the Testing environment, with a throwaway
+/// PostgreSQL container; the server applies the migrations as it starts.
+/// </summary>
+#else
 /// <summary>One running server for the whole test assembly, in the Testing environment.</summary>
+#endif
 public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+#if (UsePostgres)
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
+
+#endif
     private readonly Lock _deriving = new();
 
     // WebApplicationFactory keeps the apps started from it in a plain List, which test classes running
@@ -21,11 +35,27 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
         }
     }
 
+#if (UsePostgres)
+    public string DatabaseConnectionString => _database.GetConnectionString();
+
+    public async ValueTask InitializeAsync()
+    {
+        await _database.StartAsync(TestContext.Current.CancellationToken);
+        _ = Server;
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await _database.DisposeAsync();
+    }
+#else
     public ValueTask InitializeAsync()
     {
         _ = Server;
         return ValueTask.CompletedTask;
     }
+#endif
 
     /// <summary>Opens a WebSocket to /ws and, unless <paramref name="hello"/> is false, says hello.</summary>
     public Task<TestClient> ConnectAsync(string name = "Guest", bool hello = true, string? origin = null, string? subprotocol = null) =>
@@ -62,6 +92,9 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+#if (UsePostgres)
+        builder.UseSetting("ConnectionStrings:Database", _database.GetConnectionString());
+#endif
 #if (UseTokenAuth)
         builder.UseSetting("Auth:SigningKey", TestTokens.Options.SigningKey);
         builder.UseSetting("Auth:Issuer", TestTokens.Options.Issuer);

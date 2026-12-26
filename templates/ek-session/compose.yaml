@@ -20,6 +20,9 @@ services:
       # Load tests from one address raise it (see docs/load-testing.md); keep it low in production.
       Server__MaxConnectionsPerAddress: ${MAX_CONNECTIONS_PER_ADDRESS:-20}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+#if (UsePostgres)
+      ConnectionStrings__Database: Host=db;Database=app;Username=app;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+#endif
 #if (UseTokenAuth)
       # Where access tokens come from: an OpenID Connect authority, or a shared HS256 key and issuer.
       Auth__Authority: ${AUTH_AUTHORITY:-}
@@ -29,8 +32,33 @@ services:
 #endif
     ports:
       - "${SERVER_PORT:-8080}:8080"
+#if (UsePostgres)
+    depends_on:
+      db:
+        condition: service_healthy
+#endif
     # Longer than Server:ShutdownTimeoutSeconds, so clients are told to come back before the kill.
     stop_grace_period: 35s
+#if (UsePostgres)
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Loopback only: reachable from `dotnet run` on this machine, never from the network.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+#endif
 
   tunnel:
     image: cloudflare/cloudflared:2026.11.0
@@ -41,3 +69,8 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on:
       - server
+#if (UsePostgres)
+
+volumes:
+  db-data:
+#endif

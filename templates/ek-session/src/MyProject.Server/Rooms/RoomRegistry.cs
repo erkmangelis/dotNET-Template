@@ -9,6 +9,9 @@ internal sealed partial class RoomRegistry(
     IRoomGameFactory games,
     ServerMetrics metrics,
     TimeProvider time,
+#if (UsePostgres)
+    RoomArchive archive,
+#endif
     ILoggerFactory loggers)
 {
     private readonly Dictionary<string, Room> _rooms = new(StringComparer.Ordinal);
@@ -45,7 +48,11 @@ internal sealed partial class RoomRegistry(
                         return ErrorCodes.ServerFull;
                     }
 
+                    #if (UsePostgres)
+                    room = new Room(name, games.Create(name), options.Value, metrics, time, _logger, RemoveIfIdle, archive);
+#else
                     room = new Room(name, games.Create(name), options.Value, metrics, time, _logger, RemoveIfIdle);
+#endif
                     _rooms[name] = room;
                     room.Start();
                 }
