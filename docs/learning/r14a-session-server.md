@@ -106,7 +106,7 @@ server picks the highest it shares and says which in `welcome`.
 
 ```json
 {"type":"hello","versions":[1],"name":"Ana"}
-{"type":"welcome","version":1,"sessionId":"s_ckU0LX1F","token":"Cr6MTU4xtYH4lbRRdaFsxw","resumed":false,"resumeSeconds":30,"rooms":[]}
+{"type":"welcome","version":1,"sessionId":"s_ckU0LX1F","token":"your-resume-token","resumed":false,"resumeSeconds":30,"rooms":[]}
 ```
 
 **Why.** A web page updates when you reload it. A game client on someone's phone does not: the

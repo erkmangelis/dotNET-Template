@@ -15,7 +15,7 @@ browser, a game engine (Godot, Unity, Unreal), a mobile app or another server.
 
 ```json
 {"type":"hello","versions":[1],"name":"Ana"}
-{"type":"welcome","version":1,"sessionId":"s_ckU0LX1F","token":"Cr6MTU4xtYH4lbRRdaFsxw","resumed":false,"resumeSeconds":30,"rooms":[]}
+{"type":"welcome","version":1,"sessionId":"s_ckU0LX1F","token":"your-resume-token","resumed":false,"resumeSeconds":30,"rooms":[]}
 ```
 
 `versions` lists every protocol version the client speaks; the server picks the highest one it also
@@ -65,7 +65,7 @@ Mobile networks drop, laptops sleep, Wi-Fi changes. A session outlives its conne
 `Server:ResumeSeconds` (30). To resume, reconnect and send the token and the last `seq` you saw:
 
 ```json
-{"type":"hello","versions":[1],"resume":{"token":"Cr6MTU4xtYH4lbRRdaFsxw","lastSeq":41}}
+{"type":"hello","versions":[1],"resume":{"token":"your-resume-token","lastSeq":41}}
 ```
 
 The `welcome` says `"resumed": true` and lists your rooms; then the reliable messages after 41 follow
