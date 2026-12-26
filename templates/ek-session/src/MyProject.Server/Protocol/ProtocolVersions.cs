@@ -26,6 +26,9 @@ internal static class ErrorCodes
     public const string InvalidText = "invalid-text";
     public const string InvalidName = "invalid-name";
     public const string BadInput = "bad-input";
+#if (UseTokenAuth)
+    public const string Unauthorized = "unauthorized";
+#endif
 }
 
 /// <summary>
@@ -51,4 +54,9 @@ internal static class CloseCodes
 
     /// <summary>No hello arrived in time.</summary>
     public const int HandshakeTimeout = 4003;
+#if (UseTokenAuth)
+
+    /// <summary>The access token was missing, expired or not for this server. Get a new one before reconnecting.</summary>
+    public const int Unauthorized = 4004;
+#endif
 }

@@ -96,3 +96,9 @@ dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA2007.severity = none
 # Tests make up their own times; code under test reads them from TimeProvider (rule EK0001).
 dotnet_diagnostic.EK0001.severity = none
+#if (UsePostgres)
+
+# EF Core writes these; dotnet ef regenerates them.
+[**/Data/Migrations/**.cs]
+generated_code = true
+#endif

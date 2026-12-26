@@ -92,7 +92,7 @@ jobs:
 
   session-acceptance:
     # The ek-session template: every preset and every value of its options, from catalog/session/.
-    name: Session acceptance (${{ matrix.name }}, agents ${{ matrix.agents }})
+    name: Session acceptance (${{ matrix.name }}, transport ${{ matrix.transport }}, codec ${{ matrix.codec }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, presence ${{ matrix.presence }}, aspire ${{ matrix.aspire }}, agents ${{ matrix.agents }})
     needs: pack
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -113,7 +113,8 @@ jobs:
         run: >
           scripts/acceptance-session.sh
           --package "$(ls artifacts/Ekin.Templates.*.nupkg)"
-          --agents ${{ matrix.agents }}
+          --transport ${{ matrix.transport }} --codec ${{ matrix.codec }} --auth ${{ matrix.auth }} --db ${{ matrix.db }}
+          --presence ${{ matrix.presence }} --aspire ${{ matrix.aspire }} --agents ${{ matrix.agents }}
           --compose
 
   update:

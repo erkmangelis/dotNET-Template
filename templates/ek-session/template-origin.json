@@ -5,6 +5,12 @@
   "version": "EK_TEMPLATE_VERSION",
   "name": "MyProject",
   "options": {
+    "transport": "EK_TRANSPORT",
+    "codec": "EK_CODEC",
+    "auth": "EK_AUTH",
+    "db": "EK_DB",
+    "presence": "EK_PRESENCE",
+    "aspire": "EK_ASPIRE",
     "agents": "EK_AGENTS"
   }
 }

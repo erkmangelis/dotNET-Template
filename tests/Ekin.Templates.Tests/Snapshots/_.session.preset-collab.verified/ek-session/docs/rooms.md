@@ -1,0 +1,64 @@
+﻿# Rooms
+
+A room is a group of sessions that see the same thing: players in a match, people on a whiteboard,
+a quiz round, a floor of a virtual office. Each room runs on its own, and what happens in it is an
+`IRoomGame`. The sample game, dots, moves a dot per member around a 100 by 100 field.
+
+## How a room runs
+
+A room is an actor (`Rooms/Room.cs`). It has an inbox (a bounded `Channel`) and one loop that takes
+work from it one item at a time: a join, a leave, an input, a chat line, a tick. Only that loop
+touches the room's members and game, so none of it needs locks, and a slow room never slows
+another. Clients never call into a room; the dispatcher posts work into its inbox and returns.
+
+A timer (`PeriodicTimer` on the injected `TimeProvider`) posts a tick `Rooms:TickRate` times a second
+(20). On a tick the room calls `IRoomGame.Tick` with the time since the last tick, and if the game
+returns state, encodes it once and sends the same bytes to every member as a droppable message. If
+the loop is still busy when the next tick is due, that tick is skipped rather than queued, and the
+`server.room.tick.skipped` counter goes up: a game that is too slow for its tick rate shows there
+and in `server.room.tick.duration`.
+
+Rooms are made on the first join and closed after `Rooms:IdleSeconds` (60) with no members, up to
+`Rooms:MaxRooms` (1000) at once and `Rooms:Capacity` (16) members each.
+
+## Writing a game
+
+`IRoomGame` has five methods, all called from the room's loop:
+
+| method | does |
+| --- | --- |
+| `Join(member)` | Adds the member's part of the state. |
+| `Leave(member)` | Removes it. |
+| `Input(member, data)` | Checks and stores a member's input; false refuses it (`bad-input`). |
+| `Tick(elapsed)` | Advances the state; returns state to send, or null when nothing changed. |
+| `Snapshot()` | The whole state, sent in `joined`. |
+
+Keep a game free of I/O, awaits, locks and the clock, as `DotsGame` is: it gets the elapsed time as
+an argument, so a unit test can play a whole match in a few lines. The step by step recipe is
+`.ai/workflows/add-room-game.md`.
+
+Some shapes this core fits:
+
+- **Fast action game**: inputs are directions or buttons, `Tick` moves everything, 20 to 30 ticks a
+  second. The server owns the positions, so a client cannot teleport.
+- **Turn-based game or quiz**: `Input` takes a move or an answer and checks it is that member's turn;
+  `Tick` returns state only when a timer runs out or a move was made. 2 to 5 ticks a second is plenty.
+- **Collaboration (whiteboard, shared document, virtual office)**: inputs are edits or positions,
+  `Tick` sends what changed since the last tick, so a hundred quick strokes become a few messages.
+
+## Picking a game per room
+
+`IRoomGameFactory.Create(room)` makes the game for a new room. The sample always makes a dots game;
+a server with several kinds of room can pick by name, for example `quiz-…` rooms get a quiz.
+
+## Limits
+
+Every number a client can grow has a limit in `appsettings.json`:
+
+| setting | default | stops |
+| --- | --- | --- |
+| `Rooms:Capacity` | 16 | rooms that grow without end |
+| `Rooms:MaxRooms` | 1000 | one client making rooms until memory runs out |
+| `Rooms:InboxLength` | 4096 | a flood of work for one room (`busy`) |
+| `Rooms:MaxChatLength` | 500 | long chat lines |
+| `Server:MaxRoomsPerSession` | 4 | one session in every room |

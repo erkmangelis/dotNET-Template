@@ -3,21 +3,31 @@
 #
 # Generates a project outside the source tree from the packed template, then checks what
 # "supported" means for this template: restore, build with warnings as errors, format check, all
-# tests, the agent files the option asks for and no others, no packages with known
+# tests, the agent files the options ask for and no others, no packages with known
 # vulnerabilities, and that a style violation and an analyzer rule fail the build. With --compose
 # it also scans the project for secrets with gitleaks, starts it with docker compose, checks
-# /health/ready, plays a short session over a real WebSocket (hello, join, chat, resume after a
-# drop), runs the k6 load test (its thresholds must hold), and stops the container to check that
-# connected clients are told to come back (server-closing, close code 1012).
+# /health/ready and /presence, plays a short session over a real WebSocket (hello with an access
+# token when --auth token, join, chat, resume after a drop, chat history from the database when
+# --db postgres), runs the k6 load test (its thresholds must hold), and stops the container to
+# check that connected clients are told to come back (server-closing, close code 1012).
 #
 # Usage:
-#   scripts/acceptance-session.sh --agents none|shared|claude|copilot|all \
+#   scripts/acceptance-session.sh [--transport websocket|udp] [--codec json|messagepack] \
+#       [--auth none|token] [--db none|postgres] [--presence none|redis] [--aspire true|false] \
+#       [--agents none|shared|claude|copilot|all] \
 #       [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep]
 set -euo pipefail
 
-AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false
+TRANSPORT=websocket CODEC=json AUTH=none DB=none PRESENCE=none ASPIRE=false AGENTS=shared
+PACKAGE="" COMPOSE=false KEEP=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --transport) TRANSPORT="$2"; shift 2 ;;
+    --codec) CODEC="$2"; shift 2 ;;
+    --auth) AUTH="$2"; shift 2 ;;
+    --db) DB="$2"; shift 2 ;;
+    --presence) PRESENCE="$2"; shift 2 ;;
+    --aspire) ASPIRE="$2"; shift 2 ;;
     --agents) AGENTS="$2"; shift 2 ;;
     --package) PACKAGE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --compose) COMPOSE=true; shift ;;
@@ -52,8 +62,9 @@ fi
 step "Install $(basename "$PACKAGE") into an isolated template hive"
 dotnet new install "$PACKAGE" --debug:custom-hive "$HIVE" >/dev/null
 
-step "Generate --agents $AGENTS"
-dotnet new ek-session -n "$NAME" -o "$OUT" --agents "$AGENTS" --debug:custom-hive "$HIVE"
+OPTIONS=(--transport "$TRANSPORT" --codec "$CODEC" --auth "$AUTH" --db "$DB" --presence "$PRESENCE" --aspire "$ASPIRE" --agents "$AGENTS")
+step "Generate ${OPTIONS[*]}"
+dotnet new ek-session -n "$NAME" -o "$OUT" "${OPTIONS[@]}" --debug:custom-hive "$HIVE"
 cd "$OUT"
 git init -q && git add -A
 
@@ -74,8 +85,21 @@ case "$AGENTS" in
 esac
 
 step "template-origin.json records the template and options"
-grep -q '"template": "Ekin.Templates.Session"' template-origin.json && grep -q "\"agents\": \"$AGENTS\"" template-origin.json \
-  || fail "template-origin.json does not record the template and options"
+grep -q '"template": "Ekin.Templates.Session"' template-origin.json || fail "template-origin.json does not record the template"
+for pair in transport="\"$TRANSPORT\"" codec="\"$CODEC\"" auth="\"$AUTH\"" db="\"$DB\"" presence="\"$PRESENCE\"" aspire="$ASPIRE" agents="\"$AGENTS\""; do
+  grep -q "\"${pair%%=*}\": ${pair#*=}" template-origin.json || fail "template-origin.json does not record ${pair%%=*}"
+done
+
+step "Each option brings its own files and no others"
+has() { [[ -e "$1" ]] || fail "$2 must give $1"; }
+lacks() { [[ ! -e "$1" ]] || fail "$2 must not give $1"; }
+SERVER="src/$NAME.Server"
+if [[ "$TRANSPORT" == udp ]]; then has "$SERVER/Transport/Udp/UdpTransport.cs" "--transport udp"; else lacks "$SERVER/Transport/Udp" "--transport websocket"; fi
+if [[ "$CODEC" == messagepack ]]; then has "$SERVER/Protocol/MessagePackMessageCodec.cs" "--codec messagepack"; else lacks "$SERVER/Protocol/MessagePackMessageCodec.cs" "--codec json"; fi
+if [[ "$AUTH" == token ]]; then has "$SERVER/Auth/TokenValidator.cs" "--auth token"; else lacks "$SERVER/Auth" "--auth none"; fi
+if [[ "$DB" == postgres ]]; then has "$SERVER/Data/Migrations" "--db postgres"; else lacks "$SERVER/Data" "--db none"; fi
+if [[ "$PRESENCE" == redis ]]; then has "$SERVER/Presence/RedisPresence.cs" "--presence redis"; else lacks "$SERVER/Presence/RedisPresence.cs" "--presence none"; fi
+if [[ "$ASPIRE" == true ]]; then has "src/$NAME.AppHost/AppHost.cs" "--aspire"; else lacks "src/$NAME.AppHost" "no --aspire"; fi
 
 step "Restore"
 dotnet restore --nologo
@@ -138,6 +162,15 @@ if [[ "$COMPOSE" == true ]]; then
   step "docker compose up and /health/ready"
   # Every connection of the load test comes from this machine, so allow more than the production limit.
   echo "MAX_CONNECTIONS_PER_ADDRESS=1000" > .env
+  [[ "$DB" == postgres ]] && echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> .env
+  [[ "$PRESENCE" == redis ]] && echo "PRESENCE_PASSWORD=$(openssl rand -hex 16)" >> .env
+  AUTH_ENV=()
+  if [[ "$AUTH" == token ]]; then
+    # A shared signing key stands in for an identity provider; the scripts below sign their own tokens.
+    AUTH_KEY="$(openssl rand -base64 32)"
+    printf 'AUTH_SIGNING_KEY=%s\nAUTH_ISSUER=https://id.example.com\nAUTH_AUDIENCE=acme-live\n' "$AUTH_KEY" >> .env
+    AUTH_ENV=(-e "AUTH_KEY=$AUTH_KEY" -e AUTH_ISSUER=https://id.example.com -e AUTH_AUDIENCE=acme-live)
+  fi
   docker compose up -d --build
   ready=false
   for _ in $(seq 1 60); do
@@ -147,10 +180,24 @@ if [[ "$COMPOSE" == true ]]; then
   [[ "$ready" == true ]] || { docker compose logs; fail "/health/ready did not answer 200"; }
   [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" == 404 ]] || fail "the Development test page is served in Production"
   [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ws)" == 426 ]] || fail "/ws did not ask a plain request to upgrade"
+  curl -fsS http://localhost:8080/presence | jq -e '.online >= 0 and (.rooms | type == "object")' > /dev/null || fail "/presence did not answer"
+
+  # Signs an HS256 access token like an identity provider would, when the server wants one.
+  cat > "$WORK/token.mjs" <<'JS'
+import { createHmac } from "node:crypto";
+const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+export function token(sub, name) {
+  if (!process.env.AUTH_KEY) return undefined;
+  const now = Math.floor(Date.now() / 1000);
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub, name, iss: process.env.AUTH_ISSUER, aud: process.env.AUTH_AUDIENCE, iat: now, nbf: now, exp: now + 600 })}`;
+  return `${body}.${createHmac("sha256", Buffer.from(process.env.AUTH_KEY, "base64")).update(body).digest("base64url")}`;
+}
+JS
 
   step "A session over a real WebSocket: hello, join, chat, resume after a drop"
   # Node 22 has WebSocket built in; its image is used so the runner's own Node version does not matter.
   cat > "$WORK/session.mjs" <<'JS'
+import { token } from "./token.mjs";
 const url = "ws://localhost:8080/ws";
 const fail = (message) => { console.error(message); process.exit(1); };
 setTimeout(() => fail("timed out"), 15000);
@@ -171,8 +218,8 @@ function open(hello) {
   const send = (message) => ws.send(JSON.stringify(message));
   return new Promise((resolve) => { ws.onopen = () => { send(hello); resolve({ ws, next, send }); }; });
 }
-const ana = await open({ type: "hello", versions: [1], name: "Ana" });
-const bo = await open({ type: "hello", versions: [1], name: "Bo" });
+const ana = await open({ type: "hello", versions: [1], name: "Ana", accessToken: token("ana", "Ana") });
+const bo = await open({ type: "hello", versions: [1], name: "Bo", accessToken: token("bo", "Bo") });
 const welcome = await ana.next("welcome");
 await bo.next("welcome");
 ana.send({ type: "join", room: "acceptance" });
@@ -183,27 +230,40 @@ await ana.next("member-joined");
 ana.ws.close(4000, "drop");
 bo.send({ type: "chat", room: "acceptance", text: "while you were away" });
 await bo.next("chat");
-const again = await open({ type: "hello", versions: [1], resume: { token: welcome.token, lastSeq: joined.seq + 1 } });
+const again = await open({ type: "hello", versions: [1], accessToken: token("ana", "Ana"), resume: { token: welcome.token, lastSeq: joined.seq + 1 } });
 const resumed = await again.next("welcome");
 if (!resumed.resumed || resumed.sessionId !== welcome.sessionId) fail(`not resumed: ${JSON.stringify(resumed)}`);
 const missed = await again.next("chat");
 if (missed.text !== "while you were away") fail(`wrong replay: ${JSON.stringify(missed)}`);
+if (process.env.HISTORY === "true") {
+  // A newcomer gets the room's chat from the database-backed history.
+  const cy = await open({ type: "hello", versions: [1], name: "Cy", accessToken: token("cy", "Cy") });
+  await cy.next("welcome");
+  cy.send({ type: "join", room: "acceptance" });
+  const history = await cy.next("history");
+  if (!history.messages.some((line) => line.text === "while you were away")) fail(`no history: ${JSON.stringify(history)}`);
+}
 console.log("session, rooms, chat and resume work");
 process.exit(0);
 JS
-  node() { docker run --rm --network host -v "$WORK:/work:ro" node:22-alpine node "/work/$1"; }
+  node() { docker run --rm --network host -v "$WORK:/work:ro" -e "HISTORY=$([[ "$DB" == postgres ]] && echo true || echo false)" "${AUTH_ENV[@]}" node:22-alpine node "/work/$1"; }
   node session.mjs || { docker compose logs server; fail "the WebSocket session did not work"; }
 
   step "k6 load test against the container"
-  docker run --rm -i --network host -e VUS=20 -e DURATION=15s grafana/k6:2.4.0 run --quiet - < loadtest/sessions.js \
+  LOAD_TOKEN=()
+  if [[ "$AUTH" == token ]]; then
+    LOAD_TOKEN=(-e "ACCESS_TOKEN=$(docker run --rm -v "$WORK:/work:ro" "${AUTH_ENV[@]}" node:22-alpine node -e 'import("/work/token.mjs").then((m) => console.log(m.token("load", "Load")))')")
+  fi
+  docker run --rm -i --network host -e VUS=20 -e DURATION=15s "${LOAD_TOKEN[@]}" grafana/k6:2.4.0 run --quiet - < loadtest/sessions.js \
     || { docker compose logs server; fail "the load test missed its thresholds"; }
 
   step "Stopping tells connected clients to come back"
   cat > "$WORK/drain.mjs" <<'JS'
+import { token } from "./token.mjs";
 const ws = new WebSocket("ws://localhost:8080/ws");
 let closing = false;
 setTimeout(() => { console.error("timed out"); process.exit(1); }, 40000);
-ws.onopen = () => ws.send(JSON.stringify({ type: "hello", versions: [1] }));
+ws.onopen = () => ws.send(JSON.stringify({ type: "hello", versions: [1], accessToken: token("drain", "Drain") }));
 ws.onmessage = (event) => {
   const message = JSON.parse(event.data);
   if (message.type === "welcome") console.log("connected");
@@ -223,4 +283,4 @@ JS
 fi
 
 echo
-echo "Acceptance passed: ek-session --agents $AGENTS$([[ "$COMPOSE" == true ]] && echo " (with docker compose)")"
+echo "Acceptance passed: ek-session ${OPTIONS[*]}$([[ "$COMPOSE" == true ]] && echo " (with docker compose)")"

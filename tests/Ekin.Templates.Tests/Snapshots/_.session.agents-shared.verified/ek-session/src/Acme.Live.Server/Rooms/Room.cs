@@ -13,7 +13,6 @@ internal sealed partial class Room : IDisposable
     private readonly Dictionary<string, (Session Session, RoomMember Member)> _members = new(StringComparer.Ordinal);
     private readonly IRoomGame _game;
     private readonly RoomOptions _options;
-    private readonly IMessageCodec _codec;
     private readonly ServerMetrics _metrics;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -21,6 +20,7 @@ internal sealed partial class Room : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _posting = new();
     private readonly TimeSpan _period;
+    private int _memberCount;
     private long _tick;
     private long _lastTickAt;
     private long _emptySince;
@@ -28,12 +28,11 @@ internal sealed partial class Room : IDisposable
     private Task _ticker = Task.CompletedTask;
     private bool _closed;
 
-    public Room(string name, IRoomGame game, RoomOptions options, IMessageCodec codec, ServerMetrics metrics, TimeProvider time, ILogger logger, Func<Room, bool> closeWhenIdle)
+    public Room(string name, IRoomGame game, RoomOptions options, ServerMetrics metrics, TimeProvider time, ILogger logger, Func<Room, bool> closeWhenIdle)
     {
         Name = name;
         _game = game;
         _options = options;
-        _codec = codec;
         _metrics = metrics;
         _time = time;
         _logger = logger;
@@ -48,6 +47,9 @@ internal sealed partial class Room : IDisposable
     }
 
     public string Name { get; }
+
+    /// <summary>Members right now, for presence. Read from other threads, so it may be a moment behind.</summary>
+    public int MemberCount => Volatile.Read(ref _memberCount);
 
     /// <summary>True once the room stopped taking work; a new room of the same name may be made.</summary>
     public bool IsClosed
@@ -190,6 +192,7 @@ internal sealed partial class Room : IDisposable
             var member = new RoomMember(session.Id, session.Name);
             Broadcast(new MemberJoined(Name, session.Member));
             _members[session.Id] = (session, member);
+            Volatile.Write(ref _memberCount, _members.Count);
             session.AddRoom(Name);
             _game.Join(member);
         }
@@ -206,6 +209,7 @@ internal sealed partial class Room : IDisposable
             return;
         }
 
+        Volatile.Write(ref _memberCount, _members.Count);
         session.RemoveRoom(Name);
         _game.Leave(entry.Member);
         if (notify)
@@ -237,12 +241,20 @@ internal sealed partial class Room : IDisposable
             return;
         }
 
-        if (_game.Tick(elapsed) is { } state)
+        var state = _game.Tick(elapsed);
+        if (state is not null)
         {
-            // Encoded once for everyone: state goes out every tick, so this is the hot path.
-            var bytes = _codec.Encode(new RoomState(Name, _tick, state));
+            // Encoded once per codec, not per member: state goes out every tick, so this is the hot path.
+            var message = new RoomState(Name, _tick, state.Value);
+            var encoded = new Dictionary<IMessageCodec, ReadOnlyMemory<byte>>(capacity: 2);
             foreach (var (session, _) in _members.Values)
             {
+                var codec = session.Codec;
+                if (!encoded.TryGetValue(codec, out var bytes))
+                {
+                    encoded[codec] = bytes = codec.Encode(message);
+                }
+
                 session.SendDroppable(bytes);
             }
         }

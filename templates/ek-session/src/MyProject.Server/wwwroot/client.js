@@ -28,8 +28,20 @@ function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }
 
+//#if (UseTokenAuth)
+// Development only: the server hands out test tokens. A real client gets one from your identity provider.
+async function accessToken() {
+  const response = await fetch(`/dev/token?name=${encodeURIComponent($("name").value)}`, { method: "POST" });
+  return (await response.json()).token;
+}
+
+async function connect() {
+  wanted = true;
+  const token = await accessToken();
+//#else
 function connect() {
   wanted = true;
+//#endif
   const url = new URL("/ws", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   socket = new WebSocket(url);
@@ -39,6 +51,9 @@ function connect() {
       type: "hello",
       versions: [1],
       name: $("name").value,
+//#if (UseTokenAuth)
+      accessToken: token,
+//#endif
       resume: session ? { token: session.token, lastSeq } : undefined,
     });
   });

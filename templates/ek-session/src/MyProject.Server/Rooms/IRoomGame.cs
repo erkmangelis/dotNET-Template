@@ -24,6 +24,14 @@ internal interface IRoomGame
 
     /// <summary>The whole current state, for a member who just joined.</summary>
     JsonElement? Snapshot();
+#if (UsePostgres)
+
+    /// <summary>
+    /// Called after each tick: when a round has just ended, its result (scores, winner, anything
+    /// worth keeping) to store in the round_results table, else null. The dots sample has no rounds.
+    /// </summary>
+    JsonElement? TakeResult() => null;
+#endif
 }
 
 /// <summary>Makes the game for a new room. The room name can pick between several games.</summary>

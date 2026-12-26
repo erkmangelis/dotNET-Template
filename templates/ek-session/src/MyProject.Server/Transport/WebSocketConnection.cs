@@ -42,6 +42,8 @@ internal sealed partial class WebSocketConnection : IClientConnection, IDisposab
 
     public IPAddress? RemoteAddress { get; }
 
+    public IMessageCodec Codec => _codec;
+
     public void StartSending(CancellationToken cancellationToken) => _sending = SendLoopAsync(cancellationToken);
 
     public bool TrySend(OutboundMessage message) => _queue.Writer.TryWrite(message);

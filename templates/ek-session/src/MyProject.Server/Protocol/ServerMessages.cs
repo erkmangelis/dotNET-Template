@@ -16,6 +16,9 @@ namespace MyProject.Server.Protocol;
 [JsonDerivedType(typeof(MemberLeft), "member-left")]
 [JsonDerivedType(typeof(RoomState), "state")]
 [JsonDerivedType(typeof(ChatMessage), "chat")]
+#if (UsePostgres)
+[JsonDerivedType(typeof(ChatHistory), "history")]
+#endif
 [JsonDerivedType(typeof(Pong), "pong")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
 [JsonDerivedType(typeof(ServerClosing), "server-closing")]
@@ -46,6 +49,13 @@ internal sealed record MemberLeft(string Room, string MemberId) : ServerMessage;
 internal sealed record RoomState(string Room, long Tick, JsonElement Data) : ServerMessage;
 
 internal sealed record ChatMessage(string Room, MemberInfo From, string Text) : ServerMessage;
+#if (UsePostgres)
+
+/// <summary>The room's latest chat lines, oldest first, sent after <see cref="Joined"/> when there are any.</summary>
+internal sealed record ChatHistory(string Room, ChatEntry[] Messages) : ServerMessage;
+
+internal sealed record ChatEntry(MemberInfo From, string Text, DateTimeOffset At);
+#endif
 
 internal sealed record Pong : ServerMessage;
 

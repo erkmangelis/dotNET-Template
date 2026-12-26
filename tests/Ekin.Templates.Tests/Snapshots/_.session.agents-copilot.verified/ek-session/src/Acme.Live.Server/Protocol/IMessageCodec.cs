@@ -9,6 +9,9 @@ namespace Acme.Live.Server.Protocol;
 /// </summary>
 internal interface IMessageCodec
 {
+    /// <summary>The WebSocket subprotocol a client asks for to get this codec; JSON is also the default with none.</summary>
+    string Subprotocol { get; }
+
     /// <summary>Text for JSON, binary for a binary format; the transport frames messages with it.</summary>
     WebSocketMessageType MessageType { get; }
 
@@ -23,6 +26,8 @@ internal sealed class InvalidMessageException(string message, Exception? inner =
 /// <summary>JSON, one object per message, with the source-generated <see cref="ProtocolJson"/> serializers.</summary>
 internal sealed class JsonMessageCodec : IMessageCodec
 {
+    public string Subprotocol => "ek-json";
+
     public WebSocketMessageType MessageType => WebSocketMessageType.Text;
 
     public ReadOnlyMemory<byte> Encode(ServerMessage message) =>

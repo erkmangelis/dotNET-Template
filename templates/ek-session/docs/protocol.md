@@ -3,6 +3,12 @@
 Clients talk to the server over one WebSocket at `/ws`. Every message is a JSON object in a text
 frame, with a `type` field that says what it is. This page is the contract for client authors: a
 browser, a game engine (Godot, Unity, Unreal), a mobile app or another server.
+<!--#if (UseMessagePack) -->
+The same messages can also travel as MessagePack; see [Encodings](#encodings).
+<!--#endif -->
+<!--#if (UseUdp) -->
+Native clients can also use UDP; see [docs/clients.md](clients.md#udp-with-litenetlib).
+<!--#endif -->
 
 ## Connecting
 
@@ -13,8 +19,20 @@ browser, a game engine (Godot, Unity, Unreal), a mobile app or another server.
 3. The server answers `welcome` with your session id and a resume token. Keep the token; it is how
    you come back after a drop.
 
+<!--#if (UseTokenAuth) -->
+`hello` must carry `accessToken`: a JWT from your identity provider, for this server's audience
+(`Auth:Audience`). The display name and the user come from the token (`name` or
+`preferred_username`, and `sub`); a `name` in `hello` counts only when the token has none. Without a
+valid token the server answers `unauthorized` and closes with 4004. Every `hello` is checked, a
+resume too, and only the same user (`sub`) can resume a session. In Development,
+`POST /dev/token?name=Ana` returns a test token.
+
+```json
+{"type":"hello","versions":[1],"accessToken":"<a JWT>"}
+<!--#else -->
 ```json
 {"type":"hello","versions":[1],"name":"Ana"}
+<!--#endif -->
 {"type":"welcome","version":1,"sessionId":"s_ckU0LX1F","token":"your-resume-token","resumed":false,"resumeSeconds":30,"rooms":[]}
 ```
 
@@ -26,7 +44,11 @@ an `unsupported-version` error. This is how the protocol changes without breakin
 
 | type | fields | what it does |
 | --- | --- | --- |
+<!--#if (UseTokenAuth) -->
+| `hello` | `versions`, `accessToken`, `name`?, `resume`? | Starts or resumes a session. First message only. |
+<!--#else -->
 | `hello` | `versions`, `name`?, `resume`? | Starts or resumes a session. First message only. |
+<!--#endif -->
 | `join` | `room` | Joins a room (1 to 32 of `a-z`, `0-9`, `-`, not starting or ending with `-`). |
 | `leave` | `room` | Leaves a room. |
 | `input` | `room`, `data` | Input for the room's game; `data` is whatever the game expects. |
@@ -48,6 +70,9 @@ error, not a silently ignored field.
 | `member-left` | `room`, `memberId` | Someone else left, or their session ended. |
 | `state` | `room`, `tick`, `data` | The room's game state, sent on ticks when something changed. |
 | `chat` | `room`, `from`, `text` | Chat in a room, yours included. |
+<!--#if (UsePostgres) -->
+| `history` | `room`, `messages` | Right after `joined`: the room's latest chat lines (`from`, `text`, `at`), oldest first. |
+<!--#endif -->
 | `pong` | | Answer to `ping`. |
 | `error` | `code`, `message`, `replyTo`? | A message was refused. See [Errors](#errors). |
 | `server-closing` | `retryAfterSeconds` | The server is stopping. Reconnect after that long. |
@@ -93,13 +118,16 @@ session's old connection with 4001.
 | `bad-input` | The game refused the `input` data. |
 | `invalid-text` | Empty chat, over `Rooms:MaxChatLength`, or with control characters. |
 | `busy` | The room's inbox is full. Send less, or try again shortly. |
+<!--#if (UseTokenAuth) -->
+| `unauthorized` | No access token, or one that is expired, badly signed or for another audience. Closes (4004). |
+<!--#endif -->
 
 ## Close codes
 
 | code | meaning |
 | --- | --- |
 | 1000 | Normal close. |
-| 1003 | A binary frame; send text. |
+| 1003 | A frame of the wrong kind: text on a MessagePack connection, or binary on a JSON one. |
 | 1007 | A message that is not the protocol. |
 | 1008 | Handshake broken: no `hello`, unsupported version or bad name. |
 | 1009 | A message over `Server:MaxMessageBytes` (4096). |
@@ -108,10 +136,28 @@ session's old connection with 4001.
 | 4001 | The session was resumed on another connection. |
 | 4002 | Too slow: the send queue filled up. Resume. |
 | 4003 | No `hello` in time. |
+<!--#if (UseTokenAuth) -->
+| 4004 | No valid access token. Get a new one before reconnecting. |
+<!--#endif -->
 
 Reconnect after 1006 (dropped), 1012, 1013 and 4002 with a growing delay (1 s, 2 s, 4 s, up to 10 s)
 and your resume token. Do not reconnect after 1008, 4001 or a 1000 you sent.
 
+<!--#if (UseMessagePack) -->
+## Encodings
+
+A client picks the encoding with a WebSocket subprotocol when it connects:
+
+| subprotocol | frames |
+| --- | --- |
+| none, or `ek-json` | JSON text frames, as on this page. |
+| `ek-msgpack` | MessagePack binary frames: the same maps with the same keys, about a third smaller. |
+
+A subprotocol the server does not speak gets 400 before the upgrade. Each connection keeps its own
+encoding, so browsers on JSON and engines on MessagePack share rooms. Resuming on the other encoding
+works, but the missed messages are not replayed: the server sends each room again from fresh state.
+
+<!--#endif -->
 ## Origins
 
 Browsers send an `Origin` header, and any web site can open a WebSocket to any server with your
@@ -122,6 +168,5 @@ engines, apps, servers) always pass; they are not a browser acting for someone e
 ## Clients
 
 The Development test page (`src/MyProject.Server/wwwroot/client.js`) is a complete small client:
-handshake, resume with back-off, rooms, chat and drawing state. Engine clients follow the same
-steps: Godot has `WebSocketPeer`, Unity `System.Net.WebSockets.ClientWebSocket` (or a WebSocket
-package for WebGL builds), and both read and write JSON with their built-in parsers.
+handshake, resume with back-off, rooms, chat and drawing state. [docs/clients.md](clients.md) has
+Godot and Unity clients that follow the same steps.

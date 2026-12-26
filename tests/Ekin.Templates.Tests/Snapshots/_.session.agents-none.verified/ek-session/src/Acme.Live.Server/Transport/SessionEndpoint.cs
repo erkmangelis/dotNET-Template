@@ -21,7 +21,7 @@ internal static partial class SessionEndpoint
         SessionHost host,
         ConnectionLimiter limiter,
         DrainState drain,
-        IMessageCodec codec,
+        MessageCodecs codecs,
         IOptions<ServerOptions> options,
         ServerMetrics metrics,
         IHostEnvironment environment,
@@ -54,11 +54,20 @@ internal static partial class SessionEndpoint
             return;
         }
 
+        if (codecs.Negotiate(context.WebSockets.WebSocketRequestedProtocols) is not { } codec)
+        {
+            limiter.Release(address);
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsync($"Ask for one of these subprotocols: {string.Join(", ", codecs.All.Select(c => c.Subprotocol))}.");
+            return;
+        }
+
         metrics.ConnectionOpened();
         try
         {
             using var socket = await context.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
             {
+                SubProtocol = context.WebSockets.WebSocketRequestedProtocols.Count == 0 ? null : codec.Subprotocol,
                 KeepAliveInterval = TimeSpan.FromSeconds(15),
                 KeepAliveTimeout = TimeSpan.FromSeconds(15),
             });

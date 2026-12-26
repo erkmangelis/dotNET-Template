@@ -2,7 +2,7 @@
 
 Every capability the template was planned against: the 136 rows of the original blueprint (F001 to
 F136) and the 21 generator and distribution additions (X01 to X21), with where each one stands in
-1.2.0. Use it to find which option brings a capability, or to see that something is left to your
+1.3.0. Use it to find which option brings a capability, or to see that something is left to your
 application on purpose.
 
 | Status | Meaning |
