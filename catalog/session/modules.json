@@ -7,6 +7,98 @@
   },
   "options": [
     {
+      "name": "transport",
+      "type": "choice",
+      "default": "websocket",
+      "question": "How do clients connect?",
+      "description": "How clients connect. WebSocket always works (browsers, engines); 'udp' adds a LiteNetLib UDP listener beside it for native game clients that want lower latency.",
+      "choices": [
+        {
+          "value": "websocket",
+          "description": "WebSocket only, over the same HTTP port."
+        },
+        {
+          "value": "udp",
+          "description": "WebSocket plus a LiteNetLib UDP listener on its own port: reliable ordered messages for events, unreliable sequenced packets for state."
+        }
+      ]
+    },
+    {
+      "name": "codec",
+      "type": "choice",
+      "default": "json",
+      "question": "How are messages encoded?",
+      "description": "How messages are encoded on the wire. JSON always works; 'messagepack' adds a binary codec that clients pick with the ek-msgpack subprotocol.",
+      "choices": [
+        {
+          "value": "json",
+          "description": "JSON text frames only."
+        },
+        {
+          "value": "messagepack",
+          "description": "JSON plus MessagePack binary frames: the same message shapes, about a third smaller."
+        }
+      ]
+    },
+    {
+      "name": "auth",
+      "type": "choice",
+      "default": "none",
+      "question": "How do players or users sign in?",
+      "description": "Sign-in. 'token' makes every hello carry a JWT from your identity provider (or ek-api), checked against its signing keys; the name and user id come from the token.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "Anyone can connect and pick a name."
+        },
+        {
+          "value": "token",
+          "description": "A JWT in the hello message, validated against an OpenID Connect authority or a shared signing key. A development endpoint issues test tokens."
+        }
+      ]
+    },
+    {
+      "name": "db",
+      "type": "choice",
+      "default": "none",
+      "question": "Where should chat history and match results be kept?",
+      "description": "A database for what outlives a room: chat history and match results, written in the background so a room never waits on it.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "Nothing is stored; rooms live in memory only."
+        },
+        {
+          "value": "postgres",
+          "description": "PostgreSQL with EF Core migrations: chat history replayed to people who join, and results of finished rounds."
+        }
+      ]
+    },
+    {
+      "name": "presence",
+      "type": "choice",
+      "default": "none",
+      "question": "Should presence be shared between servers?",
+      "description": "Who is online. 'redis' shares presence across server instances, so /presence and room lists show everyone when you run more than one.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "Presence for this server only, in memory."
+        },
+        {
+          "value": "redis",
+          "description": "Presence in Redis with heartbeats and expiry, shared by every server instance."
+        }
+      ]
+    },
+    {
+      "name": "aspire",
+      "type": "bool",
+      "default": false,
+      "question": "Add a .NET Aspire AppHost for local development?",
+      "description": "Add a .NET Aspire AppHost that starts the server and the services it uses (PostgreSQL, Redis) for local development."
+    },
+    {
       "name": "agents",
       "type": "choice",
       "default": "shared",

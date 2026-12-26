@@ -2,9 +2,15 @@
   "specVersion": 1,
   "template": "Ekin.Templates.Session",
   "package": "Ekin.Templates",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "name": "Acme.Live",
   "options": {
+    "transport": "websocket",
+    "codec": "json",
+    "auth": "none",
+    "db": "none",
+    "presence": "none",
+    "aspire": false,
     "agents": "none"
   }
 }

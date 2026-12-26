@@ -7,14 +7,25 @@ namespace MyProject.Server.Rooms;
 internal sealed partial class RoomRegistry(
     IOptions<RoomOptions> options,
     IRoomGameFactory games,
-    IMessageCodec codec,
     ServerMetrics metrics,
     TimeProvider time,
+#if (UsePostgres)
+    RoomArchive archive,
+#endif
     ILoggerFactory loggers)
 {
     private readonly Dictionary<string, Room> _rooms = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
     private readonly ILogger _logger = loggers.CreateLogger<Room>();
+
+    /// <summary>Rooms with members, and how many each has.</summary>
+    public Dictionary<string, int> MemberCounts()
+    {
+        lock (_lock)
+        {
+            return _rooms.Values.Where(room => room.MemberCount > 0).ToDictionary(room => room.Name, room => room.MemberCount, StringComparer.Ordinal);
+        }
+    }
 
     public int Count
     {
@@ -46,7 +57,11 @@ internal sealed partial class RoomRegistry(
                         return ErrorCodes.ServerFull;
                     }
 
-                    room = new Room(name, games.Create(name), options.Value, codec, metrics, time, _logger, RemoveIfIdle);
+                    #if (UsePostgres)
+                    room = new Room(name, games.Create(name), options.Value, metrics, time, _logger, RemoveIfIdle, archive);
+#else
+                    room = new Room(name, games.Create(name), options.Value, metrics, time, _logger, RemoveIfIdle);
+#endif
                     _rooms[name] = room;
                     room.Start();
                 }

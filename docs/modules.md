@@ -72,10 +72,24 @@ Every `ek-session` project has these guides under `docs/`. The links open the te
 | --- | --- |
 | [protocol.md](../templates/ek-session/docs/protocol.md) | The messages, the versioned handshake, resuming after a drop, errors, close codes, origins |
 | [rooms.md](../templates/ek-session/docs/rooms.md) | How a room runs (actor, tick), writing your own room logic, limits |
+| [clients.md](../templates/ek-session/docs/clients.md) | Godot and Unity clients to start from; with `--transport udp`, a LiteNetLib client and what UDP does not protect |
 | [deployment.md](../templates/ek-session/docs/deployment.md) | Settings, TLS and proxies, restarts and draining, more than one server |
 | [load-testing.md](../templates/ek-session/docs/load-testing.md) | The k6 WebSocket load test and what its numbers mean |
 | [analyzers.md](../templates/ek-session/docs/analyzers.md) | The project's own analyzer rules, EK0001 to EK0003 |
 | [security-scanning.md](../templates/ek-session/docs/security-scanning.md) | CodeQL, gitleaks and the vulnerable package check |
+
+Its options (`ek list --template session`):
+
+| Option | Values | What it adds |
+| --- | --- | --- |
+| `--transport` | `websocket`, `udp` | A LiteNetLib UDP listener beside WebSocket, for native game clients |
+| `--codec` | `json`, `messagepack` | MessagePack binary frames for clients that ask for the `ek-msgpack` subprotocol |
+| `--auth` | `none`, `token` | A JWT in every `hello`, checked against an OpenID Connect authority or a shared key |
+| `--db` | `none`, `postgres` | Chat history and round results in PostgreSQL, written in the background |
+| `--presence` | `none`, `redis` | `/presence` shared across server instances through Redis or Valkey |
+| `--aspire` | `true`, `false` | An Aspire AppHost with the server and its services |
+
+Presets: `minimal`, `game`, `collab`, `assisted`.
 
 `--agents` works as for `ek-api`: `shared` gives `AGENTS.md`, `tests/AGENTS.md`, the recipes
 `.ai/workflows/add-room-game.md`, `add-message.md` and `review-change.md`, and `AgentGuidanceTests`;

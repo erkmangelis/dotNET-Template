@@ -9,14 +9,16 @@ namespace MyProject.Server.Sessions;
 /// </summary>
 internal sealed partial class SessionHost(
     SessionRegistry sessions,
+#if (UseTokenAuth)
+    TokenValidator tokens,
+#endif
     RoomRegistry rooms,
     MessageDispatcher dispatcher,
-    IMessageCodec codec,
     IOptions<ServerOptions> options,
     ServerMetrics metrics,
     ILogger<SessionHost> logger)
 {
-    public async Task RunAsync(WebSocketConnection connection, CancellationToken cancellationToken)
+    public async Task RunAsync(IClientConnection connection, CancellationToken cancellationToken)
     {
         Session? session = null;
         try
@@ -27,7 +29,17 @@ internal sealed partial class SessionHost(
                 return;
             }
 
+#if (UseTokenAuth)
+            if (await tokens.ValidateAsync(hello.AccessToken) is not { } identity)
+            {
+                Refuse(connection, CloseCodes.Unauthorized, ErrorCodes.Unauthorized, "Send a valid access token in hello.accessToken.", hello.Id);
+                return;
+            }
+
+            session = Start(connection, hello, identity);
+#else
             session = Start(connection, hello);
+#endif
             if (session is null)
             {
                 return;
@@ -60,7 +72,7 @@ internal sealed partial class SessionHost(
         }
         catch (UnsupportedMessageTypeException)
         {
-            connection.Close(CloseCodes.UnsupportedData, "send text messages", flush: false);
+            connection.Close(CloseCodes.UnsupportedData, connection.Codec.MessageType == WebSocketMessageType.Text ? "send text frames" : "send binary frames", flush: false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -82,7 +94,7 @@ internal sealed partial class SessionHost(
         }
     }
 
-    private async Task<Hello?> ReceiveHelloAsync(WebSocketConnection connection, CancellationToken cancellationToken)
+    private async Task<Hello?> ReceiveHelloAsync(IClientConnection connection, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(options.Value.HandshakeTimeoutSeconds));
@@ -112,7 +124,11 @@ internal sealed partial class SessionHost(
         return hello;
     }
 
-    private Session? Start(WebSocketConnection connection, Hello hello)
+#if (UseTokenAuth)
+    private Session? Start(IClientConnection connection, Hello hello, ClientIdentity identity)
+#else
+    private Session? Start(IClientConnection connection, Hello hello)
+#endif
     {
         if (ProtocolVersions.Negotiate(hello.Versions ?? []) is not { } version)
         {
@@ -121,14 +137,28 @@ internal sealed partial class SessionHost(
             return null;
         }
 
+#if (UseTokenAuth)
+        // The token's name wins over the one in hello, so nobody can pose as someone else.
+        var name = (identity.Name ?? hello.Name ?? "").Trim();
+        if (name.Length > 32)
+        {
+            name = name[..32];
+        }
+#else
         var name = (hello.Name ?? "").Trim();
+#endif
         if (name.Length > 32 || name.Any(char.IsControl))
         {
             Refuse(connection, CloseCodes.PolicyViolation, ErrorCodes.InvalidName, "A name is up to 32 characters, with no control characters.", hello.Id);
             return null;
         }
 
-        if (sessions.Find(hello, name.Length == 0 ? "Guest" : name, version) is not var (session, resumed))
+#if (UseTokenAuth)
+        var found = sessions.Find(hello, name.Length == 0 ? "Guest" : name, version, connection.Codec, identity.UserId);
+#else
+        var found = sessions.Find(hello, name.Length == 0 ? "Guest" : name, version, connection.Codec);
+#endif
+        if (found is not var (session, resumed))
         {
             Refuse(connection, CloseCodes.TryAgainLater, ErrorCodes.ServerFull, "The server is full. Try again later.", hello.Id);
             return null;
@@ -152,9 +182,9 @@ internal sealed partial class SessionHost(
         return session;
     }
 
-    private void Refuse(WebSocketConnection connection, int closeCode, string errorCode, string message, int? replyTo = null)
+    private static void Refuse(IClientConnection connection, int closeCode, string errorCode, string message, int? replyTo = null)
     {
-        connection.TrySend(new OutboundMessage(codec.Encode(new ErrorMessage(errorCode, message, replyTo)), Reliable: false));
+        connection.TrySend(new OutboundMessage(connection.Codec.Encode(new ErrorMessage(errorCode, message, replyTo)), Reliable: false));
         connection.Close(closeCode, errorCode);
     }
 

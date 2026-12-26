@@ -8,6 +8,12 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <!--#if (UsePostgres) -->
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <!--#endif -->
+    <!--#if (UseRedisPresence) -->
+    <PackageReference Include="Testcontainers.Redis" />
+    <!--#endif -->
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

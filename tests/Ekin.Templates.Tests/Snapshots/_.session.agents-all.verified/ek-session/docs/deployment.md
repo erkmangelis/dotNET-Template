@@ -42,15 +42,15 @@ On SIGTERM the server stops gently:
 3. Rooms finish what is in their inbox, then the process exits.
 
 Clients reconnect after the delay with their resume token. Sessions live in memory, so a restarted
-server does not have them: clients get a new session and join their rooms again. Keep
+server does not have them: clients get a new session and join their rooms again.
 `stop_grace_period` (35 s) above `Server:ShutdownTimeoutSeconds` (30), as compose does.
 
 ## More than one server
 
 One process holds its sessions and rooms in memory, so every member of a room must reach the same
-server. Running several servers needs either sticky routing by room (each room lives on one server)
-or a shared presence store. Until then, scale up (more CPU) before scaling out: one modern core runs
-many rooms of a light game.
+server. Running several servers needs sticky routing by room (each room lives on one server). Until
+then, scale up (more CPU) before scaling out: one modern core runs many rooms of a light game.
+`/presence` counts this server only. Generate with `--presence redis` to share it across servers.
 
 ## Health and telemetry
 

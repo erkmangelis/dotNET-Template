@@ -12,6 +12,24 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--#if (UsePostgres) -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!--#endif -->
+    <!--#if (UseUdp) -->
+    <PackageReference Include="LiteNetLib" />
+    <!--#endif -->
+    <!--#if (UseRedisPresence) -->
+    <PackageReference Include="StackExchange.Redis" />
+    <!--#endif -->
+    <!--#if (UseTokenAuth) -->
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
+    <!--#endif -->
+    <!--#if (UseMessagePack) -->
+    <PackageReference Include="MessagePack" />
+    <!--#endif -->
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />

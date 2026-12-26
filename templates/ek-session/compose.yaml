@@ -20,10 +20,76 @@ services:
       # Load tests from one address raise it (see docs/load-testing.md); keep it low in production.
       Server__MaxConnectionsPerAddress: ${MAX_CONNECTIONS_PER_ADDRESS:-20}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+#if (UsePostgres)
+      ConnectionStrings__Database: Host=db;Database=app;Username=app;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+#endif
+#if (UseRedisPresence)
+      ConnectionStrings__Presence: presence:6379,password=${PRESENCE_PASSWORD:?set PRESENCE_PASSWORD in .env}
+#endif
+#if (UseTokenAuth)
+      # Where access tokens come from: an OpenID Connect authority, or a shared HS256 key and issuer.
+      Auth__Authority: ${AUTH_AUTHORITY:-}
+      Auth__SigningKey: ${AUTH_SIGNING_KEY:-}
+      Auth__Issuer: ${AUTH_ISSUER:-}
+      Auth__Audience: ${AUTH_AUDIENCE:-ek-app-slug}
+#endif
     ports:
       - "${SERVER_PORT:-8080}:8080"
+#if (UseUdp)
+      # UDP for native clients. The tunnel carries only HTTP and WebSocket: open this port on the host's firewall.
+      - "${UDP_PORT:-5091}:5091/udp"
+#endif
+#if (UsePostgres || UseRedisPresence)
+    depends_on:
+#if (UsePostgres)
+      db:
+        condition: service_healthy
+#endif
+#if (UseRedisPresence)
+      presence:
+        condition: service_healthy
+#endif
+#endif
     # Longer than Server:ShutdownTimeoutSeconds, so clients are told to come back before the kill.
     stop_grace_period: 35s
+#if (UsePostgres)
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Loopback only: reachable from `dotnet run` on this machine, never from the network.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+#endif
+#if (UseRedisPresence)
+
+  # Valkey (BSD licence), the open fork of Redis: shared presence for every server instance.
+  presence:
+    image: valkey/valkey:9.1.3-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--requirepass", "${PRESENCE_PASSWORD:?set PRESENCE_PASSWORD in .env}", "--save", "", "--appendonly", "no"]
+    environment:
+      REDISCLI_AUTH: ${PRESENCE_PASSWORD:?set PRESENCE_PASSWORD in .env}
+    # Loopback only: reachable from `dotnet run` on this machine, never from the network.
+    ports:
+      - "127.0.0.1:${PRESENCE_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+#endif
 
   tunnel:
     image: cloudflare/cloudflared:2026.11.0
@@ -34,3 +100,8 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on:
       - server
+#if (UsePostgres)
+
+volumes:
+  db-data:
+#endif
