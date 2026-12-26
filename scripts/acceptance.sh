@@ -186,9 +186,9 @@ if [[ "$EFFECTIVE_DB" != sqlite ]]; then
 fi
 if [[ "$AUTH" == none ]]; then
   # The follow-up saga uses Wolverine's [SagaIdentityFrom], which has nothing to do with sign-in.
-  # The search, AI usage and retrieval tables have one shape whatever the options, so their rows
-  # always have an (empty) owner; the OpenAI client's key type is ApiKeyCredential.
-  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none" ':!**/NoteFollowUp.cs' ':!**/Features/Search/**' ':!**/Ai/**'
+  # The search, AI usage, retrieval and media tables have one shape whatever the options, so their
+  # rows always have an (empty) owner; the OpenAI client's key type is ApiKeyCredential.
+  leftover 'Identity|Bearer|RequireAuthorization|OwnerId|AppUser|ApiKey' "identity code or settings left with --auth none" ':!**/NoteFollowUp.cs' ':!**/Features/Search/**' ':!**/Ai/**' ':!**/Features/Media/**'
   [[ ! -e src/$NAME.Api/Features/Auth && ! -e src/$NAME.Api/Features/ApiKeys ]] || fail "auth folders left with --auth none"
 fi
 if [[ "$ACCOUNTS" == false ]]; then
@@ -248,8 +248,8 @@ fi
 if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$FULLTEXT" != meilisearch && "$RAG" == false ]]; then
   leftover 'IOutboxItem' "outbox code left without notifications, webhooks, Meilisearch or retrieval"
 fi
-if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$BILLING" == none && "$FULLTEXT" == none && "$GEO" == false && "$TIMESERIES" == false && "$AI" == none ]]; then
-  leftover 'ModuleDatabase|efbundle-' "module database code left without notifications, webhooks, billing, search, places, readings or AI"
+if [[ "$NOTIFICATIONS" == false && "$WEBHOOKS" == false && "$BILLING" == none && "$FULLTEXT" == none && "$GEO" == false && "$TIMESERIES" == false && "$AI" == none && "$MEDIA" == false ]]; then
+  leftover 'ModuleDatabase|efbundle-' "module database code left without notifications, webhooks, billing, search, places, readings, AI or media"
 fi
 case "$ARCHITECTURE" in
   compact)
@@ -267,9 +267,9 @@ if [[ "$MESSAGING" == none ]]; then
   [[ ! -e docs/messaging.md ]] || fail "messaging guide left with --messaging none"
 fi
 if [[ "$TENANCY" == none ]]; then
-  # The search, AI usage and retrieval tables have one shape whatever the options, so their rows
-  # always have an (empty) organization.
-  leftover 'ITenantOwned|TenantFilter|TenantContext|OrganizationDirectory|X-Organization-Id|/v1/organizations|OrganizationId' "tenancy code or settings left with --tenancy none" ':!**/Features/Search/**' ':!**/Ai/**'
+  # The search, AI usage, retrieval and media tables have one shape whatever the options, so their
+  # rows always have an (empty) organization.
+  leftover 'ITenantOwned|TenantFilter|TenantContext|OrganizationDirectory|X-Organization-Id|/v1/organizations|OrganizationId' "tenancy code or settings left with --tenancy none" ':!**/Features/Search/**' ':!**/Ai/**' ':!**/Features/Media/**'
   [[ ! -e src/$NAME.Api/Features/Tenancy && ! -e docs/tenancy.md ]] || fail "tenancy folders left with --tenancy none"
   leftover 'DataExport|DataDeletion|ApprovalWorkflow|IApprovalAction|"Compliance"|Compliance__|approvals\.decide|organizations\.manage' "compliance or approval code left with --tenancy none"
   [[ ! -e src/$NAME.Api/Features/Compliance && ! -e src/$NAME.Api/Features/Approvals && ! -e docs/compliance.md ]] || fail "compliance folders left with --tenancy none"
