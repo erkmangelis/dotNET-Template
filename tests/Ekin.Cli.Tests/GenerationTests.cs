@@ -30,6 +30,25 @@ public sealed partial class GenerationTests(GenerationTests.Hive hive) : IClassF
         AssertSameTree(plain, cli);
     }
 
+    public static TheoryData<string> SessionPresets => [.. Catalogs.Embedded.Get("session").Presets.Select(preset => preset.Name)];
+
+    [Theory]
+    [MemberData(nameof(SessionPresets))]
+    public async Task Another_template_is_generated_as_plain_dotnet_new_would(string preset)
+    {
+        using var work = new TemporaryDirectory();
+        var cli = Path.Combine(work.Path, "cli");
+        var plain = Path.Combine(work.Path, "plain");
+
+        var output = await RunTool(work.Path, "new", "Acme.Live", "--template", "session", "--preset", preset, "-o", cli, "-y");
+        var command = SameAsLine().Match(output).Groups[1].Value.Split(' ');
+        Assert.Equal(["new", "ek-session", "-n", "Acme.Live", "-o", cli], command[..6]);
+        await hive.Session.GenerateAsync("Acme.Live", plain, command[6..], CancellationToken.None);
+
+        AssertSameTree(plain, cli);
+        Assert.Equal("Ekin.Templates.Session", ProjectSpec.Read(Path.Combine(cli, "template-origin.json")).Template);
+    }
+
     [Fact]
     public async Task A_saved_spec_generates_the_same_project_again()
     {
@@ -142,12 +161,18 @@ public sealed partial class GenerationTests(GenerationTests.Hive hive) : IClassF
     {
         public DotnetNew DotnetNew { get; private set; } = null!;
 
-        public async Task InitializeAsync() =>
+        public DotnetNew Session { get; private set; } = null!;
+
+        public async Task InitializeAsync()
+        {
             DotnetNew = await DotnetNew.InstallAsync(Repository.BundledPackage, "ek-api", CancellationToken.None);
+            Session = await DotnetNew.InstallAsync(Repository.BundledPackage, "ek-session", CancellationToken.None);
+        }
 
         public Task DisposeAsync()
         {
             DotnetNew.Dispose();
+            Session.Dispose();
             return Task.CompletedTask;
         }
     }

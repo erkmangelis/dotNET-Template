@@ -1,0 +1,21 @@
+{
+  "catalogVersion": 1,
+  "templates": [
+    {
+      "shortName": "ek-api",
+      "alias": "api",
+      "summary": "A hardened HTTP API with optional sign-in, databases, jobs, files, real-time, tenancy, billing, search, AI and more.",
+      "modules": "modules.json",
+      "presets": "presets.json",
+      "schema": "schemas/ek-spec.schema.json"
+    },
+    {
+      "shortName": "ek-session",
+      "alias": "session",
+      "summary": "A real-time session server: WebSocket sessions with resume, rooms on a fixed tick, limits and draining.",
+      "modules": "session/modules.json",
+      "presets": "session/presets.json",
+      "schema": "schemas/ek-session-spec.schema.json"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+﻿# Local run and the single-server deployment. See docs/deployment.md.
+#   cp .env.example .env    # then fill it in
+#   docker compose up -d --build
+# With the HTTPS tunnel: docker compose --profile tunnel up -d --build
+name: acme-live
+
+services:
+  server:
+    build:
+      context: .
+      target: final
+    image: ${SERVER_IMAGE:-acme-live-server}:${SERVER_TAG:-local}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # TLS ends at the tunnel; trust X-Forwarded-* only from the compose network.
+      ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12
+      # Browsers may connect only from these sites (comma-free list, one per index).
+      Server__AllowedOrigins__0: ${ALLOWED_ORIGIN:-}
+      # Load tests from one address raise it (see docs/load-testing.md); keep it low in production.
+      Server__MaxConnectionsPerAddress: ${MAX_CONNECTIONS_PER_ADDRESS:-20}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    # Longer than Server:ShutdownTimeoutSeconds, so clients are told to come back before the kill.
+    stop_grace_period: 35s
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.0
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - server

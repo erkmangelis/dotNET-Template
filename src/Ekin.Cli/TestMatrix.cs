@@ -16,7 +16,35 @@ public static class TestMatrix
             .ToList();
         var pairwise = Pairwise(catalog, rows.Select(row => row.Options));
         rows.AddRange(pairwise.Select((options, index) => new Row($"pairwise {index + 1:00}", options)));
+
+        // A template with one option has no pairs: cover each of its values on its own instead.
+        var single = Singles(catalog, rows.Select(row => row.Options));
+        rows.AddRange(single.Select((options, index) => new Row($"single {index + 1:00}", options)));
         return rows;
+    }
+
+    /// <summary>A supported combination for each option value no row has yet, the other options as near their defaults as the rules allow.</summary>
+    public static IReadOnlyList<IReadOnlyDictionary<string, string>> Singles(Catalog catalog, IEnumerable<IReadOnlyDictionary<string, string>> covered)
+    {
+        var rows = covered.ToList();
+        var chosen = new List<IReadOnlyDictionary<string, string>>();
+        foreach (var option in catalog.Options)
+        {
+            foreach (var value in option.Choices.Select(choice => choice.Value))
+            {
+                if (rows.Concat(chosen).Any(row => row[option.Name] == value))
+                {
+                    continue;
+                }
+
+                if (SpecResolver.Resolve(catalog, null, null, new Dictionary<string, string> { [option.Name] = value }) is { Succeeded: true } result)
+                {
+                    chosen.Add(result.Spec!.Options);
+                }
+            }
+        }
+
+        return chosen;
     }
 
     /// <summary>Combinations that cover every pair the <paramref name="covered"/> rows (the presets) do not.</summary>

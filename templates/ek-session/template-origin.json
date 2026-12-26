@@ -1,0 +1,10 @@
+{
+  "specVersion": 1,
+  "template": "Ekin.Templates.Session",
+  "package": "Ekin.Templates",
+  "version": "EK_TEMPLATE_VERSION",
+  "name": "MyProject",
+  "options": {
+    "agents": "EK_AGENTS"
+  }
+}

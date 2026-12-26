@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Acme.Live.Analyzers/Acme.Live.Analyzers.csproj" />
+    <Project Path="src/Acme.Live.Analyzers.CodeFixes/Acme.Live.Analyzers.CodeFixes.csproj" />
+    <Project Path="src/Acme.Live.Server/Acme.Live.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Acme.Live.Analyzers.Tests/Acme.Live.Analyzers.Tests.csproj" />
+    <Project Path="tests/Acme.Live.Server.IntegrationTests/Acme.Live.Server.IntegrationTests.csproj" />
+    <Project Path="tests/Acme.Live.Server.UnitTests/Acme.Live.Server.UnitTests.csproj" />
+  </Folder>
+</Solution>

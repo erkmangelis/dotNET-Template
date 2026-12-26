@@ -1,0 +1,40 @@
+{
+  "catalogVersion": 1,
+  "template": {
+    "identity": "Ekin.Templates.Session",
+    "shortName": "ek-session",
+    "package": "Ekin.Templates"
+  },
+  "options": [
+    {
+      "name": "agents",
+      "type": "choice",
+      "default": "shared",
+      "question": "Guidance files for AI coding agents?",
+      "description": "Guidance files for AI coding agents: AGENTS.md files, workflow recipes and task handoffs, plus optional assistant adapters.",
+      "choices": [
+        {
+          "value": "none",
+          "description": "No agent guidance files."
+        },
+        {
+          "value": "shared",
+          "description": "AGENTS.md, read by most coding agents."
+        },
+        {
+          "value": "claude",
+          "description": "AGENTS.md plus a CLAUDE.md that imports it."
+        },
+        {
+          "value": "copilot",
+          "description": "AGENTS.md plus GitHub Copilot instructions (.github/copilot-instructions.md and path-specific instructions)."
+        },
+        {
+          "value": "all",
+          "description": "AGENTS.md plus every supported adapter: CLAUDE.md and the GitHub Copilot instructions."
+        }
+      ]
+    }
+  ],
+  "rules": []
+}

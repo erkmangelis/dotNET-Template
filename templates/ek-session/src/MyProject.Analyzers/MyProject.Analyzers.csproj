@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The team's own code rules, for what .editorconfig cannot say. Directory.Build.props runs them in
+    every project's build, so a broken rule fails CI like any other warning. Fixes for them are in
+    MyProject.Analyzers.CodeFixes, which only editors load. See docs/analyzers.md.
+  -->
+
+  <PropertyGroup>
+    <!-- Compilers load analyzers as .NET Standard 2.0, whatever the projects they check target. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MyProject.Analyzers.CodeFixes" />
+    <InternalsVisibleTo Include="MyProject.Analyzers.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The rules each release adds or changes (rule RS2008 asks for them). -->
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

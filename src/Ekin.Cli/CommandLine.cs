@@ -8,7 +8,7 @@ public sealed class UsageException(string message) : Exception(message);
 /// </summary>
 public sealed class CommandLine
 {
-    private static readonly string[] ValueOptions = ["preset", "spec", "output", "save-spec", "package", "project", "from", "to", "source"];
+    private static readonly string[] ValueOptions = ["template", "preset", "spec", "output", "save-spec", "package", "project", "from", "to", "source"];
     private static readonly string[] FlagOptions = ["yes", "dry-run", "allow-dirty", "github", "help"];
 
     private readonly Dictionary<string, List<string>> _values = [];
@@ -53,7 +53,7 @@ public sealed class CommandLine
             var parts = argument.TrimStart('-').Split('=', 2);
             var name = parts[0];
             var inline = parts.Length == 2 ? parts[1] : null;
-            name = name switch { "o" => "output", "n" => "name", "y" => "yes", "h" => "help", _ => name };
+            name = name switch { "o" => "output", "n" => "name", "y" => "yes", "h" => "help", "t" => "template", _ => name };
 
             if (name == "name")
             {
@@ -91,6 +91,49 @@ public sealed class CommandLine
         }
 
         return line;
+    }
+
+    /// <summary>
+    /// Which template a command line is about, worked out before the full parse (template options
+    /// differ per template): <c>--template</c>, else the template a spec or a project's
+    /// template-origin.json names, else the default. <c>Explicit</c> is false for the default.
+    /// </summary>
+    public static (Catalog Catalog, bool Explicit) PickTemplate(string[] args, Catalogs catalogs)
+    {
+        string? Option(string name, string? alias = null)
+        {
+            for (var index = 0; index < args.Length; index++)
+            {
+                var parts = args[index].TrimStart('-').Split('=', 2);
+                if (args[index].StartsWith('-') && (parts[0] == name || parts[0] == alias))
+                {
+                    return parts.Length == 2 ? parts[1] : index + 1 < args.Length ? args[index + 1] : throw new UsageException($"--{name} needs a value.");
+                }
+            }
+
+            return null;
+        }
+
+        if (Option("template", "t") is { } named)
+        {
+            return (catalogs.Get(named), true);
+        }
+
+        var command = args.Length > 0 && !args[0].StartsWith('-') ? args[0] : null;
+        var firstPositional = args.Length > 1 && !args[1].StartsWith('-') ? args[1] : null;
+        var file = command switch
+        {
+            "new" => Option("spec"),
+            "check" => firstPositional,
+            "update" => Path.Combine(Option("project") ?? firstPositional ?? ".", ProjectUpdater.OriginFile),
+            _ => null,
+        };
+        if (file is not null && File.Exists(file) && ProjectSpec.Read(file).Template is { } template && catalogs.Find(template) is { } found)
+        {
+            return (found, true);
+        }
+
+        return (catalogs.Default, false);
     }
 
     private static string Next(string[] args, ref int index, string name) =>

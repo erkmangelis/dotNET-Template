@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MyProject.Analyzers/MyProject.Analyzers.csproj" />
+    <Project Path="src/MyProject.Analyzers.CodeFixes/MyProject.Analyzers.CodeFixes.csproj" />
+    <Project Path="src/MyProject.Server/MyProject.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MyProject.Analyzers.Tests/MyProject.Analyzers.Tests.csproj" />
+    <Project Path="tests/MyProject.Server.IntegrationTests/MyProject.Server.IntegrationTests.csproj" />
+    <Project Path="tests/MyProject.Server.UnitTests/MyProject.Server.UnitTests.csproj" />
+  </Folder>
+</Solution>

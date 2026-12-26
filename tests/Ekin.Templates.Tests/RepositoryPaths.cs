@@ -6,6 +6,8 @@ internal static class RepositoryPaths
 
     public static string Template => Path.Combine(Root, "templates", "ek-api");
 
+    public static string SessionTemplate => Path.Combine(Root, "templates", "ek-session");
+
     public static string Snapshots => Path.Combine(Root, "tests", "Ekin.Templates.Tests", "Snapshots");
 
     private static string FindRoot()

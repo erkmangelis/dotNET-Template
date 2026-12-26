@@ -9,12 +9,18 @@ them and keeps those projects up to date. *Ekin* is Turkish for "a sown field", 
 "sow!": the template is the seed you plant with `ek new`, and `ek update` tends the field each
 season.
 
-There is one template today: **`ek-api`**, a hardened ASP.NET Core HTTP API that fixes the
-security, testing and secrets gaps that come up again and again in project reviews.
+There are two templates:
+
+- **`ek-api`**, a hardened ASP.NET Core HTTP API that fixes the security, testing and secrets gaps
+  that come up again and again in project reviews.
+- **`ek-session`**, a real-time session server: clients hold a WebSocket open, start a session they
+  can resume after a dropped connection, and join rooms whose logic runs on a fixed tick. For
+  multiplayer games, virtual offices, shared whiteboards and live quizzes.
 
 ```bash
 dotnet new install Ekin.Templates
-dotnet new ek-api -n RideSense --auth identity --db postgres --agents claude
+dotnet new ek-api -n Acme.Notes --auth identity --db postgres --agents claude
+dotnet new ek-session -n Acme.Arena
 ```
 
 Or click **Use this template** on [ekin-api-template](https://github.com/erkmangelis/ekin-api-template):
@@ -25,7 +31,8 @@ Or with the tool, which asks what you need, offers presets and rejects unsupport
 
 ```bash
 dotnet tool install --global Ekin
-ek new RideSense --preset saas-api
+ek new Acme.Notes --preset saas-api
+ek new Acme.Arena --template session
 ek update        # later, inside the project: merge a newer template version's changes
 ```
 
@@ -112,6 +119,12 @@ the acceptance test ([scripts/acceptance.sh](scripts/acceptance.sh)):
 
 It also fails on any package with a known vulnerability.
 
+`ek-session` has its own matrix (`ek matrix --template session`: both presets and every `--agents`
+value) and acceptance test ([scripts/acceptance-session.sh](scripts/acceptance-session.sh)): the same
+build, format, test, style and analyzer checks, then in docker compose a real WebSocket session
+(hello, join, chat, resume after a drop), the k6 WebSocket load test, and a stop that must tell
+connected clients to come back.
+
 A `kubernetes` job installs the Helm chart on a throwaway kind cluster with the generated
 `scripts/kind-deploy.sh` and runs `helm test`, for the `saas-api` preset with gRPC, GraphQL and the
 Hetzner recipe (whose OpenTofu code it formats and validates) and for SQL Server with a worker and
@@ -154,7 +167,7 @@ dotnet run --project src/Ekin.Cli -- new       # the tool, from source
 scripts/acceptance.sh --auth identity --db postgres --email smtp --jobs hangfire --worker true --agents claude --compose
 ```
 
-Template sources live in [templates/ek-api](templates/ek-api). Conditional code uses the template
+Template sources live in [templates/ek-api](templates/ek-api) and [templates/ek-session](templates/ek-session). Conditional code uses the template
 engine's `#if (UsePostgres)`-style symbols defined in
 [template.json](templates/ek-api/.template.config/template.json). After an intended change to the
 output, run the snapshot tests and accept the new output with `scripts/accept-snapshots.sh`, then review the snapshot diff.
@@ -163,9 +176,10 @@ Migrations ship pre-generated in `templates/ek-api/.migrations`, one set per sig
 change to the EF model, run `scripts/add-migration.sh <Name>` to add a migration to every set from
 the current template; running it again with the newest migration's name replaces that migration.
 
-A new option also needs an entry in [catalog/modules.json](catalog/modules.json), a line in the
-template's `template-origin.json` and a regenerated [spec schema](schemas/ek-spec.schema.json); the
-tool tests say which one is missing. See [docs/cli.md](docs/cli.md#maintainers).
+A new option also needs an entry in [catalog/modules.json](catalog/modules.json) (for `ek-session`,
+[catalog/session/modules.json](catalog/session/modules.json)), a line in the template's
+`template-origin.json` and a regenerated [spec schema](schemas/ek-spec.schema.json); the tool tests
+say which one is missing. See [docs/cli.md](docs/cli.md#maintainers).
 
 Releases: push a `v*` tag. The release workflow packs the template and the `ek` tool, attests their
 build provenance and attaches both `.nupkg` files to a GitHub release; from 1.0 it then publishes

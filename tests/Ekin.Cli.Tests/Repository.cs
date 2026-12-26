@@ -6,7 +6,10 @@ internal static class Repository
 {
     public static string Root { get; } = FindRoot();
 
-    public static string Template => Path.Combine(Root, "templates", "ek-api");
+    public static string Template => TemplateFolder("ek-api");
+
+    /// <summary>A template's source folder, by short name: templates/ek-api, templates/ek-session.</summary>
+    public static string TemplateFolder(string shortName) => Path.Combine(Root, "templates", shortName);
 
     public static string Catalog => Path.Combine(Root, "catalog");
 

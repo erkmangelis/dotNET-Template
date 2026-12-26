@@ -6,6 +6,13 @@ namespace Ekin.Cli;
 /// </summary>
 public static class Prompter
 {
+    /// <summary>Which template to generate from, when the command line did not say.</summary>
+    public static Catalog AskTemplate(Catalogs catalogs)
+    {
+        var choices = catalogs.Templates.Select(entry => new Choice(entry.Alias, entry.Summary)).ToList();
+        return catalogs.Get(Choose("Which template?", choices, catalogs.Templates[0].Alias));
+    }
+
     public static (string? Name, string? Preset) Ask(
         Catalog catalog, string? name, string? preset, Dictionary<string, string> options, bool optionsGiven)
     {
