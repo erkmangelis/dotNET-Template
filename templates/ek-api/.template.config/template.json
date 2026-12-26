@@ -5,7 +5,7 @@
   "identity": "Ekin.Templates.Api",
   "groupIdentity": "Ekin.Templates.Api",
   "name": "Hardened ASP.NET Core HTTP API (Ekin)",
-  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, plans and billing with Stripe or iyzico, full-text search, places, readings, documents, AI chat with usage limits and retrieval over notes with pgvector, gRPC and GraphQL, a Helm chart and OpenTofu infrastructure, .NET Aspire, code analyzers and AI agent guidance.",
+  "description": "A hardened HTTP API on .NET 10: validation, ProblemDetails, OpenAPI, paging, rate limits, security headers, OpenTelemetry, health checks, tests, containers, and optional sign-in, PostgreSQL, SQL Server or SQLite, background jobs, a worker, file storage, video and audio conversion with FFmpeg, CSV, Excel and PDF documents, real-time channels, notifications, webhooks, caching, a monitoring stack, layered or modular architectures with architecture tests, RabbitMQ messaging with an outbox, multi-tenant organizations, plans and billing with Stripe or iyzico, full-text search, places, readings, documents, AI chat with usage limits and retrieval over notes with pgvector, gRPC and GraphQL, a Helm chart and OpenTofu infrastructure, .NET Aspire, code analyzers and AI agent guidance.",
   "shortName": "ek-api",
   "sourceName": "MyProject",
   "guids": [ "0f6a3c1e-7d4b-4a52-9c1e-5b8d2f7a9e30" ],
@@ -224,6 +224,12 @@
       "description": "Add a worker project that runs the API's jobs in its own process and container. Implies --jobs hangfire.",
       "defaultValue": "false"
     },
+    "media": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Add media processing: an uploaded video or audio file becomes a job that runs FFmpeg, making an MP4, HLS in up to three sizes and a poster, or a loudness-normalised AAC file. Implies --storage s3 and --jobs hangfire.",
+      "defaultValue": "false"
+    },
     "aspire": {
       "type": "parameter",
       "datatype": "bool",
@@ -293,7 +299,7 @@
     },
     "UsePostgres": {
       "type": "computed",
-      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql || iac == \"hetzner\")))"
+      "value": "(db == \"postgres\" || (db == \"none\" && (auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || media || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql || iac == \"hetzner\")))"
     },
     "UseSqlServer": {
       "type": "computed",
@@ -305,23 +311,27 @@
     },
     "UseDatabase": {
       "type": "computed",
-      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql || iac == \"hetzner\")"
+      "value": "(db != \"none\" || auth != \"none\" || notifications || tenancy != \"none\" || billing != \"none\" || webhooks || jobs == \"hangfire\" || worker || media || storage == \"s3\" || messaging != \"none\" || fulltext != \"none\" || geo || timeseries || docstore != \"none\" || ai != \"none\" || rag || graphql || iac == \"hetzner\")"
     },
     "UseJobs": {
       "type": "computed",
-      "value": "(jobs != \"none\" || worker)"
+      "value": "(jobs != \"none\" || worker || media)"
     },
     "UseHostedJobs": {
       "type": "computed",
-      "value": "(jobs == \"hosted\" && !worker)"
+      "value": "(jobs == \"hosted\" && !worker && !media)"
     },
     "UseHangfire": {
       "type": "computed",
-      "value": "(jobs == \"hangfire\" || worker)"
+      "value": "(jobs == \"hangfire\" || worker || media)"
     },
     "UseWorker": {
       "type": "computed",
       "value": "(worker)"
+    },
+    "UseMedia": {
+      "type": "computed",
+      "value": "(media)"
     },
     "UseAspire": {
       "type": "computed",
@@ -329,7 +339,7 @@
     },
     "UseStorage": {
       "type": "computed",
-      "value": "(storage == \"s3\")"
+      "value": "(storage == \"s3\" || media)"
     },
     "UseDocuments": {
       "type": "computed",
@@ -405,7 +415,7 @@
     },
     "UseModuleContexts": {
       "type": "computed",
-      "value": "(notifications || webhooks || billing != \"none\" || fulltext == \"meilisearch\" || ai != \"none\" || rag || ((fulltext == \"postgres\" || geo || timeseries) && (db == \"postgres\" || db == \"none\")))"
+      "value": "(notifications || webhooks || media || billing != \"none\" || fulltext == \"meilisearch\" || ai != \"none\" || rag || ((fulltext == \"postgres\" || geo || timeseries) && (db == \"postgres\" || db == \"none\")))"
     },
     "UseAi": {
       "type": "computed",
@@ -564,6 +574,19 @@
         "datatype": "string",
         "cases": [
           { "condition": "(UseWorker)", "value": "true" },
+          { "condition": "(true)", "value": "false" }
+        ]
+      }
+    },
+    "MediaValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_MEDIA\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseMedia)", "value": "true" },
           { "condition": "(true)", "value": "false" }
         ]
       }
@@ -870,7 +893,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.3.0"
+        "value": "1.4.0"
       }
     }
   },
@@ -1142,6 +1165,15 @@
           "exclude": [
             "src/MyProject.AppHost/**",
             "docs/aspire.md"
+          ]
+        },
+        {
+          "condition": "(!UseMedia)",
+          "exclude": [
+            "src/MyProject.Api/Features/Media/**",
+            "tests/MyProject.Api.IntegrationTests/Media/**",
+            "tests/MyProject.Api.UnitTests/Features/Media/**",
+            "docs/media.md"
           ]
         },
         {
@@ -1726,6 +1758,21 @@
       "condition": "(UseRag)",
       "source": ".migrations/postgres/retrieval/",
       "target": "src/MyProject.Api/Data/Migrations/Retrieval/"
+    },
+    {
+      "condition": "(UsePostgres && UseMedia)",
+      "source": ".migrations/postgres/media/",
+      "target": "src/MyProject.Api/Data/Migrations/Media/"
+    },
+    {
+      "condition": "(UseSqlServer && UseMedia)",
+      "source": ".migrations/sqlserver/media/",
+      "target": "src/MyProject.Api/Data/Migrations/Media/"
+    },
+    {
+      "condition": "(UseSqlite && UseMedia)",
+      "source": ".migrations/sqlite/media/",
+      "target": "src/MyProject.Api/Data/Migrations/Media/"
     }
   ],
   "SpecialCustomOperations": {

@@ -2,7 +2,7 @@
 
 Every capability the template was planned against: the 136 rows of the original blueprint (F001 to
 F136) and the 21 generator and distribution additions (X01 to X21), with where each one stands in
-1.3.0. Use it to find which option brings a capability, or to see that something is left to your
+1.4.0. Use it to find which option brings a capability, or to see that something is left to your
 application on purpose.
 
 | Status | Meaning |
@@ -14,7 +14,7 @@ application on purpose.
 | Planned | On the roadmap, in the release shown. |
 | Not planned | Out of scope for this template. |
 
-Totals: Option 93, Built in 44, Repository 11, Project 5, Planned 3, Not planned 1.
+Totals: Option 94, Built in 44, Repository 11, Project 5, Planned 3, Not planned 0.
 
 Each option's guide is listed in [modules.md](modules.md). Releases are in [CHANGELOG.md](../CHANGELOG.md).
 
@@ -137,7 +137,7 @@ Each option's guide is listed in [modules.md](modules.md). Releases are in [CHAN
 | F083 | PDF/report generation | Option | `--documents` | R06 |
 | F084 | Image transformations | Option | `--storage s3` (WebP thumbnails) | R06 |
 | F085 | Large/resumable uploads | Option | `--storage s3` (tus) | R06 |
-| F086 | Media transcoding | Not planned | a specialized template candidate (R14) | - |
+| F086 | Media transcoding | Option | `--media` (FFmpeg: HLS, MP4, poster, normalised audio) | R14c |
 
 ## 8. Communication and integrations
 

@@ -29,6 +29,7 @@
     "cache": "EK_CACHE",
     "monitoring": "EK_MONITORING",
     "worker": "EK_WORKER",
+    "media": "EK_MEDIA",
     "aspire": "EK_ASPIRE",
     "helm": "EK_HELM",
     "iac": "EK_IAC",

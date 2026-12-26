@@ -43,6 +43,7 @@ Only changes that may need something from you are listed. Everything else is in
 
 | Version | Check |
 | --- | --- |
+| 1.4.0 | No action unless you turn on `--media`, which an update does not do. With `--storage s3`, a file refused for its type now keeps a rejection reason of at most 200 characters (a long list of accepted types is cut instead of failing the save). The generated CI writes the storage keys to `.env` for the container job. |
 | 1.3.0 | No action for `ek-api` projects. For `ek-session` projects, `ek update` gives the new options their defaults, so the server behaves as before; it adds `/presence`, per-connection codecs and the blank-origin fix. To use a new option, generate a project with it and compare. |
 | 1.2.0 | No action for `ek-api` projects. `ek` now also generates `ek-session` projects (`ek new --template session`). |
 | 1.1.0 | With `--auth identity` or `external`: outside Development the app needs `DataProtection__Certificate` (from `bash scripts/dataprotection-certificate.sh`) or it refuses to start; `DataProtection__AllowUnencryptedKeys=true` is the opt-out. The `AccountSecurity` migration adds `UserSessions`. Clients should answer 403 `reauthentication_required` by calling `POST /v1/auth/reauthenticate`. The API now calls `api.pwnedpasswords.com` when a password is set (`BreachedPasswords__Enabled=false` turns it off). |

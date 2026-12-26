@@ -9,7 +9,8 @@
 #   --email smtp a confirmation email reaches the bundled Mailpit, with --auth none and any
 #   --jobs but none (or --worker) a background job imports notes in the container (the worker's,
 #   with --worker), and with --auth none and --storage s3 a file uploads to the bundled storage and
-#   downloads again, through the API and through a signed link. With --compose it also runs the
+#   downloads again, through the API and through a signed link, and with --media true a clip made with
+#   ffmpeg converts to HLS whose playlists and first segment load. With --compose it also runs the
 #   k6 load test against the container (its thresholds must hold), scans the project for secrets
 #   with gitleaks, and with --monitoring true starts the monitoring profile and finds the API's
 #   metrics, traces and logs through the bundled Grafana. Every combination is checked for
@@ -26,11 +27,11 @@
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
 #       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
-#       --helm false|true --iac none|hetzner --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
+#       --helm false|true --iac none|hetzner --media false|true --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Ekin.Templates.*.nupkg]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -60,6 +61,7 @@ while [[ $# -gt 0 ]]; do
     --aspire) ASPIRE="$2"; shift 2 ;;
     --helm) HELM="$2"; shift 2 ;;
     --iac) IAC="$2"; shift 2 ;;
+    --media) MEDIA="$2"; shift 2 ;;
     --agents) AGENTS="$2"; shift 2 ;;
     --package) PACKAGE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --compose) COMPOSE=true; shift ;;
@@ -75,7 +77,7 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --media $MEDIA --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Retrieval needs models, so --rag true means Ollama when --ai is none.
 if [[ "$RAG" == true && "$AI" == none ]]; then AI=ollama; fi
@@ -136,7 +138,7 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "media $MEDIA" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
     if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
@@ -212,6 +214,10 @@ esac
 if [[ "$STORAGE" == none ]]; then
   leftover 'AWSSDK|RustFS|tusdotnet|SkiaSharp|IObjectStorage|StoredFile|STORAGE_|/v1/files' "file storage code or settings left with --storage none"
   [[ ! -e src/$NAME.Api/Features/Files && ! -e src/$NAME.Api/Infrastructure/Storage && ! -e docs/files.md ]] || fail "file storage folders left with --storage none"
+fi
+if [[ "$MEDIA" == false ]]; then
+  leftover 'Ffmpeg|MediaAsset|MediaDbContext|/v1/media|MEDIA_' "media code or settings left with --media false"
+  [[ ! -e src/$NAME.Api/Features/Media && ! -e docs/media.md ]] || fail "media folders left with --media false"
 fi
 if [[ "$DOCUMENTS" == false ]]; then
   leftover 'MiniExcel|PdfPig|Liberation|Spreadsheets|PdfReports|export/csv' "document code or settings left with --documents false"
@@ -381,6 +387,7 @@ grep -q "\"architecture\": \"$ARCHITECTURE\"" template-origin.json && grep -q "\
   && grep -q "\"worker\": $WORKER" template-origin.json && grep -q "\"aspire\": $ASPIRE" template-origin.json \
   && grep -q "\"grpc\": $GRPC" template-origin.json && grep -q "\"graphql\": $GRAPHQL" template-origin.json \
   && grep -q "\"helm\": $HELM" template-origin.json && grep -q "\"iac\": \"$IAC\"" template-origin.json \
+  && grep -q "\"media\": $MEDIA" template-origin.json \
   || fail "template-origin.json does not record the options"
 
 step "Restore"
@@ -561,6 +568,28 @@ if [[ "$COMPOSE" == true ]]; then
     curl -fsS "http://localhost:8080/v1/files/$id/content" | cmp -s - "$WORK/upload.txt" || fail "the download through the API differs"
     link="$(curl -fsS "http://localhost:8080/v1/files/$id/link" | sed -E 's/.*"url":"([^"]+)".*/\1/')"
     curl -fsS "$link" | cmp -s - "$WORK/upload.txt" || fail "the download through the signed link differs"
+  fi
+
+  if [[ "$MEDIA" == true && "$AUTH" == none ]]; then
+    step "A video converts to HLS that plays from the storage"
+    ffmpeg -hide_banner -nostdin -v error -y -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=frequency=440 -t 4 \
+      -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest "$WORK/clip.mp4" || fail "ffmpeg could not make the test clip"
+    file="$(curl -fsS -F "file=@$WORK/clip.mp4;type=video/mp4" http://localhost:8080/v1/files | sed -E 's/.*"id":"([^"]+)".*/\1/')" \
+      || fail "the clip upload failed"
+    media="$(curl -fsS -H 'Content-Type: application/json' -d "{\"fileId\":\"$file\"}" http://localhost:8080/v1/media | sed -E 's/.*"id":"([^"]+)".*/\1/')" \
+      || fail "asking for the conversion failed"
+    for _ in $(seq 1 120); do
+      state="$(curl -fsS "http://localhost:8080/v1/media/$media")"
+      grep -qE '"status":"(ready|failed)"' <<<"$state" && break
+      sleep 2
+    done
+    grep -q '"status":"ready"' <<<"$state" || { docker compose logs api worker 2>/dev/null || docker compose logs api; fail "the conversion did not finish: $state"; }
+    hls="$(sed -E 's/.*"hls":"([^"]+)".*/\1/' <<<"$state")"
+    master="$(curl -fsS "$hls")" || fail "the master playlist did not load"
+    grep -q '^#EXTM3U' <<<"$master" || fail "the master playlist is not HLS"
+    variant="$(grep -m1 '^0/index.m3u8' <<<"$master")" || fail "the master playlist names no size"
+    segment="$(curl -fsS "${hls%%master.m3u8*}$variant" | grep -m1 '^http')" || fail "the size playlist lists no segment"
+    [[ "$(curl -fsS "$segment" | head -c1 | od -An -tx1 | tr -d ' ')" == 47 ]] || fail "the first segment is not MPEG-TS from the storage"
   fi
 
   if [[ "$FULLTEXT" != none && "$AUTH" == none ]]; then

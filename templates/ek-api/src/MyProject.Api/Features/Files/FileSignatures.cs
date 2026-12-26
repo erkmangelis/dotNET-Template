@@ -21,10 +21,27 @@ internal static class FileSignatures
     public const string Zip = "application/zip";
     public const string Csv = "text/csv";
     public const string Text = "text/plain";
+#if (UseMedia)
+    public const string Mp4 = "video/mp4";
+    public const string QuickTime = "video/quicktime";
+    public const string Webm = "video/webm";
+    public const string Matroska = "video/x-matroska";
+    public const string M4a = "audio/mp4";
+    public const string Mp3 = "audio/mpeg";
+    public const string Aac = "audio/aac";
+    public const string Wav = "audio/wav";
+    public const string Ogg = "audio/ogg";
+    public const string Flac = "audio/flac";
+#endif
 
     private static readonly UTF8Encoding _strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     public static bool IsImage(string contentType) => contentType is Png or Jpeg or Gif or Webp;
+#if (UseMedia)
+
+    /// <summary>A video or audio type that media processing (Features/Media) can convert.</summary>
+    public static bool IsMedia(string contentType) => contentType is Mp4 or QuickTime or Webm or Matroska or M4a or Mp3 or Aac or Wav or Ogg or Flac;
+#endif
 
     /// <summary>The content type <paramref name="header"/> starts, or null when it is none this app knows.</summary>
     /// <param name="header">The file's first bytes, up to <see cref="HeaderLength"/>.</param>
@@ -40,6 +57,20 @@ internal static class FileSignatures
             [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..] => Webp,
             [0x25, 0x50, 0x44, 0x46, 0x2D, ..] => Pdf,
             [0x50, 0x4B, 0x03, 0x04, ..] => extension == ".xlsx" ? Xlsx : Zip,
+#if (UseMedia)
+            // ISO base media: an "ftyp" box whose brand tells audio-only M4A and QuickTime from MP4.
+            [_, _, _, _, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41, 0x20, ..] => M4a,
+            [_, _, _, _, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74, 0x20, 0x20, ..] => QuickTime,
+            [_, _, _, _, 0x66, 0x74, 0x79, 0x70, ..] => Mp4,
+            // EBML: WebM and Matroska share it; WebM is the stricter subset browsers play.
+            [0x1A, 0x45, 0xDF, 0xA3, ..] => extension == ".mkv" ? Matroska : Webm,
+            [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x41, 0x56, 0x45, ..] => Wav,
+            [0x4F, 0x67, 0x67, 0x53, ..] => Ogg,
+            [0x66, 0x4C, 0x61, 0x43, ..] => Flac,
+            [0x49, 0x44, 0x33, ..] => Mp3,
+            [0xFF, 0xF1 or 0xF9, ..] => Aac,
+            [0xFF, 0xFB or 0xFA or 0xF3 or 0xF2 or 0xE3 or 0xE2, ..] => Mp3,
+#endif
             _ when IsText(header) => extension == ".csv" ? Csv : Text,
             _ => null,
         };

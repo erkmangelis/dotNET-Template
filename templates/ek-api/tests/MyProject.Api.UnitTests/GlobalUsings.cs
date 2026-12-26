@@ -18,6 +18,9 @@ global using MyProject.Api.Features.Billing;
 #if (UseStorage)
 global using MyProject.Api.Features.Files;
 #endif
+#if (UseMedia)
+global using MyProject.Api.Features.Media;
+#endif
 #if (UseCompact && (!UseDatabase || UseAuth))
 global using MyProject.Api.Features.Notes;
 #endif

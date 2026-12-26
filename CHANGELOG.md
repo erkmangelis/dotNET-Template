@@ -4,6 +4,46 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+`ek-api` gets `--media`: uploaded video and audio converted with FFmpeg into files every browser and
+phone can play, with the uploaded file treated as hostile input. Catalogue row F086 moves from Not
+planned to Option. Defaults are unchanged. The learning doc is
+[docs/learning/r14c-media.md](docs/learning/r14c-media.md).
+
+### Added
+
+- `--media` on `ek-api`. `POST /v1/media` with an uploaded file's id queues a Hangfire job; `GET
+  /v1/media/{id}` returns status, progress, duration, size and, when ready, signed playback links.
+  Video becomes HLS at 360p, 720p and 1080p (never above the source) with a master playlist, an MP4
+  (H.264 and AAC, faststart) and a JPEG poster, all from one FFmpeg run. Audio becomes AAC normalised
+  to EBU R128 loudness. Outputs live in private storage next to the upload.
+- HLS playback without a public bucket: the API serves playlists at `/media-playlists/{id}/...` for a
+  Data Protection token that names the media and expires, and rewrites segment lines into signed
+  storage links, so players fetch segments from storage directly.
+- Hostile-input handling: `ffprobe` first, with limits on duration, picture size, stream count and
+  container (`Media:*`); `-protocol_whitelist file` and a container allowlist on every input; an
+  argument list with no shell; a temp folder per job; a time limit that kills the process tree;
+  `Media:MaxConcurrent`; compose CPU and memory caps (`MEDIA_CPUS`, `MEDIA_MEMORY`). Refused and
+  timed-out files fail with a reason and are not retried.
+- Events: `media.progress` over `--realtime`; `media.ready` and `media.failed` over `--realtime` and
+  `--webhooks` (the worker records webhook deliveries too).
+- With `--worker`, conversions run only in the worker; FFmpeg is installed from the Ubuntu package in
+  the image that runs them. `MediaDbContext` has its own migrations for PostgreSQL, SQL Server and
+  SQLite, an hourly cleanup of conversions whose file is gone, and organization export and erasure.
+- Upload type detection recognises MP4, QuickTime, WebM, Matroska, M4A, MP3, AAC, WAV, Ogg and FLAC;
+  with media on they are accepted and `Files:MaxSizeBytes` is 1 GB.
+- Rules: `--media` needs `--storage s3` and `--jobs hangfire`; `ek` turns them on and says why.
+- Integration tests make clips with FFmpeg's test sources at run time and cover a video and an audio
+  conversion played back from RustFS, a corrupt file, a file over the limits, a time-out, playlist
+  tokens and another user's media.
+
+### Fixed
+
+- A file refused for its type could fail to save when the list of accepted types made the reason
+  longer than its 200-character column; the stored reason is now cut to fit.
+- The generated CI's container job now writes the storage keys to `.env` when storage is on.
+
 ## [1.3.0] - 2026-12-26
 
 `ek-session` gets its options: how clients connect and encode messages, sign-in, a database, shared

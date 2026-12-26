@@ -360,6 +360,13 @@
       "description": "Add a worker project that runs the API's jobs in its own process and container. Implies --jobs hangfire."
     },
     {
+      "name": "media",
+      "type": "bool",
+      "default": false,
+      "question": "Process uploaded video and audio with FFmpeg?",
+      "description": "Add media processing: an uploaded video or audio file becomes a job that runs FFmpeg, making an MP4, HLS in up to three sizes and a poster, or a loudness-normalised AAC file. Implies --storage s3 and --jobs hangfire."
+    },
+    {
       "name": "aspire",
       "type": "bool",
       "default": false,
@@ -554,6 +561,40 @@
         "jobs": "hangfire"
       },
       "reason": "The worker runs the API's Hangfire jobs in its own process."
+    },
+    {
+      "id": "media-needs-storage",
+      "when": {
+        "media": [
+          true
+        ]
+      },
+      "requires": {
+        "storage": [
+          "s3"
+        ]
+      },
+      "fallback": {
+        "storage": "s3"
+      },
+      "reason": "Media is converted from an uploaded file, and the results are stored next to it."
+    },
+    {
+      "id": "media-needs-hangfire",
+      "when": {
+        "media": [
+          true
+        ]
+      },
+      "requires": {
+        "jobs": [
+          "hangfire"
+        ]
+      },
+      "fallback": {
+        "jobs": "hangfire"
+      },
+      "reason": "A conversion can take many minutes, so it runs as a durable Hangfire job that survives restarts."
     },
     {
       "id": "messaging-needs-database",

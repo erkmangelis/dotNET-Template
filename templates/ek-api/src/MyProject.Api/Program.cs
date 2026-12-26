@@ -73,6 +73,9 @@ builder.AddMessaging();
 #if (UseStorage)
 builder.Services.AddFiles();
 #endif
+#if (UseMedia)
+builder.AddMedia();
+#endif
 
 var app = builder.Build();
 
@@ -91,6 +94,9 @@ var v1 = api.MapVersionedGroup(ApiVersions.V1);
 #endif
 #if (UseStorage)
 v1.MapFileEndpoints();
+#endif
+#if (UseMedia)
+v1.MapMediaEndpoints();
 #endif
 #if (UseRealtime)
 v1.MapRealtimeEndpoints();
@@ -159,6 +165,10 @@ admin.MapAiAdminEndpoints();
 #if (UseRealtime)
 
 app.MapRealtimeHub();
+#endif
+#if (UseMedia)
+
+app.MapMediaPlaylists();
 #endif
 #if (UseGrpc)
 

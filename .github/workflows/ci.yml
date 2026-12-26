@@ -65,7 +65,7 @@ jobs:
     # Every preset, plus combinations that cover every pair of option values that can occur
     # together, computed from catalog/ by `ek matrix`. Anything the catalog's rules accept is
     # supported; the rules reject the rest with a reason.
-    name: Acceptance (${{ matrix.name }}, architecture ${{ matrix.architecture }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, email ${{ matrix.email }}, jobs ${{ matrix.jobs }}, storage ${{ matrix.storage }}, documents ${{ matrix.documents }}, realtime ${{ matrix.realtime }}, notifications ${{ matrix.notifications }}, webhooks ${{ matrix.webhooks }}, messaging ${{ matrix.messaging }}, tenancy ${{ matrix.tenancy }}, billing ${{ matrix.billing }}, fulltext ${{ matrix.fulltext }}, geo ${{ matrix.geo }}, timeseries ${{ matrix.timeseries }}, docstore ${{ matrix.docstore }}, ai ${{ matrix.ai }}, rag ${{ matrix.rag }}, grpc ${{ matrix.grpc }}, graphql ${{ matrix.graphql }}, cache ${{ matrix.cache }}, monitoring ${{ matrix.monitoring }}, worker ${{ matrix.worker }}, aspire ${{ matrix.aspire }}, helm ${{ matrix.helm }}, iac ${{ matrix.iac }}, agents ${{ matrix.agents }})
+    name: Acceptance (${{ matrix.name }}, architecture ${{ matrix.architecture }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, email ${{ matrix.email }}, jobs ${{ matrix.jobs }}, storage ${{ matrix.storage }}, documents ${{ matrix.documents }}, realtime ${{ matrix.realtime }}, notifications ${{ matrix.notifications }}, webhooks ${{ matrix.webhooks }}, messaging ${{ matrix.messaging }}, tenancy ${{ matrix.tenancy }}, billing ${{ matrix.billing }}, fulltext ${{ matrix.fulltext }}, geo ${{ matrix.geo }}, timeseries ${{ matrix.timeseries }}, docstore ${{ matrix.docstore }}, ai ${{ matrix.ai }}, rag ${{ matrix.rag }}, grpc ${{ matrix.grpc }}, graphql ${{ matrix.graphql }}, cache ${{ matrix.cache }}, monitoring ${{ matrix.monitoring }}, worker ${{ matrix.worker }}, aspire ${{ matrix.aspire }}, helm ${{ matrix.helm }}, iac ${{ matrix.iac }}, media ${{ matrix.media }}, agents ${{ matrix.agents }})
     needs: pack
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -82,12 +82,16 @@ jobs:
         with:
           name: package
           path: artifacts
+      - name: Install ffmpeg
+        # The media tests make their clips with ffmpeg, and the compose check converts one.
+        if: matrix.media == true
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - name: Generate, build, test and run in docker compose
         run: >
           scripts/acceptance.sh
           --package "$(ls artifacts/Ekin.Templates.*.nupkg)"
           --architecture ${{ matrix.architecture }} --auth ${{ matrix.auth }} --db ${{ matrix.db }} --email ${{ matrix.email }} --jobs ${{ matrix.jobs }}
-          --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --ai ${{ matrix.ai }} --rag ${{ matrix.rag }} --grpc ${{ matrix.grpc }} --graphql ${{ matrix.graphql }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --helm ${{ matrix.helm }} --iac ${{ matrix.iac }} --agents ${{ matrix.agents }}
+          --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --ai ${{ matrix.ai }} --rag ${{ matrix.rag }} --grpc ${{ matrix.grpc }} --graphql ${{ matrix.graphql }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --helm ${{ matrix.helm }} --iac ${{ matrix.iac }} --media ${{ matrix.media }} --agents ${{ matrix.agents }}
           --compose
 
   session-acceptance:
