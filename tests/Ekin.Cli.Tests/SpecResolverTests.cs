@@ -91,7 +91,7 @@ public sealed class SpecResolverTests
 
     [Theory]
     [InlineData("Acme.Notes", true)]
-    [InlineData("RideSense", true)]
+    [InlineData("MyService", true)]
     [InlineData("acme-notes", false)]
     [InlineData("1Notes", false)]
     [InlineData("Acme..Notes", false)]
