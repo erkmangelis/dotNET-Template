@@ -76,13 +76,8 @@ public sealed class SessionTests(ServerFactory factory)
         await bo.SendAsync(new { type = "chat", room, text = "while you were away" });
         await bo.ReceiveAsync("chat");
 
-        await using var again = await factory.ConnectAsync(hello: false);
-        await again.SendAsync(new
-        {
-            type = "hello",
-            versions = TestClient.Versions,
-            resume = new { token = welcome.GetProperty("token").GetString(), lastSeq },
-        });
+        await using var again = await factory.ConnectAsync("Ana", hello: false);
+        await again.HelloAsync(resume: new { token = welcome.GetProperty("token").GetString(), lastSeq });
         var resumed = await again.ReceiveAsync("welcome");
         Assert.True(resumed.GetProperty("resumed").GetBoolean());
         Assert.Equal(welcome.GetProperty("sessionId").GetString(), resumed.GetProperty("sessionId").GetString());
@@ -100,8 +95,8 @@ public sealed class SessionTests(ServerFactory factory)
         await ana.ReceiveAsync("joined");
         ana.Socket.Abort();
 
-        await using var again = await factory.ConnectAsync(hello: false);
-        await again.SendAsync(new { type = "hello", versions = TestClient.Versions, resume = new { token, lastSeq = -5 } });
+        await using var again = await factory.ConnectAsync("Ana", hello: false);
+        await again.HelloAsync(resume: new { token, lastSeq = -5 });
 
         Assert.True((await again.ReceiveAsync("welcome")).GetProperty("resumed").GetBoolean());
         Assert.Equal(room, (await again.ReceiveAsync("joined")).GetProperty("room").GetString());
@@ -123,8 +118,8 @@ public sealed class SessionTests(ServerFactory factory)
         await ana.DisposeAsync();
 
         Assert.Equal(welcome.GetProperty("sessionId").GetString(), (await bo.ReceiveAsync("member-left")).GetProperty("memberId").GetString());
-        await using var again = await factory.ConnectAsync(hello: false);
-        await again.SendAsync(new { type = "hello", versions = TestClient.Versions, resume = new { token = welcome.GetProperty("token").GetString(), lastSeq = 0 } });
+        await using var again = await factory.ConnectAsync("Ana", hello: false);
+        await again.HelloAsync(resume: new { token = welcome.GetProperty("token").GetString(), lastSeq = 0 });
         Assert.False((await again.ReceiveAsync("welcome")).GetProperty("resumed").GetBoolean());
     }
 
@@ -132,7 +127,7 @@ public sealed class SessionTests(ServerFactory factory)
     public async Task An_unknown_token_starts_a_new_session()
     {
         await using var client = await factory.ConnectAsync(hello: false);
-        await client.SendAsync(new { type = "hello", versions = TestClient.Versions, resume = new { token = "made-up", lastSeq = 0 } });
+        await client.HelloAsync(resume: new { token = "made-up", lastSeq = 0 });
 
         Assert.False((await client.ReceiveAsync("welcome")).GetProperty("resumed").GetBoolean());
     }
@@ -144,7 +139,7 @@ public sealed class SessionTests(ServerFactory factory)
         var token = (await first.ReceiveAsync("welcome")).GetProperty("token").GetString();
 
         await using var second = await factory.ConnectAsync(hello: false);
-        await second.SendAsync(new { type = "hello", versions = TestClient.Versions, resume = new { token, lastSeq = 0 } });
+        await second.HelloAsync(resume: new { token, lastSeq = 0 });
         await second.ReceiveAsync("welcome");
 
         Assert.Equal(4001, await first.ClosedAsync());
@@ -166,7 +161,7 @@ public sealed class SessionTests(ServerFactory factory)
     public async Task An_unsupported_protocol_version_is_refused()
     {
         await using var client = await factory.ConnectAsync(hello: false);
-        await client.SendAsync(new { type = "hello", versions = _unknownVersion });
+        await client.HelloAsync(versions: _unknownVersion);
 
         Assert.Equal("unsupported-version", (await client.ReceiveAsync("error")).GetProperty("code").GetString());
         Assert.Equal((int)WebSocketCloseStatus.PolicyViolation, await client.ClosedAsync());

@@ -51,20 +51,21 @@ public sealed class TemplateChoiceTests
     {
         var session = Catalogs.Embedded.Get("session");
 
-        var error = Assert.Throws<UsageException>(() => CommandLine.Parse(["new", "Acme.Live", "-t", "session", "--auth", "identity"], session));
+        var error = Assert.Throws<UsageException>(() => CommandLine.Parse(["new", "Acme.Live", "-t", "session", "--jobs", "hangfire"], session));
 
-        Assert.Contains("--auth", error.Message, StringComparison.Ordinal);
+        Assert.Contains("--jobs", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void A_one_option_template_still_gets_a_matrix_row_for_every_value()
+    public void Every_value_of_every_session_option_gets_a_matrix_row()
     {
         var session = Catalogs.Embedded.Get("session");
 
         var rows = TestMatrix.Build(session);
 
-        Assert.Equal(
-            session.FindOption("agents")!.Choices.Select(choice => choice.Value).Order(),
-            rows.Select(row => row.Options["agents"]).Order());
+        foreach (var option in session.Options.Where(option => option.Choices.Count > 0))
+        {
+            Assert.Subset(rows.Select(row => row.Options[option.Name]).ToHashSet(), option.Choices.Select(choice => choice.Value).ToHashSet());
+        }
     }
 }

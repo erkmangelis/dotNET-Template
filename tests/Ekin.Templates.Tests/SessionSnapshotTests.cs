@@ -6,25 +6,28 @@ using Microsoft.TemplateEngine.Authoring.TemplateVerifier;
 namespace Ekin.Templates.Tests;
 
 /// <summary>
-/// Pins every file ek-session generates, for each <c>--agents</c> choice (its only option so far),
-/// so any change to the output shows up as a snapshot diff in review.
+/// Pins every file ek-session generates, for each <c>--agents</c> choice and for the game and collab
+/// presets (which between them turn every other option on), so any change to the output shows up as
+/// a snapshot diff in review.
 /// </summary>
 public sealed partial class SessionSnapshotTests
 {
     [Theory]
-    [InlineData("none")]
-    [InlineData("shared")]
-    [InlineData("claude")]
-    [InlineData("copilot")]
-    [InlineData("all")]
-    public async Task Generated_files_match_the_snapshot(string agents)
+    [InlineData("agents-none", "--agents", "none")]
+    [InlineData("agents-shared", "--agents", "shared")]
+    [InlineData("agents-claude", "--agents", "claude")]
+    [InlineData("agents-copilot", "--agents", "copilot")]
+    [InlineData("agents-all", "--agents", "all")]
+    [InlineData("preset-game", "--transport", "udp", "--codec", "messagepack", "--auth", "token")]
+    [InlineData("preset-collab", "--auth", "token", "--db", "postgres", "--presence", "redis", "--aspire", "true")]
+    public async Task Generated_files_match_the_snapshot(string scenario, params string[] arguments)
     {
         var options = new TemplateVerifierOptions(templateName: "ek-session")
         {
             TemplatePath = RepositoryPaths.SessionTemplate,
-            TemplateSpecificArgs = ["-n", "Acme.Live", "--agents", agents],
+            TemplateSpecificArgs = ["-n", "Acme.Live", .. arguments],
             SnapshotsDirectory = RepositoryPaths.Snapshots,
-            ScenarioName = $"session.agents-{agents}",
+            ScenarioName = $"session.{scenario}",
             DoNotAppendTemplateArgsToScenarioName = true,
             DoNotPrependCallerMethodNameToScenarioName = true,
             DoNotPrependTemplateNameToScenarioName = true,

@@ -5,6 +5,12 @@
   "version": "1.2.0",
   "name": "Acme.Live",
   "options": {
+    "transport": "websocket",
+    "codec": "json",
+    "auth": "none",
+    "db": "none",
+    "presence": "none",
+    "aspire": false,
     "agents": "none"
   }
 }

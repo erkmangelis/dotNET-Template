@@ -39,6 +39,8 @@
       "description": "A named starting point. Options given next to it win over its values.",
       "enum": [
         "minimal",
+        "game",
+        "collab",
         "assisted"
       ]
     },
@@ -47,6 +49,51 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "transport": {
+          "description": "How clients connect. WebSocket always works (browsers, engines); \u0027udp\u0027 adds a LiteNetLib UDP listener beside it for native game clients that want lower latency.",
+          "enum": [
+            "websocket",
+            "udp"
+          ],
+          "default": "websocket"
+        },
+        "codec": {
+          "description": "How messages are encoded on the wire. JSON always works; \u0027messagepack\u0027 adds a binary codec that clients pick with the ek-msgpack subprotocol.",
+          "enum": [
+            "json",
+            "messagepack"
+          ],
+          "default": "json"
+        },
+        "auth": {
+          "description": "Sign-in. \u0027token\u0027 makes every hello carry a JWT from your identity provider (or ek-api), checked against its signing keys; the name and user id come from the token.",
+          "enum": [
+            "none",
+            "token"
+          ],
+          "default": "none"
+        },
+        "db": {
+          "description": "A database for what outlives a room: chat history and match results, written in the background so a room never waits on it.",
+          "enum": [
+            "none",
+            "postgres"
+          ],
+          "default": "none"
+        },
+        "presence": {
+          "description": "Who is online. \u0027redis\u0027 shares presence across server instances, so /presence and room lists show everyone when you run more than one.",
+          "enum": [
+            "none",
+            "redis"
+          ],
+          "default": "none"
+        },
+        "aspire": {
+          "description": "Add a .NET Aspire AppHost that starts the server and the services it uses (PostgreSQL, Redis) for local development.",
+          "type": "boolean",
+          "default": false
+        },
         "agents": {
           "description": "Guidance files for AI coding agents: AGENTS.md files, workflow recipes and task handoffs, plus optional assistant adapters.",
           "enum": [

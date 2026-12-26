@@ -99,7 +99,7 @@ session's old connection with 4001.
 | code | meaning |
 | --- | --- |
 | 1000 | Normal close. |
-| 1003 | A binary frame; send text. |
+| 1003 | A frame of the wrong kind: text on a MessagePack connection, or binary on a JSON one. |
 | 1007 | A message that is not the protocol. |
 | 1008 | Handshake broken: no `hello`, unsupported version or bad name. |
 | 1009 | A message over `Server:MaxMessageBytes` (4096). |
@@ -122,6 +122,5 @@ engines, apps, servers) always pass; they are not a browser acting for someone e
 ## Clients
 
 The Development test page (`src/Acme.Live.Server/wwwroot/client.js`) is a complete small client:
-handshake, resume with back-off, rooms, chat and drawing state. Engine clients follow the same
-steps: Godot has `WebSocketPeer`, Unity `System.Net.WebSockets.ClientWebSocket` (or a WebSocket
-package for WebGL builds), and both read and write JSON with their built-in parsers.
+handshake, resume with back-off, rooms, chat and drawing state. [docs/clients.md](clients.md) has
+Godot and Unity clients that follow the same steps.

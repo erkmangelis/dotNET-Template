@@ -25,7 +25,6 @@ internal sealed partial class GracefulShutdown(
     DrainState drain,
     SessionRegistry sessions,
     RoomRegistry rooms,
-    IMessageCodec codec,
     IOptions<ServerOptions> options,
     TimeProvider time,
     ILogger<GracefulShutdown> logger) : IHostedLifecycleService
@@ -40,12 +39,11 @@ internal sealed partial class GracefulShutdown(
     public async Task StoppingAsync(CancellationToken cancellationToken)
     {
         drain.Start();
-        var closing = codec.Encode(new ServerClosing(options.Value.RetryAfterSeconds));
         var connected = sessions.All.Select(session => session.Connection).OfType<IClientConnection>().ToList();
         LogDraining(logger, connected.Count);
         foreach (var connection in connected)
         {
-            connection.TrySend(new OutboundMessage(closing, Reliable: true));
+            connection.TrySend(new OutboundMessage(connection.Codec.Encode(new ServerClosing(options.Value.RetryAfterSeconds)), Reliable: true));
             connection.Close(CloseCodes.ServerRestart, "server restart");
         }
 
