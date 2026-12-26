@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--#if (UseTokenAuth) -->
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
+    <!--#endif -->
     <!--#if (UseMessagePack) -->
     <PackageReference Include="MessagePack" />
     <!--#endif -->

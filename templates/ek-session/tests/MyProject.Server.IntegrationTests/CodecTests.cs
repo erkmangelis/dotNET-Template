@@ -84,13 +84,8 @@ public sealed class CodecTests(ServerFactory factory)
         first.Socket.Abort();
 
         await using var again = await factory.ConnectAsync("Ada", hello: false, subprotocol: "ek-msgpack");
-        await again.SendAsync(new
-        {
-            type = "hello",
-            versions = TestClient.Versions,
-            // Claims to have missed the joined message: kept in JSON, it cannot be replayed as MessagePack.
-            resume = new { token = welcome.GetProperty("token").GetString(), lastSeq = joined.GetProperty("seq").GetInt64() - 1 },
-        });
+        // Claims to have missed the joined message: kept in JSON, it cannot be replayed as MessagePack.
+        await again.HelloAsync(resume: new { token = welcome.GetProperty("token").GetString(), lastSeq = joined.GetProperty("seq").GetInt64() - 1 });
 
         var resumed = await again.ReceiveAsync("welcome");
         Assert.True(resumed.GetProperty("resumed").GetBoolean());

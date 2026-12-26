@@ -1,6 +1,10 @@
 <Project>
   <!-- Every package version lives here (central package management). Dependabot keeps them current. -->
   <ItemGroup Label="Server">
+    <!--#if (UseTokenAuth) -->
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.26.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.26.0" />
+    <!--#endif -->
     <!--#if (UseMessagePack) -->
     <PackageVersion Include="MessagePack" Version="4.1.2" />
     <!--#endif -->

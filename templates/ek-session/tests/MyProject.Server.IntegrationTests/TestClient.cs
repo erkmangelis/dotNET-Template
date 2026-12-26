@@ -11,13 +11,32 @@ namespace MyProject.Server.IntegrationTests;
 /// A test's end of a WebSocket: sends JSON and waits for a given message type. A binary client
 /// (the ek-msgpack subprotocol) writes and reads the same messages as MessagePack.
 /// </summary>
-public sealed class TestClient(WebSocket socket, bool binary = false) : IAsyncDisposable
+public sealed class TestClient(WebSocket socket, bool binary = false, string? accessToken = null) : IAsyncDisposable
 {
     public static readonly int[] Versions = [1];
 
     private readonly byte[] _buffer = new byte[64 * 1024];
 
     public WebSocket Socket => socket;
+
+    /// <summary>True for a MessagePack client (the ek-msgpack subprotocol).</summary>
+    public bool Binary => binary;
+
+    /// <summary>The token this client puts in hello; null without sign-in.</summary>
+    public string? AccessToken => accessToken;
+
+    /// <summary>Says hello: the protocol versions, a name, a resume request and, with sign-in, the access token.</summary>
+    public Task HelloAsync(string? name = null, object? resume = null, int[]? versions = null) =>
+        SendAsync(new Dictionary<string, object?>
+        {
+            ["type"] = "hello",
+            ["versions"] = versions ?? Versions,
+            ["name"] = name,
+            ["resume"] = resume,
+#if (UseTokenAuth)
+            ["accessToken"] = AccessToken,
+#endif
+        });
 
     public Task SendAsync(object message) => SendTextAsync(JsonSerializer.Serialize(message, JsonSerializerOptions.Web));
 

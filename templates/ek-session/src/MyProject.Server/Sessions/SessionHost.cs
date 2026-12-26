@@ -9,6 +9,9 @@ namespace MyProject.Server.Sessions;
 /// </summary>
 internal sealed partial class SessionHost(
     SessionRegistry sessions,
+#if (UseTokenAuth)
+    TokenValidator tokens,
+#endif
     RoomRegistry rooms,
     MessageDispatcher dispatcher,
     IOptions<ServerOptions> options,
@@ -26,7 +29,17 @@ internal sealed partial class SessionHost(
                 return;
             }
 
+#if (UseTokenAuth)
+            if (await tokens.ValidateAsync(hello.AccessToken) is not { } identity)
+            {
+                Refuse(connection, CloseCodes.Unauthorized, ErrorCodes.Unauthorized, "Send a valid access token in hello.accessToken.", hello.Id);
+                return;
+            }
+
+            session = Start(connection, hello, identity);
+#else
             session = Start(connection, hello);
+#endif
             if (session is null)
             {
                 return;
@@ -111,7 +124,11 @@ internal sealed partial class SessionHost(
         return hello;
     }
 
+#if (UseTokenAuth)
+    private Session? Start(IClientConnection connection, Hello hello, ClientIdentity identity)
+#else
     private Session? Start(IClientConnection connection, Hello hello)
+#endif
     {
         if (ProtocolVersions.Negotiate(hello.Versions ?? []) is not { } version)
         {
@@ -120,14 +137,28 @@ internal sealed partial class SessionHost(
             return null;
         }
 
+#if (UseTokenAuth)
+        // The token's name wins over the one in hello, so nobody can pose as someone else.
+        var name = (identity.Name ?? hello.Name ?? "").Trim();
+        if (name.Length > 32)
+        {
+            name = name[..32];
+        }
+#else
         var name = (hello.Name ?? "").Trim();
+#endif
         if (name.Length > 32 || name.Any(char.IsControl))
         {
             Refuse(connection, CloseCodes.PolicyViolation, ErrorCodes.InvalidName, "A name is up to 32 characters, with no control characters.", hello.Id);
             return null;
         }
 
-        if (sessions.Find(hello, name.Length == 0 ? "Guest" : name, version, connection.Codec) is not var (session, resumed))
+#if (UseTokenAuth)
+        var found = sessions.Find(hello, name.Length == 0 ? "Guest" : name, version, connection.Codec, identity.UserId);
+#else
+        var found = sessions.Find(hello, name.Length == 0 ? "Guest" : name, version, connection.Codec);
+#endif
+        if (found is not var (session, resumed))
         {
             Refuse(connection, CloseCodes.TryAgainLater, ErrorCodes.ServerFull, "The server is full. Try again later.", hello.Id);
             return null;

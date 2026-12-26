@@ -480,6 +480,15 @@
           ]
         },
         {
+          "condition": "(!UseTokenAuth)",
+          "exclude": [
+            "src/MyProject.Server/Auth/**",
+            "tests/MyProject.Server.IntegrationTests/AuthTests.cs",
+            "tests/MyProject.Server.IntegrationTests/TestTokens.cs",
+            "tests/MyProject.Server.UnitTests/AuthOptionsTests.cs"
+          ]
+        },
+        {
           "condition": "(!UseAgents)",
           "exclude": [
             "AGENTS.md",

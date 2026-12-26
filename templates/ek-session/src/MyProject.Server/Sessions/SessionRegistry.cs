@@ -17,10 +17,11 @@ internal sealed class SessionRegistry(IOptions<ServerOptions> options, ServerMet
     /// <summary>
     /// The session for a hello: the one its resume token names, if it is still there, or a new one.
     /// Null when the server already holds <c>Server:MaxSessions</c>. The caller attaches the connection.
+    /// A resume token only works for the user it was given to.
     /// </summary>
-    public (Session Session, bool Resumed)? Find(Hello hello, string name, int version, IMessageCodec codec)
+    public (Session Session, bool Resumed)? Find(Hello hello, string name, int version, IMessageCodec codec, string? userId = null)
     {
-        if (hello.Resume is { } resume && _byToken.TryGetValue(resume.Token, out var existing) && !existing.HasExpired())
+        if (hello.Resume is { } resume && _byToken.TryGetValue(resume.Token, out var existing) && !existing.HasExpired() && existing.UserId == userId)
         {
             metrics.SessionResumed();
             return (existing, true);
@@ -33,7 +34,7 @@ internal sealed class SessionRegistry(IOptions<ServerOptions> options, ServerMet
                 return null;
             }
 
-            var session = new Session(NewId(), NewToken(), name, version, options.Value, codec, metrics, time);
+            var session = new Session(NewId(), NewToken(), name, version, options.Value, codec, metrics, time) { UserId = userId };
             _byToken[session.Token] = session;
             return (session, false);
         }

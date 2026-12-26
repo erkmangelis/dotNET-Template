@@ -45,10 +45,15 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
         }
 
         var socket = await client.ConnectAsync(new Uri(factory.Server.BaseAddress, "/ws"), TestContext.Current.CancellationToken);
+#if (UseTokenAuth)
+        // One user per name, so a client made again with the same name may resume the session.
+        var test = new TestClient(socket, binary: subprotocol == "ek-msgpack", accessToken: TestTokens.For($"user-{name}", name));
+#else
         var test = new TestClient(socket, binary: subprotocol == "ek-msgpack");
+#endif
         if (hello)
         {
-            await test.SendAsync(new { type = "hello", versions = TestClient.Versions, name });
+            await test.HelloAsync(name);
         }
 
         return test;
@@ -57,6 +62,11 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+#if (UseTokenAuth)
+        builder.UseSetting("Auth:SigningKey", TestTokens.Options.SigningKey);
+        builder.UseSetting("Auth:Issuer", TestTokens.Options.Issuer);
+        builder.UseSetting("Auth:Audience", TestTokens.Options.Audience);
+#endif
         builder.ConfigureLogging(logging => logging.ClearProviders().AddFakeLogging());
     }
 }

@@ -27,6 +27,18 @@ internal static class ServerDefaults
             .ValidateDataAnnotations()
             .Validate(ForwardedHeadersSettings.AreValid, "ForwardedHeaders:KnownNetworks must be CIDR ranges and KnownProxies must be IP addresses.")
             .ValidateOnStart();
+#if (UseTokenAuth)
+        var auth = services.AddOptions<AuthOptions>()
+            .BindConfiguration(AuthOptions.SectionName);
+        if (builder.Environment.IsDevelopment())
+        {
+            auth.PostConfigure(DevelopmentTokens.UseRandomKeyWhenUnset);
+        }
+
+        auth.ValidateDataAnnotations()
+            .Validate(AuthOptions.AreValid, "Set either Auth:Authority (an https URL) or Auth:SigningKey (base64, at least 32 bytes) with Auth:Issuer, and Auth:Audience.")
+            .ValidateOnStart();
+#endif
         services.AddOptions<HostOptions>()
             .Configure<IOptions<ServerOptions>>((host, server) =>
                 host.ShutdownTimeout = TimeSpan.FromSeconds(server.Value.ShutdownTimeoutSeconds));
@@ -58,6 +70,9 @@ internal static class ServerDefaults
         services.AddSingleton<ConnectionLimiter>();
         services.AddSingleton<SessionRegistry>();
         services.AddSingleton<SessionHost>();
+#if (UseTokenAuth)
+        services.AddSingleton<TokenValidator>();
+#endif
         services.AddSingleton<MessageDispatcher>();
         services.AddSingleton<RoomRegistry>();
         services.AddSingleton<IRoomGameFactory, DotsGameFactory>();

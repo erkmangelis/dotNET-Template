@@ -20,6 +20,13 @@ services:
       # Load tests from one address raise it (see docs/load-testing.md); keep it low in production.
       Server__MaxConnectionsPerAddress: ${MAX_CONNECTIONS_PER_ADDRESS:-20}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+#if (UseTokenAuth)
+      # Where access tokens come from: an OpenID Connect authority, or a shared HS256 key and issuer.
+      Auth__Authority: ${AUTH_AUTHORITY:-}
+      Auth__SigningKey: ${AUTH_SIGNING_KEY:-}
+      Auth__Issuer: ${AUTH_ISSUER:-}
+      Auth__Audience: ${AUTH_AUDIENCE:-ek-app-slug}
+#endif
     ports:
       - "${SERVER_PORT:-8080}:8080"
     # Longer than Server:ShutdownTimeoutSeconds, so clients are told to come back before the kill.

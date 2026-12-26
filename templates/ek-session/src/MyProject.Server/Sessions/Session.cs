@@ -27,6 +27,9 @@ internal sealed class Session(string id, string token, string name, int version,
 
     public int Version { get; } = version;
 
+    /// <summary>The <c>sub</c> of the access token that started the session; null without sign-in. Only the same user can resume it.</summary>
+    public string? UserId { get; init; }
+
     public MemberInfo Member => new(Id, Name);
 
     /// <summary>Used only by the connection's receive loop.</summary>

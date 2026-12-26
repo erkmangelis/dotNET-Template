@@ -20,8 +20,16 @@ internal abstract record ClientMessage
     public int? Id { get; init; }
 }
 
+#if (UseTokenAuth)
+/// <summary>
+/// The first message on a connection: the protocol versions the client speaks, its access token
+/// (a JWT from the identity provider; the name comes from it), and how to resume.
+/// </summary>
+internal sealed record Hello(int[] Versions, string? Name = null, ResumeRequest? Resume = null, string? AccessToken = null) : ClientMessage;
+#else
 /// <summary>The first message on a connection: the protocol versions the client speaks, and how to resume.</summary>
 internal sealed record Hello(int[] Versions, string? Name = null, ResumeRequest? Resume = null) : ClientMessage;
+#endif
 
 /// <summary>Picks up a session after a dropped connection: its token and the last reliable message the client saw.</summary>
 internal sealed record ResumeRequest(string Token, long LastSeq);
