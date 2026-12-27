@@ -651,7 +651,7 @@ if [[ "$COMPOSE" == true ]]; then
   step "OWASP ZAP finds nothing on the running API (passive scan of every route, as the generated CI runs it)"
   mkdir -p "$WORK/zap" && cp .zap/rules.tsv "$WORK/zap/" && chmod -R 777 "$WORK/zap"
   docker run --rm --network host -v "$WORK/zap:/zap/wrk:rw" zaproxy/zap-stable:2.17.1 \
-    zap-api-scan.py -t http://localhost:8080/openapi/v1.json -f openapi -S -c rules.tsv -z "-silent" \
+    zap-api-scan.py -t http://localhost:8080/openapi/v1.json -f openapi -S -c rules.tsv -P 18090 -z "-silent" \
     || { docker compose logs api | tail -50; fail "ZAP reported findings"; }
 
   step "k6 load test against the container"
