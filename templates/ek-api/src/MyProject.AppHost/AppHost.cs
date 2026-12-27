@@ -88,9 +88,9 @@ var aiKey = builder.AddParameter("ai-key", secret: true);
 // In Development the API applies migrations when it starts.
 #endif
 #if (UseWorker)
-var api = builder.AddProject<Projects.MyProject_Api>("api")
+var api = builder.AddDotnetProject("api", "../MyProject.Api/MyProject.Api.csproj")
 #else
-builder.AddProject<Projects.MyProject_Api>("api")
+builder.AddDotnetProject("api", "../MyProject.Api/MyProject.Api.csproj")
 #endif
 #if (UsePostgres || UseSqlServer)
     .WithReference(database)
@@ -117,7 +117,7 @@ builder.AddProject<Projects.MyProject_Api>("api")
     .WithHttpHealthCheck("/health/ready");
 #if (UseWorker)
 
-builder.AddProject<Projects.MyProject_Worker>("worker")
+builder.AddDotnetProject("worker", "../MyProject.Worker/MyProject.Worker.csproj")
 #if (UsePostgres || UseSqlServer)
     .WithReference(database)
 #endif

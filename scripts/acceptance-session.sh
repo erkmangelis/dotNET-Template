@@ -11,15 +11,21 @@
 # --db postgres), runs the k6 load test (its thresholds must hold), and stops the container to
 # check that connected clients are told to come back (server-closing, close code 1012).
 #
+# With --update-from, the project is first generated from that older package (with the options it
+# already had), committed with a file of the team's own, and then brought to the package under test
+# with `ek update`. The update must finish without conflicts, keep the team's file, and the result
+# must pass every check above.
+#
 # Usage:
 #   scripts/acceptance-session.sh [--transport websocket|udp] [--codec json|messagepack] \
 #       [--auth none|token] [--db none|postgres] [--presence none|redis] [--aspire true|false] \
 #       [--agents none|shared|claude|copilot|all] \
-#       [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep]
+#       [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
+#       [--update-from path/to/older/Ekin.Templates.*.nupkg]
 set -euo pipefail
 
 TRANSPORT=websocket CODEC=json AUTH=none DB=none PRESENCE=none ASPIRE=false AGENTS=shared
-PACKAGE="" COMPOSE=false KEEP=false
+PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --transport) TRANSPORT="$2"; shift 2 ;;
@@ -30,6 +36,7 @@ while [[ $# -gt 0 ]]; do
     --aspire) ASPIRE="$2"; shift 2 ;;
     --agents) AGENTS="$2"; shift 2 ;;
     --package) PACKAGE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+    --update-from) UPDATE_FROM="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --compose) COMPOSE=true; shift ;;
     --keep) KEEP=true; shift ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -59,14 +66,39 @@ if [[ -z "$PACKAGE" ]]; then
   PACKAGE="$(ls "$WORK"/package/Ekin.Templates.*.nupkg)"
 fi
 
-step "Install $(basename "$PACKAGE") into an isolated template hive"
-dotnet new install "$PACKAGE" --debug:custom-hive "$HIVE" >/dev/null
-
 OPTIONS=(--transport "$TRANSPORT" --codec "$CODEC" --auth "$AUTH" --db "$DB" --presence "$PRESENCE" --aspire "$ASPIRE" --agents "$AGENTS")
-step "Generate ${OPTIONS[*]}"
-dotnet new ek-session -n "$NAME" -o "$OUT" "${OPTIONS[@]}" --debug:custom-hive "$HIVE"
-cd "$OUT"
-git init -q && git add -A
+if [[ -z "$UPDATE_FROM" ]]; then
+  step "Install $(basename "$PACKAGE") into an isolated template hive"
+  dotnet new install "$PACKAGE" --debug:custom-hive "$HIVE" >/dev/null
+
+  step "Generate ${OPTIONS[*]}"
+  dotnet new ek-session -n "$NAME" -o "$OUT" "${OPTIONS[@]}" --debug:custom-hive "$HIVE"
+  cd "$OUT"
+  git init -q && git add -A
+else
+  step "Generate with $(basename "$UPDATE_FROM"), using the options it already had"
+  dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
+  help="$(dotnet new ek-session --help --debug:custom-hive "$HIVE")"
+  OLD_OPTIONS=()
+  for pair in "transport $TRANSPORT" "codec $CODEC" "auth $AUTH" "db $DB" "presence $PRESENCE" "aspire $ASPIRE" "agents $AGENTS"; do
+    # An option whose short name is its name shows as -db, not --db.
+    if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS+=("--${pair%% *}" "${pair#* }"); else [[ "${pair#* }" =~ ^(none|false|websocket|json)$ ]] || fail "the old template has no --${pair%% *}"; fi
+  done
+  dotnet new ek-session -n "$NAME" -o "$OUT" "${OLD_OPTIONS[@]}" --debug:custom-hive "$HIVE"
+  cd "$OUT"
+  git init -q && git add -A && git -c user.name=acceptance -c user.email=acceptance@example.com commit -qm "Generated"
+  printf '# Team notes\n\nOur own file, which the update must keep.\n' > docs/team-notes.md
+  git add -A && git -c user.name=acceptance -c user.email=acceptance@example.com commit -qm "Team notes"
+
+  step "ek update to $(basename "$PACKAGE")"
+  dotnet build "$REPO/src/Ekin.Cli" -c Release -p:EkBundleTemplate=false --nologo -v quiet -o "$WORK/ek"
+  dotnet "$WORK/ek/Ekin.Cli.dll" update --from "$UPDATE_FROM" --to "$PACKAGE" || fail "ek update did not finish cleanly"
+  [[ -f docs/team-notes.md ]] || fail "the update removed the team's own file"
+  git add -A
+
+  step "No merge conflict markers are left"
+  if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ; then fail "conflict markers left in the output"; fi
+fi
 
 step "No template markers or placeholders are left"
 if grep -rnE '^\s*(//)?#(if|else|elif|elseif|endif)\b|<!--#(if|else|endif)|MyProject|myproject|EK_[A-Z_]+|ek-app-slug' \
@@ -248,6 +280,13 @@ process.exit(0);
 JS
   node() { docker run --rm --network host -v "$WORK:/work:ro" -e "HISTORY=$([[ "$DB" == postgres ]] && echo true || echo false)" "${AUTH_ENV[@]}" node:22-alpine node "/work/$1"; }
   node session.mjs || { docker compose logs server; fail "the WebSocket session did not work"; }
+
+  step "No high or critical vulnerability with a fix in the image (Trivy, as the generated CI runs it)"
+  for image in $(docker compose config --format json | jq -r '.services[] | select(.build) | .image' | sort -u); do
+    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.77.0 \
+      image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore --no-progress --skip-version-check --quiet "$image" \
+      || fail "Trivy found vulnerabilities in $image"
+  done
 
   step "k6 load test against the container"
   LOAD_TOKEN=()

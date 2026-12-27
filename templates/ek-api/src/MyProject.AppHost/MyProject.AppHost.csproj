@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -9,7 +9,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The Aspire SDK brings in a vulnerable YamlDotNet; the pin is in Directory.Packages.props. -->
+    <!-- The AppHost is a plain project since Aspire 17: the hosting packages bring the dashboard and
+         the orchestrator, and the apps are started by path (AddDotnetProject), not by project reference. -->
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <!-- Aspire.Hosting brings in a vulnerable YamlDotNet; the pin is in Directory.Packages.props. -->
     <PackageReference Include="YamlDotNet" />
 <!--#if (UsePostgres) -->
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
@@ -27,11 +31,5 @@
 <!--#endif -->
   </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\MyProject.Api\MyProject.Api.csproj" />
-<!--#if (UseWorker) -->
-    <ProjectReference Include="..\MyProject.Worker\MyProject.Worker.csproj" />
-<!--#endif -->
-  </ItemGroup>
 
 </Project>

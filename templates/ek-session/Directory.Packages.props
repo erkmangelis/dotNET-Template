@@ -19,21 +19,23 @@
     <!--#if (UseMessagePack) -->
     <PackageVersion Include="MessagePack" Version="4.1.2" />
     <!--#endif -->
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
   </ItemGroup>
 <!--#if (UseAspire) -->
   <ItemGroup Label="Aspire">
-    <!-- The AppHost's SDK version is in src/MyProject.AppHost/MyProject.AppHost.csproj; keep them equal. -->
+    <!-- Keep every Aspire package on the same version. -->
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
 <!--#if (UsePostgres) -->
-    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
 <!--#endif -->
 <!--#if (UseRedisPresence) -->
-    <PackageVersion Include="Aspire.Hosting.Valkey" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.Valkey" Version="17.0.2" />
 <!--#endif -->
-    <!-- Aspire.Hosting 13.6.5 brings in YamlDotNet 18.1.0, which has a known vulnerability (GHSA-r5w3-c3gf-w53h). -->
+    <!-- Aspire.Hosting 17.0.2 still brings in YamlDotNet 18.1.0, which has a known vulnerability (GHSA-r5w3-c3gf-w53h). -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 <!--#endif -->
@@ -52,6 +54,7 @@
     <!--#if (UseRedisPresence) -->
     <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <!--#endif -->
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>

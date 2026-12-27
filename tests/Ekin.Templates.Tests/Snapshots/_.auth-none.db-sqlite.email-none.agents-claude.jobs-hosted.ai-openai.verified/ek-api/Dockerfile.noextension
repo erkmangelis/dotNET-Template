@@ -2,7 +2,9 @@
 # Multi-arch build: docker buildx build --platform linux/amd64,linux/arm64 .
 # The SDK stage runs on the build machine's own architecture and cross-publishes for the target.
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Base images are pinned by digest, so a build gets the same bytes until Dependabot proposes the
+# next .NET 10 patch (it keeps the tag and moves the digest).
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
 ARG TARGETARCH
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
@@ -27,7 +29,7 @@ RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")"
     && dotnet ef migrations bundle --project src/Acme.Notes.Api --configuration Release --context AiDbContext \
        --target-runtime "$RID" --self-contained --output /app/efbundle-ai
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrator
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0@sha256:14ef568e29509363c849d0817d7cce71220d0c8b14d30911546320c956c09329 AS migrator
 COPY --from=bundle /app/efbundle* /app/
 # The database file lives on the app-data volume; the volume takes this folder's owner.
 RUN mkdir /data && chown $APP_UID /data
@@ -35,7 +37,7 @@ USER $APP_UID
 # The app's bundle first, then each feature's; the first that fails stops the rest.
 ENTRYPOINT ["/bin/sh", "-c", "for bundle in /app/efbundle /app/efbundle-*; do \"$bundle\" || exit 1; done"]
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS final
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080

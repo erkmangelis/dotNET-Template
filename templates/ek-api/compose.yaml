@@ -116,6 +116,8 @@ services:
 #endif
       # Load tests from one address turn it off (see docs/load-testing.md); keep it on in production.
       RateLimiting__Enabled: ${RATE_LIMITING_ENABLED:-true}
+      # The OpenAPI document stays hidden in production; CI shows it to the security scan.
+      Api__ExposeOpenApi: ${EXPOSE_OPENAPI:-false}
 #if (UseMedia && !UseWorker)
     # ffmpeg runs here: caps keep a long conversion from starving the API's requests and the host.
     cpus: ${MEDIA_CPUS:-2}

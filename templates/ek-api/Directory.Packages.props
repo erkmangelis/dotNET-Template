@@ -4,12 +4,12 @@
     <PackageVersion Include="Asp.Versioning.Http" Version="10.2.3" />
     <PackageVersion Include="Asp.Versioning.OpenApi" Version="10.2.3" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.6.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
     <!-- Retries, circuit breakers and timeouts for outbound HTTP (Polly underneath). -->
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
     <!-- Feature flags from configuration (MIT). -->
@@ -18,7 +18,7 @@
 <!--#if (UseMonitoring) -->
   <ItemGroup Label="Monitoring">
     <!-- Still a beta after years of wide use: OpenTelemetry keeps it there until the Prometheus spec settles. -->
-    <PackageVersion Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.21.0-beta.1" />
+    <PackageVersion Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.22.0-beta.1" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseCache) -->
@@ -32,7 +32,7 @@
 <!--#endif -->
 <!--#if (UseSmtp) -->
   <ItemGroup Label="Email">
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.2.0" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseDatabase) -->
@@ -59,7 +59,7 @@
 <!--#if (UseMarten) -->
   <ItemGroup Label="Document store">
     <!-- Marten is MIT (JasperFx). -->
-    <PackageVersion Include="Marten" Version="9.64.0" />
+    <PackageVersion Include="Marten" Version="10.7.0" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseAi) -->
@@ -89,25 +89,25 @@
       Hot Chocolate (MIT). It brings ChilliCream.Nitro.App, the Nitro IDE, which is under the
       ChilliCream License 1.0 (free, not open source): the template serves it in Development only.
     -->
-    <PackageVersion Include="HotChocolate.AspNetCore" Version="16.8.1" />
-    <PackageVersion Include="HotChocolate.AspNetCore.Authorization" Version="16.8.1" />
-    <PackageVersion Include="HotChocolate.Data.EntityFramework" Version="16.8.1" />
+    <PackageVersion Include="HotChocolate.AspNetCore" Version="16.8.3" />
+    <PackageVersion Include="HotChocolate.AspNetCore.Authorization" Version="16.8.3" />
+    <PackageVersion Include="HotChocolate.Data.EntityFramework" Version="16.8.3" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseMessaging) -->
   <ItemGroup Label="Messaging">
     <!-- Wolverine is MIT. Not MassTransit: from v9 it needs a paid licence. -->
-    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="7.4.3" />
 <!--#if (UsePostgres) -->
-    <PackageVersion Include="WolverineFx.Postgresql" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.Postgresql" Version="7.4.3" />
 <!--#elif (UseSqlServer) -->
-    <PackageVersion Include="WolverineFx.SqlServer" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.SqlServer" Version="7.4.3" />
 <!--#elif (UseSqlite) -->
-    <PackageVersion Include="WolverineFx.Sqlite" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.Sqlite" Version="7.4.3" />
 <!--#endif -->
-    <PackageVersion Include="WolverineFx.RabbitMQ" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.RabbitMQ" Version="7.4.3" />
     <!-- Compiles the handler code Wolverine generates at startup. -->
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.4.3" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseHostedJobs) -->
@@ -137,23 +137,27 @@
 <!--#endif -->
 <!--#if ((UseAspire && UsePostgres) || (UseAspire && UseSqlServer) || (UseAspire && UseRedis) || (UseAspire && UseMessaging)) -->
   <ItemGroup Label="Aspire">
-    <!-- The AppHost's SDK version is in src/MyProject.AppHost/MyProject.AppHost.csproj; keep them equal. -->
+    <!-- Keep every Aspire package on the same version. -->
 <!--#if (UsePostgres) -->
-    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
 <!--#elif (UseSqlServer) -->
-    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.2" />
 <!--#endif -->
 <!--#if (UseMessaging) -->
-    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="17.0.2" />
 <!--#endif -->
 <!--#if (UseRedis) -->
-    <PackageVersion Include="Aspire.Hosting.Valkey" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.Valkey" Version="17.0.2" />
 <!--#endif -->
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseAspire) -->
+  <ItemGroup Label="Aspire AppHost">
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+  </ItemGroup>
   <ItemGroup Label="Aspire security pins">
-    <!-- Aspire.Hosting 13.6.5 brings in YamlDotNet 18.1.0, which has a known vulnerability (GHSA-r5w3-c3gf-w53h). -->
+    <!-- Aspire.Hosting 17.0.2 still brings in YamlDotNet 18.1.0, which has a known vulnerability (GHSA-r5w3-c3gf-w53h). -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 <!--#endif -->
@@ -162,14 +166,14 @@
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
 <!--#if (UseExternal) -->
-    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.26.0" />
 <!--#endif -->
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseDocuments) -->
   <ItemGroup Label="Documents">
     <!-- Apache-2.0. Not ClosedXML (it needs SixLabors.Fonts) and not PDFsharp 6.5+ (AGPL) or QuestPDF (paid above a revenue limit). -->
-    <PackageVersion Include="MiniExcel" Version="1.47.1" />
+    <PackageVersion Include="MiniExcel" Version="2.0.1" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 <!--#endif -->
@@ -223,6 +227,7 @@
 <!--#elif (UseSqlServer) -->
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
 <!--#endif -->
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>

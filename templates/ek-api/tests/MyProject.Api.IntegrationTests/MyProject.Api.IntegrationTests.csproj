@@ -28,6 +28,7 @@
 <!--#elif (UseSqlServer) -->
     <PackageReference Include="Testcontainers.MsSql" />
 <!--#endif -->
+    <PackageReference Include="coverlet.MTP" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

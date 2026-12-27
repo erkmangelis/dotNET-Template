@@ -8,12 +8,12 @@ var database = builder.AddPostgres("postgres")
     .AddDatabase("Default", databaseName: "app");
 
 // In Development the API applies migrations when it starts.
-var api = builder.AddProject<Projects.Acme_Notes_Api>("api")
+var api = builder.AddDotnetProject("api", "../Acme.Notes.Api/Acme.Notes.Api.csproj")
     .WithReference(database)
     .WaitFor(database)
     .WithHttpHealthCheck("/health/ready");
 
-builder.AddProject<Projects.Acme_Notes_Worker>("worker")
+builder.AddDotnetProject("worker", "../Acme.Notes.Worker/Acme.Notes.Worker.csproj")
     .WithReference(database)
     .WaitFor(api);
 

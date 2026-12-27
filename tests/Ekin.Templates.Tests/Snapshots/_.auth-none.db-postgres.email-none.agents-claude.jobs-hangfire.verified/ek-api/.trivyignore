@@ -1,0 +1,4 @@
+# Vulnerabilities the image scan (Trivy, in CI) accepts, one id per line, each with a comment saying
+# why and until when. Prefer fixing: rebuild for the newest base image, or raise the package.
+# Example:
+# CVE-2026-12345 # in a library the app never loads; drop when the base image is fixed (2027-02)

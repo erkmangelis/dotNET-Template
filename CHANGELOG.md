@@ -4,6 +4,60 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+A hardening release: no new options. Generated projects pin what they build on, check more in CI,
+and stay on .NET 10 LTS; three bugs that scans and flaky tests found are fixed; and upgrades from
+every release since 1.0.0 are tested. The learning doc is
+[docs/learning/v1.5-hardening.md](docs/learning/v1.5-hardening.md).
+
+### Added
+
+- Generated CI checks what it builds and runs: a Trivy scan of the built images (fails on high and
+  critical findings that have a fix, `.trivyignore` for accepted ones), and on `ek-api` a passive
+  OWASP ZAP scan of every route in the OpenAPI document (`.zap/rules.tsv` for accepted findings).
+- `ek-api` pull requests get an `api-compatibility` job: the OpenAPI documents of the branch and of
+  its base are compared with oasdiff, and a change that breaks existing clients fails the check.
+  The integration test `OpenApi_documents_are_saved_for_the_compatibility_check` saves the documents
+  when `OPENAPI_OUTPUT` is set.
+- Code coverage with coverlet in every test project, shown as a table in the CI run's summary
+  (ReportGenerator). A report, not a gate.
+- This repository's CI runs `ek update` from 1.1.0, 1.2.0, 1.3.0 and 1.4.0 for `ek-api`, and from
+  1.2.0, 1.3.0 and 1.4.0 for `ek-session` (new `session-update` job, `--update-from` in
+  `scripts/acceptance-session.sh`). Every tag from 1.0.0 on is packed automatically, and
+  `UpdateCoverageTests` fails when a released version has no update row.
+- The acceptance scripts run the same Trivy and ZAP scans as the generated CI.
+
+### Changed
+
+- GitHub Actions in generated workflows are pinned by commit SHA (with the tag as a comment, which
+  Dependabot keeps up to date), and the .NET base images by digest. Code scanning no longer reports
+  unpinned dependencies in generated repositories, nor in this repository's test snapshots.
+- `container.yml` asks for write permissions per job instead of for the whole workflow.
+- Generated Dependabot ignores major updates of packages and images that move with .NET (Microsoft
+  ASP.NET Core, EF Core and Extensions packages, Npgsql's EF Core provider, Roslyn, `dotnet/*`
+  images), so projects are not offered .NET 11 packages. See `docs/security-scanning.md`.
+- Aspire 17.0.2. The AppHost is a plain `Microsoft.NET.Sdk` project with `Aspire.Hosting.AppHost`
+  and `Aspire.Hosting.Dotnet`, and starts the apps with `AddDotnetProject` by path; the retired
+  `Aspire.AppHost.Sdk` and the project references are gone. The YamlDotNet pin stays (Aspire 17 still
+  brings 18.1.0).
+- Wolverine 7.4.3, Marten 10.7.0, Scalar 3.6.0, MiniExcel 2.0.1, Hot Chocolate 16.8.3, MailKit 5.2.0,
+  OpenTelemetry 1.22.0, Microsoft.IdentityModel 8.26.0. All still MIT or Apache-2.0.
+- The compose file passes `EXPOSE_OPENAPI` to `Api__ExposeOpenApi` (default `false`), for the ZAP scan.
+- Catalogue rows X07, X09 and X10 (website, ZIP download, Create on GitHub) are Repository, not Planned.
+
+### Fixed
+
+- With `--billing`, two requests in a month's first use of a meter could refuse one of them with 402
+  although the limit was not reached: the second request's update ran before the first had made the
+  month's row, and it then read the row's existence as "over the limit". It now updates again once
+  the row exists. This was the rare `Requests_at_once_cannot_take_more_than_the_limit` failure.
+- With `--auth identity` or `external`, `GET /v1/auth/antiforgery` (and an unsafe request with the
+  session cookie) over plain HTTP answered 500; it is now a 400 that says cookie sessions need HTTPS
+  and points at the forwarded-headers settings.
+- With `--db postgres`, text PostgreSQL cannot store (a NUL character in a JSON string, which
+  JSON allows) answered 500; it is now 400.
+
 ## [1.4.0] - 2026-12-26
 
 `ek-api` gets `--media`: uploaded video and audio converted with FFmpeg into files every browser and

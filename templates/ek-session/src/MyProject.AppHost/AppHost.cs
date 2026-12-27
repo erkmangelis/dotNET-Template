@@ -16,7 +16,7 @@ var presence = builder.AddValkey("Presence");
 
 #endif
 // The test page is at the server's address; the dashboard links to it.
-builder.AddProject<Projects.MyProject_Server>("server")
+builder.AddDotnetProject("server", "../MyProject.Server/MyProject.Server.csproj")
 #if (UsePostgres)
     .WithReference(database)
     .WaitFor(database)

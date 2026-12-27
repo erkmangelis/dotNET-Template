@@ -132,7 +132,13 @@ internal static class ApiDefaults
         {
             // A malformed request (a missing query value, unreadable JSON) is the caller's fault: 400,
             // not 500. Outside Development the framework answers it before this; in Development it throws.
-            StatusCodeSelector = exception => exception is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
+            // So is text PostgreSQL cannot store, such as a NUL character in a JSON string.
+            StatusCodeSelector = exception => exception switch
+            {
+                BadHttpRequestException bad => bad.StatusCode,
+                _ when DatabaseErrors.IsInvalidText(exception) => StatusCodes.Status400BadRequest,
+                _ => StatusCodes.Status500InternalServerError,
+            },
         });
         app.UseStatusCodePages();
         if (!app.Environment.IsDevelopment())
