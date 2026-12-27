@@ -1866,6 +1866,21 @@
         }
       ]
     },
+    "**/.zap/rules.tsv": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [ "#if" ],
+            "else": [ "#else" ],
+            "elseif": [ "#elseif" ],
+            "endif": [ "#endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
     "**/.gitleaks.toml": {
       "operations": [
         {

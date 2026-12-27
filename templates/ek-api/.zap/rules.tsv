@@ -4,3 +4,6 @@
 # example:
 # 10049	IGNORE	(Storable and cacheable content: the answers are public on purpose)
 # Rule ids and what they check: https://www.zaproxy.org/docs/alerts/
+#if (UseRealtime)
+100001	IGNORE	(Unexpected Content-Type: /v1/realtime/events is a server-sent event stream and answers text/event-stream on purpose)
+#endif
