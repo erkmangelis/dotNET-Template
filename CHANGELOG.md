@@ -4,6 +4,12 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- This repository runs CodeQL on its own code (the `ek` CLI and the workflows) on every pull request
+  and push to `main`, for Scorecard's SAST check. `docs/supply-chain.md` explains the remaining
+  Scorecard findings and what clears each one.
+
 ## [1.5.0] - 2026-12-27
 
 A hardening release: no new options. Generated projects pin what they build on, check more in CI,
