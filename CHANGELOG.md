@@ -4,6 +4,20 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- This repository runs CodeQL on its own code (the `ek` CLI and the workflows) on every pull request
+  and push to `main`, for Scorecard's SAST check. `docs/supply-chain.md` explains the remaining
+  Scorecard findings and what clears each one.
+
+### Changed
+
+- Pinned GitHub Actions that still ran on Node.js 20 move to their Node.js 24 releases, in this
+  repository and in generated projects: upload-artifact v7, download-artifact v8, docker/login v4,
+  docker/metadata v6, docker/build-push v7, attest-build-provenance v4, setup-helm v5,
+  setup-opentofu v2. GitHub already runs them on Node.js 24 with a deprecation warning; the new
+  releases remove the warning.
+
 ## [1.5.0] - 2026-12-27
 
 A hardening release: no new options. Generated projects pin what they build on, check more in CI,
