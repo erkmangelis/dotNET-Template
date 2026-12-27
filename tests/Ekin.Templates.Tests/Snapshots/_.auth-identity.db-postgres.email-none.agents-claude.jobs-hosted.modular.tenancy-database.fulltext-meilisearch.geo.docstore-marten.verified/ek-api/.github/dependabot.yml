@@ -21,6 +21,7 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL*"
         update-types: ["version-update:semver-major"]
+      # Marten 10 needs Npgsql 11, which belongs to the .NET 11 line.
       - dependency-name: "Marten"
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.CodeAnalysis*"
