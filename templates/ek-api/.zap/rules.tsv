@@ -8,3 +8,8 @@
 #if (UseRealtime)
 100001	IGNORE	(Unexpected Content-Type: /v1/realtime/events is a server-sent event stream and answers text/event-stream on purpose)
 #endif
+#if (UseAi)
+# The AI routes answer 503 when the model provider is not configured or not reachable, as in CI.
+# Rule 100000 (server error) is out of scope for them only; every other rule still checks them.
+100000	OUTOFSCOPE	.*/v1/(ai/|notes/similar|notes/[^/]+/summary).*
+#endif
