@@ -15,7 +15,7 @@ dotnet new ek-api --help
 
 The packages are on [nuget.org](https://www.nuget.org/packages/Ekin.Templates). Every release is also
 attached to a [GitHub release](https://github.com/erkmangelis/dotNET-Template/releases) with signed
-build provenance; to check a download: `gh attestation verify Ekin.Templates.1.0.0.nupkg --repo erkmangelis/dotNET-Template`.
+build provenance; to check a download: `gh attestation verify Ekin.Templates.<version>.nupkg --repo erkmangelis/dotNET-Template`.
 
 The `ek` tool is optional: `dotnet tool install --global Ekin`.
 
@@ -24,7 +24,7 @@ The `ek` tool is optional: `dotnet tool install --global Ekin`.
 ```bash
 dotnet new ek-api -n Garage --auth identity --db postgres --agents claude
 cd Garage
-git init && git add -A && git commit -m "Start from ek-api 1.0.0"
+git init && git add -A && git commit -m "Start from ek-api"
 ```
 
 Or let the `ek` tool ask: `ek new Garage` asks for a preset or each option, and only offers
