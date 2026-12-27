@@ -39,7 +39,7 @@ jobs:
           dotnet pack Ekin.Templates.csproj -c Release -o artifacts -p:ContinuousIntegrationBuild=true
           dotnet pack src/Ekin.Cli -c Release -o artifacts -p:ContinuousIntegrationBuild=true
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: artifacts/*.nupkg
       - name: Create the GitHub release
@@ -48,7 +48,7 @@ jobs:
         run: |
           notes="$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[?"v {f=1; next} /^## / {f=0} f' CHANGELOG.md)"
           gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --title "$GITHUB_REF_NAME" --notes "$notes"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: packages
           path: artifacts/*.nupkg
@@ -66,7 +66,7 @@ jobs:
     permissions:
       id-token: write # exchange GitHub's OIDC token for a one-hour nuget.org key
     steps:
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: packages
           path: artifacts
@@ -92,7 +92,7 @@ jobs:
       # Override with a repository variable if the template repository moves.
       TEMPLATE_REPOSITORY: ${{ vars.TEMPLATE_REPOSITORY || 'erkmangelis/ekin-api-template' }}
     steps:
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: packages
           path: artifacts
