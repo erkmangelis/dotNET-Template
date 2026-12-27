@@ -10,6 +10,8 @@ Every response names the versions its endpoint serves in `api-supported-versions
 
 A new version exists only for a breaking change: removing or renaming a field, changing a type or a
 status code. Adding a response field or an optional request field ships in the current version.
+CI holds you to this: on a pull request, the `api-compatibility` job compares each version's OpenAPI
+document with the base branch's and fails on a breaking change (see `docs/security-scanning.md`).
 Version 2 changes one thing: `GET /v2/notes` drops `totalCount` and `totalPages`, because counting
 every match costs a full scan on a large table, and keeps `hasNextPage`. Every other Notes endpoint
 serves both versions unchanged, and the rest of the API is version 1 only.

@@ -893,7 +893,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.4.0"
+        "value": "1.5.0"
       }
     }
   },
@@ -1852,6 +1852,21 @@
       ]
     },
     "**/.editorconfig": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [ "#if" ],
+            "else": [ "#else" ],
+            "elseif": [ "#elseif" ],
+            "endif": [ "#endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
+    "**/.zap/rules.tsv": {
       "operations": [
         {
           "type": "conditional",

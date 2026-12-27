@@ -1,0 +1,7 @@
+﻿# OWASP ZAP rules for the security scan in CI (.github/workflows/ci.yml, container job).
+# One line per rule: <rule id>\t<IGNORE|WARN|FAIL>\t(<why>). A rule not listed fails the scan when
+# it finds something. Ignore a rule only for a finding you checked and accept, and say why, for
+# example:
+# 10049	IGNORE	(Storable and cacheable content: the answers are public on purpose)
+# Rule ids and what they check: https://www.zaproxy.org/docs/alerts/
+10062	IGNORE	(PII Disclosure: it looks for card numbers, and the random traceId in error answers sometimes holds a digit run that passes its check. The API never handles card numbers.)

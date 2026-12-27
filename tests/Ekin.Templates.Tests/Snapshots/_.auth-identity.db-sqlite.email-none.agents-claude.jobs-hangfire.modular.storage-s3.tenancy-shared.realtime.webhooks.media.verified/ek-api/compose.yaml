@@ -34,6 +34,8 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       # Load tests from one address turn it off (see docs/load-testing.md); keep it on in production.
       RateLimiting__Enabled: ${RATE_LIMITING_ENABLED:-true}
+      # The OpenAPI document stays hidden in production; CI shows it to the security scan.
+      Api__ExposeOpenApi: ${EXPOSE_OPENAPI:-false}
     # ffmpeg runs here: caps keep a long conversion from starving the API's requests and the host.
     cpus: ${MEDIA_CPUS:-2}
     mem_limit: ${MEDIA_MEMORY:-2g}

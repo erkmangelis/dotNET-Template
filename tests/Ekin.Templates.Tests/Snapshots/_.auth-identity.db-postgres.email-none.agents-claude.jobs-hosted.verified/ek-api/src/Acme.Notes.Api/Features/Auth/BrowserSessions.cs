@@ -47,6 +47,12 @@ internal static class BrowserSessions
         {
             if (IsUnsafe(context.Request.Method) && IsCookieSession(context))
             {
+                if (!context.Request.IsHttps)
+                {
+                    await HttpsRequired().ExecuteAsync(context);
+                    return;
+                }
+
                 var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
                 if (!await antiforgery.IsRequestValidAsync(context))
                 {
@@ -70,8 +76,17 @@ internal static class BrowserSessions
         return auth;
     }
 
-    private static Ok<AntiforgeryTokenResponse> GetAntiforgeryToken(HttpContext context, IAntiforgery antiforgery) =>
-        TypedResults.Ok(new AntiforgeryTokenResponse(antiforgery.GetAndStoreTokens(context).RequestToken!, HeaderName));
+    // The antiforgery cookie is Secure, so over plain HTTP (a request that skipped the TLS proxy, or a
+    // proxy that does not send X-Forwarded-Proto) there is no token to give: say so instead of failing with 500.
+    private static Results<Ok<AntiforgeryTokenResponse>, ProblemHttpResult> GetAntiforgeryToken(HttpContext context, IAntiforgery antiforgery) =>
+        context.Request.IsHttps
+            ? TypedResults.Ok(new AntiforgeryTokenResponse(antiforgery.GetAndStoreTokens(context).RequestToken!, HeaderName))
+            : HttpsRequired();
+
+    private static ProblemHttpResult HttpsRequired() => TypedResults.Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "HTTPS required",
+        detail: "Cookie sessions only work over HTTPS. Behind a proxy that ends TLS, check that it sends X-Forwarded-Proto and is a known proxy (ForwardedHeaders settings).");
 
     private static bool IsUnsafe(string method) =>
         !(HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method));

@@ -49,6 +49,16 @@ public sealed class NoteTests(ApiFactory api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Text_postgresql_cannot_store_answers_400_not_500()
+    {
+        // JSON allows \u0000 in a string; PostgreSQL text does not.
+        var response = await _client.PostAsJsonAsync("/v1/notes", new { title = $"Nul \0 {UniqueTitle()}" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task A_duplicate_title_answers_409()
     {
         var title = UniqueTitle();

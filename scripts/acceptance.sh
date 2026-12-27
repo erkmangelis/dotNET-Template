@@ -474,6 +474,8 @@ if [[ "$COMPOSE" == true ]]; then
   step "docker compose up and /health/ready"
   # The load test below comes from one address, which the rate limit would mostly answer with 429.
   echo "RATE_LIMITING_ENABLED=false" > .env
+  # The ZAP scan below reads the routes from the OpenAPI document.
+  echo "EXPOSE_OPENAPI=true" >> .env
   case "$EFFECTIVE_DB" in
     postgres) echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env ;;
     # Upper and lower case, digits and a symbol, as SQL Server's password policy needs.
@@ -638,6 +640,19 @@ if [[ "$COMPOSE" == true ]]; then
     step "The AI usage report answers with its limits"
     curl -fsS http://localhost:8080/v1/ai/usage | grep -q '"monthlyBudget"' || { docker compose logs api; fail "the AI usage report failed"; }
   fi
+
+  step "No high or critical vulnerability with a fix in the images (Trivy, as the generated CI runs it)"
+  for image in $(docker compose config --format json | jq -r '.services[] | select(.build) | .image' | sort -u); do
+    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.77.0 \
+      image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore --no-progress --skip-version-check --quiet "$image" \
+      || fail "Trivy found vulnerabilities in $image"
+  done
+
+  step "OWASP ZAP finds nothing on the running API (passive scan of every route, as the generated CI runs it)"
+  mkdir -p "$WORK/zap" && cp .zap/rules.tsv "$WORK/zap/" && chmod -R 777 "$WORK/zap"
+  docker run --rm --network host -v "$WORK/zap:/zap/wrk:rw" zaproxy/zap-stable:2.17.1 \
+    zap-api-scan.py -t http://localhost:8080/openapi/v1.json -f openapi -S -c rules.tsv -P 18090 -z "-silent" \
+    || { docker compose logs api | tail -50; fail "ZAP reported findings"; }
 
   step "k6 load test against the container"
   docker run --rm -i --network host -e VUS=10 -e DURATION=15s grafana/k6:2.4.0 run --quiet - < loadtest/notes.js \

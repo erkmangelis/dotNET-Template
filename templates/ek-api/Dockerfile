@@ -2,7 +2,9 @@
 # Multi-arch build: docker buildx build --platform linux/amd64,linux/arm64 .
 # The SDK stage runs on the build machine's own architecture and cross-publishes for the target.
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Base images are pinned by digest, so a build gets the same bytes until Dependabot proposes the
+# next .NET 10 patch (it keeps the tag and moves the digest).
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
 ARG TARGETARCH
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
@@ -90,7 +92,7 @@ RUN RID="linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")"
        --target-runtime "$RID" --self-contained --output /app/efbundle-media
 #endif
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrator
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0@sha256:14ef568e29509363c849d0817d7cce71220d0c8b14d30911546320c956c09329 AS migrator
 #if (UseModuleContexts)
 COPY --from=bundle /app/efbundle* /app/
 #else
@@ -116,7 +118,7 @@ ARG TARGETARCH
 RUN dotnet publish src/MyProject.Worker/MyProject.Worker.csproj -c Release -a $TARGETARCH --no-restore -o /app/worker -p:UseAppHost=false
 
 # The worker image: runs the jobs the API queues. Build it with --target worker.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS worker
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS worker
 #if (UseMedia)
 # ffmpeg from the distribution's packages (Ubuntu, which the .NET images are built on): security
 # updates come with the image, and it includes x264. That build is GPL: running it on your own
@@ -135,7 +137,7 @@ USER $APP_UID
 ENTRYPOINT ["dotnet", "MyProject.Worker.dll"]
 
 #endif
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS final
 #if (UseMedia && !UseWorker)
 # Conversions run in the API (no worker), so this image has ffmpeg, from the distribution's packages
 # (Ubuntu, which the .NET images are built on): security updates come with the image, and it includes

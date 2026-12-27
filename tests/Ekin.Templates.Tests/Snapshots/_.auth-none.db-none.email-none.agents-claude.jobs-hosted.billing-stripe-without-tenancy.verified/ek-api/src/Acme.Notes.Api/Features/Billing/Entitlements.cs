@@ -51,21 +51,24 @@ internal sealed class Entitlements(BillingDbContext db, PlanCatalog plans, ITena
         }
 
         var period = PeriodStart(time.GetUtcNow());
+        var counter = db.Usage.Where(item => item.OrganizationId == organizationId && item.Meter == meter && item.PeriodStart == period);
+        Task<int> CountAsync() => limit is { } max
+            ? counter.Where(item => item.Quantity + quantity <= max).ExecuteUpdateAsync(update => update.SetProperty(item => item.Quantity, item => item.Quantity + quantity), cancellationToken)
+            : counter.ExecuteUpdateAsync(update => update.SetProperty(item => item.Quantity, item => item.Quantity + quantity), cancellationToken);
+
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var counter = db.Usage.Where(item => item.OrganizationId == organizationId && item.Meter == meter && item.PeriodStart == period);
-            var updated = limit is { } max
-                ? await counter.Where(item => item.Quantity + quantity <= max).ExecuteUpdateAsync(update => update.SetProperty(item => item.Quantity, item => item.Quantity + quantity), cancellationToken)
-                : await counter.ExecuteUpdateAsync(update => update.SetProperty(item => item.Quantity, item => item.Quantity + quantity), cancellationToken);
-            if (updated == 1)
+            if (await CountAsync() == 1)
             {
                 return true;
             }
 
             if (await counter.AnyAsync(cancellationToken))
             {
-                // The month's row is there, so the update failed on the limit.
-                return false;
+                // The month's row is there, but another request may have made it after the update
+                // above ran, which then found nothing to update. Now that the row is certainly there,
+                // one more update decides: 0 rows means the limit.
+                return await CountAsync() == 1;
             }
 
             // The month's first use: make its row, then count. A request that makes it first wins the race harmlessly.

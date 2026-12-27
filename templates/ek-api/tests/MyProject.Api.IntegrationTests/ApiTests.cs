@@ -60,6 +60,26 @@ public sealed class ApiTests(ApiFactory api)
         Assert.True(document.GetProperty("paths").TryGetProperty("/v1/notes", out _));
     }
 
+    /// <summary>
+    /// Saves every version's OpenAPI document to the folder in OPENAPI_OUTPUT, for CI's breaking
+    /// change check (the api-compatibility job). Skipped when the variable is not set.
+    /// </summary>
+    [Fact]
+    public async Task OpenApi_documents_are_saved_for_the_compatibility_check()
+    {
+        var folder = Environment.GetEnvironmentVariable("OPENAPI_OUTPUT");
+        Assert.SkipWhen(string.IsNullOrEmpty(folder), "Set OPENAPI_OUTPUT to a folder to save the OpenAPI documents.");
+        using var factory = api.WithWebHostBuilder(builder => builder.UseSetting("Api:ExposeOpenApi", "true"));
+        using var client = factory.CreateClient();
+        Directory.CreateDirectory(folder);
+
+        foreach (var version in ApiVersions.Documents)
+        {
+            var document = await client.GetStringAsync($"/openapi/{version}.json", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(folder, $"{version}.json"), document, TestContext.Current.CancellationToken);
+        }
+    }
+
     [Fact]
     public async Task Callers_over_the_rate_limit_get_429_with_problem_details()
     {

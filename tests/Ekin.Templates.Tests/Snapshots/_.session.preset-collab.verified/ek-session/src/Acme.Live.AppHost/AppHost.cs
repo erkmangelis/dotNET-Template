@@ -12,7 +12,7 @@ var database = builder.AddPostgres("postgres")
 var presence = builder.AddValkey("Presence");
 
 // The test page is at the server's address; the dashboard links to it.
-builder.AddProject<Projects.Acme_Live_Server>("server")
+builder.AddDotnetProject("server", "../Acme.Live.Server/Acme.Live.Server.csproj")
     .WithReference(database)
     .WaitFor(database)
     .WithReference(presence)

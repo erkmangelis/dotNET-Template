@@ -16,8 +16,8 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
       - name: Restore
@@ -26,14 +26,61 @@ jobs:
         run: dotnet build --no-restore -c Release -warnaserror
       - name: Format check
         run: dotnet format --verify-no-changes --no-restore
-      - name: Test
-        run: dotnet test --no-build -c Release
+      - name: Test, with code coverage
+        run: dotnet test --no-build -c Release --coverlet --coverlet-output-format cobertura --results-directory "$RUNNER_TEMP/coverage"
+      # A report in the run's summary, not a gate: see docs/security-scanning.md.
+      - name: Coverage summary
+        if: always()
+        run: |
+          dotnet tool install --global dotnet-reportgenerator-globaltool --version 5.6.4
+          reportgenerator -reports:"$RUNNER_TEMP/coverage/**/*.cobertura*.xml" -targetdir:"$RUNNER_TEMP/coverage-report" -reporttypes:MarkdownSummaryGithub
+          cat "$RUNNER_TEMP/coverage-report/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+
+  api-compatibility:
+    # Fails a pull request that breaks the API for existing clients (a removed route, a new required
+    # field, a narrowed type) by comparing its OpenAPI documents with the base branch's, using oasdiff.
+    # Breaking changes belong in a new API version; see docs/api.md.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: OpenAPI documents of this branch and of the base branch
+        id: documents
+        run: |
+          save() {
+            OPENAPI_OUTPUT="$2" dotnet test --project "$1/tests/Acme.Notes.Api.IntegrationTests" -c Release --filter-method "*.OpenApi_documents_are_saved_for_the_compatibility_check"
+          }
+          save . "$RUNNER_TEMP/head"
+          git worktree add "$RUNNER_TEMP/base" "origin/${{ github.base_ref }}"
+          if grep -rqs OPENAPI_OUTPUT "$RUNNER_TEMP/base/tests"; then
+            save "$RUNNER_TEMP/base" "$RUNNER_TEMP/before"
+            echo "compare=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The base branch cannot save its OpenAPI documents yet; nothing to compare."
+          fi
+      - name: Breaking changes (oasdiff)
+        if: steps.documents.outputs.compare == 'true'
+        run: |
+          for document in "$RUNNER_TEMP"/head/*.json; do
+            name="$(basename "$document")"
+            [[ -f "$RUNNER_TEMP/before/$name" ]] || continue
+            docker run --rm -v "$RUNNER_TEMP:/specs:ro" tufin/oasdiff:v1.46.0 breaking "/specs/before/$name" "/specs/head/$name" --fail-on ERR --format githubactions
+          done
 
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Start with docker compose
         run: |
           touch .env
@@ -42,6 +89,8 @@ jobs:
           echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env
+          # The security scan below reads the routes from the OpenAPI document.
+          echo "EXPOSE_OPENAPI=true" >> .env
           docker compose up -d --build
       - name: Wait for /health/ready
         run: |
@@ -52,11 +101,33 @@ jobs:
           docker compose logs
           exit 1
       # Without a TOKEN or API_KEY the script measures the health check only; see docs/load-testing.md.
+      - name: Scan the images for known vulnerabilities (Trivy)
+        # Fails on high and critical findings that have a fixed version; see docs/security-scanning.md.
+        run: |
+          for image in $(docker compose config --format json | jq -r '.services[] | select(.build) | .image' | sort -u); do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.77.0 \
+              image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore --no-progress --skip-version-check "$image"
+          done
+      - name: Security scan of the running API (OWASP ZAP, passive)
+        # Calls every route in the OpenAPI document and checks the answers: headers, error disclosure,
+        # cookies, server errors. Accepted findings go in .zap/rules.tsv; see docs/security-scanning.md.
+        # -silent keeps ZAP from updating its add-ons at start, so the image tag fixes the rules used.
+        # -P fixes ZAP's own port: with the host network a random one can clash with a published port.
+        run: |
+          mkdir -p "$RUNNER_TEMP/zap" && cp .zap/rules.tsv "$RUNNER_TEMP/zap/" && chmod -R 777 "$RUNNER_TEMP/zap"
+          docker run --rm --network host -v "$RUNNER_TEMP/zap:/zap/wrk:rw" zaproxy/zap-stable:2.17.1 \
+            zap-api-scan.py -t http://localhost:8080/openapi/v1.json -f openapi -S -c rules.tsv -r zap-report.html -P 18090 -z "-silent"
       - name: Load test with k6 (fails when its thresholds are missed)
         run: docker run --rm -i --network host -e VUS=10 -e DURATION=20s grafana/k6:2.4.0 run - < loadtest/notes.js
       - name: Logs
         if: failure()
         run: docker compose logs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: zap-report
+          path: ${{ runner.temp }}/zap/zap-report.html
+          if-no-files-found: ignore
       - name: Stop
         if: always()
         run: docker compose down -v

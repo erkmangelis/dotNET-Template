@@ -55,6 +55,17 @@ public sealed class BrowserSessionTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task The_antiforgery_token_over_plain_http_is_a_clear_400()
+    {
+        using var plain = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("http://localhost"), AllowAutoRedirect = false });
+
+        var response = await plain.GetAsync("/v1/auth/antiforgery", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task Signed_out_browsers_get_401_not_a_redirect()
     {
         using var browser = Browser();

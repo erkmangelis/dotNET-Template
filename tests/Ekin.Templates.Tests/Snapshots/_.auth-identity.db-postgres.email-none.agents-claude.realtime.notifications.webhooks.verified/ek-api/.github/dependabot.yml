@@ -4,17 +4,40 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The project stays on .NET 10, the long-term support release. Packages whose major version
+    # follows .NET (11.x needs .NET 11) are kept to 10.x patches; move them with the runtime, on
+    # purpose, as docs/security-scanning.md describes. The analyzers must not need a newer compiler than
+    # the SDK's.
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Bcl.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.CodeAnalysis*"
+        update-types: ["version-update:semver-major"]
     groups:
       dotnet:
         patterns: ["Microsoft.*", "System.*"]
       opentelemetry:
         patterns: ["OpenTelemetry*"]
       tests:
-        patterns: ["xunit*", "Testcontainers*"]
+        patterns: ["xunit*", "coverlet*", "Testcontainers*"]
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    # The .NET images move with the runtime too (see above).
+    ignore:
+      - dependency-name: "*dotnet/*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /
     schedule:

@@ -18,5 +18,6 @@ The apps send telemetry to the dashboard because Aspire sets `OTEL_EXPORTER_OTLP
 `Infrastructure/Observability.cs` already honours; no Aspire package is added to the apps.
 
 The AppHost runs with `dotnet run` and the dashboard and orchestrator packages from NuGet, so the
-Aspire CLI is optional. Keep the version in `Acme.Notes.AppHost.csproj` (`Aspire.AppHost.Sdk/…`)
-equal to the `Aspire.Hosting.*` versions in `Directory.Packages.props`.
+Aspire CLI is optional. It is a plain `Microsoft.NET.Sdk` project (Aspire 17 retired the
+`Aspire.AppHost.Sdk`), and it starts the apps by path with `AddDotnetProject`, so it holds no
+project references. Keep every `Aspire.Hosting.*` package in `Directory.Packages.props` on one version.
