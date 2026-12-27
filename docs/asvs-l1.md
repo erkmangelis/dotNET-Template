@@ -9,8 +9,8 @@ Level 1, chapter by chapter. Level 1 is the floor every internet-facing API shou
 - **Project**: depends on what the project builds; nothing in the template can decide it.
 - **N/A**: does not apply to an HTTP API with these options.
 
-Rows marked *identity* apply with `--auth identity`. Re-check this list at every release; the plan
-moves the template to Level 2 at v1.0.
+Rows marked *identity* apply with `--auth identity`. Re-check this list at every release. Level 2 is reviewed in
+[asvs-l2.md](asvs-l2.md); since 1.1 the template meets it.
 
 | ASVS 5.0 chapter | Status | Where it is handled |
 | --- | --- | --- |
