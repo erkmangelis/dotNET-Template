@@ -25,6 +25,15 @@ updates:
       - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL*"
         update-types: ["version-update:semver-major"]
 #endif
+#if (UseMessaging)
+      # Wolverine 7 and Marten 10 need Npgsql 11, the .NET 11 line.
+      - dependency-name: "WolverineFx*"
+        update-types: ["version-update:semver-major"]
+#endif
+#if (UseMarten)
+      - dependency-name: "Marten"
+        update-types: ["version-update:semver-major"]
+#endif
       - dependency-name: "Microsoft.CodeAnalysis*"
         update-types: ["version-update:semver-major"]
     groups:

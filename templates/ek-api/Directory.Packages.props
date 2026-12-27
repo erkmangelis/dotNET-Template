@@ -59,7 +59,7 @@
 <!--#if (UseMarten) -->
   <ItemGroup Label="Document store">
     <!-- Marten is MIT (JasperFx). -->
-    <PackageVersion Include="Marten" Version="10.7.0" />
+    <PackageVersion Include="Marten" Version="9.64.2" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseAi) -->
@@ -97,17 +97,17 @@
 <!--#if (UseMessaging) -->
   <ItemGroup Label="Messaging">
     <!-- Wolverine is MIT. Not MassTransit: from v9 it needs a paid licence. -->
-    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="7.4.3" />
+    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.68.4" />
 <!--#if (UsePostgres) -->
-    <PackageVersion Include="WolverineFx.Postgresql" Version="7.4.3" />
+    <PackageVersion Include="WolverineFx.Postgresql" Version="6.68.4" />
 <!--#elif (UseSqlServer) -->
-    <PackageVersion Include="WolverineFx.SqlServer" Version="7.4.3" />
+    <PackageVersion Include="WolverineFx.SqlServer" Version="6.68.4" />
 <!--#elif (UseSqlite) -->
-    <PackageVersion Include="WolverineFx.Sqlite" Version="7.4.3" />
+    <PackageVersion Include="WolverineFx.Sqlite" Version="6.68.4" />
 <!--#endif -->
-    <PackageVersion Include="WolverineFx.RabbitMQ" Version="7.4.3" />
+    <PackageVersion Include="WolverineFx.RabbitMQ" Version="6.68.4" />
     <!-- Compiles the handler code Wolverine generates at startup. -->
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.4.3" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.68.4" />
   </ItemGroup>
 <!--#endif -->
 <!--#if (UseHostedJobs) -->

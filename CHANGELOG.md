@@ -41,8 +41,10 @@ every release since 1.0.0 are tested. The learning doc is
   and `Aspire.Hosting.Dotnet`, and starts the apps with `AddDotnetProject` by path; the retired
   `Aspire.AppHost.Sdk` and the project references are gone. The YamlDotNet pin stays (Aspire 17 still
   brings 18.1.0).
-- Wolverine 7.4.3, Marten 10.7.0, Scalar 3.6.0, MiniExcel 2.0.1, Hot Chocolate 16.8.3, MailKit 5.2.0,
-  OpenTelemetry 1.22.0, Microsoft.IdentityModel 8.26.0. All still MIT or Apache-2.0.
+- Wolverine 6.68.4, Marten 9.64.2, Scalar 3.6.0, MiniExcel 2.0.1, Hot Chocolate 16.8.3, MailKit 5.2.0,
+  OpenTelemetry 1.22.0, Microsoft.IdentityModel 8.26.0. All still MIT or Apache-2.0. Wolverine 7 and
+  Marten 10 are left out on purpose: they need Npgsql 11, which breaks the .NET 10 EF Core provider
+  (built for Npgsql 10) when it creates a database. They come with the move to the next LTS.
 - The compose file passes `EXPOSE_OPENAPI` to `Api__ExposeOpenApi` (default `false`), for the ZAP scan.
 - Catalogue rows X07, X09 and X10 (website, ZIP download, Create on GitHub) are Repository, not Planned.
 

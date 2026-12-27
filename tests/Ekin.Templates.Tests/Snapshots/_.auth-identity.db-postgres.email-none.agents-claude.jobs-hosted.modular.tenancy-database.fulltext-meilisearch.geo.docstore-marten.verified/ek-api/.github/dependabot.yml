@@ -21,6 +21,8 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "Marten"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.CodeAnalysis*"
         update-types: ["version-update:semver-major"]
     groups:
