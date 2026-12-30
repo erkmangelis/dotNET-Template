@@ -222,7 +222,14 @@ if [[ "$COMPOSE" == true ]]; then
     sleep 2
   done
   [[ "$ready" == true ]] || { docker compose logs; fail "/health/ready did not answer 200"; }
-  [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" == 404 ]] || fail "the Development test page is served in Production"
+  if [[ "$WEB" == true ]]; then
+    # The image built the web app in its Node stage, and serves it in every environment.
+    page="$(curl -fsS -D - http://localhost:8080/play/ci)" || fail "the web app is not served"
+    grep -qi '^content-security-policy:.*script-src .self.' <<<"$page" || fail "the web app has no page Content-Security-Policy"
+    grep -q '<script type="module"' <<<"$page" || fail "the web app's index.html was not built"
+  else
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" == 404 ]] || fail "the Development test page is served in Production"
+  fi
   [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ws)" == 426 ]] || fail "/ws did not ask a plain request to upgrade"
   curl -fsS http://localhost:8080/presence | jq -e '.online >= 0 and (.rooms | type == "object")' > /dev/null || fail "/presence did not answer"
 
