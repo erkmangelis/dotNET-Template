@@ -44,7 +44,11 @@ task instead of improvising:
   (room actors and games), `Infrastructure/` (settings, metrics, health, shutdown).
 - A room is an actor: only its own loop touches its members and game state, so room code takes no
   locks. Talk to a room only by posting a `RoomWork` to it; never call into a room from outside.
+<!--#if (UseExample) -->
 - What happens in a room is an `IRoomGame` (`Rooms/Dots/DotsGame.cs` is the sample). Keep the
+<!--#else -->
+- What happens in a room is an `IRoomGame` (`Rooms/BlankGame.cs` until you write yours). Keep the
+<!--#endif -->
   game free of I/O and the clock: it gets the elapsed time from the room, so tests can drive it.
 - Any client may open a room by name until you register an `IRoomGate` that refuses names your
   server did not make (a game, a meeting, an invite); until then only `Rooms:MaxOpenedPerAddress`

@@ -17,7 +17,11 @@ dotnet test
 
 ## Rules that always apply
 
+<!--#if (UseExample) -->
 - Follow the closest existing code (`src/MyProject.Server/Rooms/Dots` is the sample room game)
+<!--#else -->
+- Follow the closest existing code (`src/MyProject.Server/Rooms/IRoomGame.cs` says what a room game does)
+<!--#endif -->
   instead of adding new patterns or abstractions.
 - A room's members and state are touched only by the room's own loop: post a `RoomWork` to it,
   never call into it or add locks. Nothing on a receive loop waits on another client.

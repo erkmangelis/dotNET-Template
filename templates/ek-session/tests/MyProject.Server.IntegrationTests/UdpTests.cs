@@ -26,7 +26,11 @@ public sealed class UdpTests(ServerFactory factory)
         await browser.SendAsync(new { type = "chat", room, text = "hi engine" });
         Assert.Equal("hi engine", (await engine.ReceiveAsync("chat")).GetProperty("text").GetString());
 
+#if (UseExample)
         engine.Send(new { type = "input", room, data = new { dx = 1, dy = 0 } });
+#else
+        engine.Send(new { type = "input", room, data = new { value = 1 } });
+#endif
         Assert.Equal(room, (await engine.ReceiveAsync("state")).GetProperty("room").GetString());
     }
 

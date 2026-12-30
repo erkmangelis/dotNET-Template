@@ -41,6 +41,7 @@ public sealed class SessionTests(ServerFactory factory)
         Assert.Equal("hello", chat.GetProperty("text").GetString());
         Assert.Equal("Bo", chat.GetProperty("from").GetProperty("name").GetString());
 
+#if (UseExample)
         await ana.SendAsync(new { type = "input", room, data = new { dx = 1, dy = 0 } });
         while (true)
         {
@@ -51,6 +52,12 @@ public sealed class SessionTests(ServerFactory factory)
                 break;
             }
         }
+#else
+        await ana.SendAsync(new { type = "input", room, data = new { value = 7 } });
+        while (!(await bo.ReceiveAsync("state")).GetProperty("data").GetProperty("inputs").TryGetProperty(anaId!, out _))
+        {
+        }
+#endif
 
         await ana.SendAsync(new { type = "leave", room });
         await ana.ReceiveAsync("left");

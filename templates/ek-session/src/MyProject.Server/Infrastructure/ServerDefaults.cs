@@ -75,7 +75,11 @@ internal static class ServerDefaults
 #endif
         services.AddSingleton<MessageDispatcher>();
         services.AddSingleton<RoomRegistry>();
+#if (UseExample)
         services.AddSingleton<IRoomGameFactory, DotsGameFactory>();
+#else
+        services.AddSingleton<IRoomGameFactory, BlankGameFactory>();
+#endif
         // Register your own IRoomGate (before or after this) when clients must not open rooms by name.
         services.TryAddSingleton<IRoomGate, OpenRoomGate>();
         services.AddSingleton<DrainState>();

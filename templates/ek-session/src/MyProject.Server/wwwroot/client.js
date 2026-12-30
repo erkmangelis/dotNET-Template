@@ -1,5 +1,10 @@
 // A small client for the session protocol (docs/protocol.md). It connects, keeps the session's
+//#if (UseExample)
 // resume token, reconnects with it after a drop, and draws the dots sample.
+//#else
+// resume token, reconnects with it after a drop, and draws a state's dots list (the dots sample's
+// shape): change draw() and the input keys for your game.
+//#endif
 const $ = (id) => document.getElementById(id);
 const field = $("field");
 const paint = field.getContext("2d");
@@ -86,7 +91,7 @@ function receive(message) {
       room = message.room;
       members.clear();
       for (const member of message.members) members.set(member.id, member.name);
-      if (message.state) dots = message.state.dots;
+      if (message.state) dots = message.state.dots ?? [];
       log(`You are in ${room} with ${members.size - 1} others.`, true);
       break;
     case "member-joined":
@@ -101,7 +106,7 @@ function receive(message) {
       if (message.room === room) { room = null; dots = []; }
       break;
     case "state":
-      if (message.room === room) dots = message.data.dots;
+      if (message.room === room) dots = message.data?.dots ?? [];
       break;
     case "chat":
       log(`${message.from.name}: ${message.text}`);

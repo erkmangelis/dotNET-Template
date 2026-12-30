@@ -1,6 +1,11 @@
 // k6 load test for the session server: docs/load-testing.md.
+//#if (UseExample)
 // Each virtual user opens a session, joins one of a few rooms, steers its dot ten times a second
-// and chats once a second, then leaves and starts again. It measures how long a chat message takes
+// and chats once a second, then leaves and starts again.
+//#else
+// Each virtual user opens a session, joins one of a few rooms and chats once a second, then leaves
+// and starts again. Add your game's inputs where the chat timer is.
+//#endif It measures how long a chat message takes
 // to come back through the room, and counts any reliable message that went missing.
 import { WebSocket } from "k6/websockets";
 import { setInterval, setTimeout, clearInterval } from "k6/timers";
@@ -60,10 +65,12 @@ export default function () {
       case "joined":
         if (joined) break;
         joined = true;
+//#if (UseExample)
         timers.push(setInterval(() => {
           const angle = Math.random() * Math.PI * 2;
           ws.send(JSON.stringify({ type: "input", room, data: { dx: round(Math.cos(angle)), dy: round(Math.sin(angle)) } }));
         }, 100));
+//#endif
         timers.push(setInterval(() => {
           ws.send(JSON.stringify({ type: "chat", room, text: `t=${Date.now()} vu=${__VU}` }));
         }, 1000));
@@ -95,6 +102,8 @@ export default function () {
   ws.onerror = (event) => console.error(`websocket error: ${event.error}`);
 }
 
+//#if (UseExample)
 function round(value) {
   return Math.round(value * 100) / 100;
 }
+//#endif
