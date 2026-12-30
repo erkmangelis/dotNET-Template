@@ -52,6 +52,7 @@ internal static class AuthSetup
             .AddSignInManager<AppSignInManager>()
             .AddPasswordValidator<BreachedPasswordValidator>();
         services.AddOptions<IdentityOptions>().BindConfiguration("Identity");
+        services.AddSignUp();
 
         services.AddBrowserSessions();
         services.AddPasskeys();
@@ -71,7 +72,7 @@ internal static class AuthSetup
     {
         // A support session never touches the account's credentials: passwords, MFA, passkeys, linked logins.
         var auth = routes.MapGroup("/auth").WithTags("Auth").NotWhileImpersonating();
-        auth.MapIdentityApi<AppUser>().RequireRecentSignInForSensitiveChanges();
+        auth.MapIdentityApi<AppUser>().RequireRecentSignInForSensitiveChanges().RequireSignUpAllowed();
         auth.MapBrowserSessionEndpoints();
         auth.MapUserSessionEndpoints();
         auth.MapPasskeyEndpoints();

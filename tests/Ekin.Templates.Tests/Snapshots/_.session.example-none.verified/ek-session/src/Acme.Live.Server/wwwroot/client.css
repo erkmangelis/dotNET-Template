@@ -1,0 +1,13 @@
+﻿:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0 auto; max-width: 1000px; padding: 1rem; }
+header p { color: GrayText; }
+main { display: grid; grid-template-columns: 500px 1fr; gap: 1rem; }
+.controls { grid-column: 1 / -1; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.controls form { display: flex; gap: .5rem; align-items: center; }
+#field { border: 1px solid GrayText; border-radius: 4px; background: Canvas; width: 100%; aspect-ratio: 1; }
+.chat { display: flex; flex-direction: column; min-height: 0; }
+#log { flex: 1; overflow-y: auto; margin: 0; padding: 0 0 0 1.25rem; max-height: 440px; }
+#log .system { color: GrayText; font-style: italic; }
+#say { display: flex; gap: .5rem; margin-top: .5rem; }
+#say input { flex: 1; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; } }

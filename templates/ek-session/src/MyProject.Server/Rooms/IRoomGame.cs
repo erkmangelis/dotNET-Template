@@ -8,7 +8,7 @@ internal sealed record RoomMember(string Id, string Name);
 /// <summary>
 /// The rules of one room. A room calls these from its own loop, one at a time, so a game keeps
 /// plain fields and needs no locks. Never block or await in them: the whole room waits.
-/// Replace <c>Rooms/Dots</c> with your own game or collaboration logic; docs/rooms.md shows how.
+/// Write your own game or collaboration logic as one; docs/rooms.md shows how.
 /// </summary>
 internal interface IRoomGame
 {
@@ -35,7 +35,7 @@ internal interface IRoomGame
 
     /// <summary>
     /// Called after each tick: when a round has just ended, its result (scores, winner, anything
-    /// worth keeping) to store in the round_results table, else null. The dots sample has no rounds.
+    /// worth keeping) to store in the round_results table, else null. A game without rounds keeps the default.
     /// </summary>
     JsonElement? TakeResult() => null;
 #endif
@@ -43,7 +43,7 @@ internal interface IRoomGame
 
 /// <summary>
 /// Decides whether a client may open a room that is not running yet. The default lets any valid name
-/// through, which suits the dots sample. A server whose rooms are made on purpose (a game started by a
+/// through, which suits a sample or an open lobby. A server whose rooms are made on purpose (a game started by a
 /// host, a meeting by its invite code) answers false for names it did not make, so nobody can fill the
 /// server with rooms of their own: register your own with <c>services.AddSingleton&lt;IRoomGate, YourGate&gt;()</c>.
 /// A room already running is joined without asking the gate; its game decides with

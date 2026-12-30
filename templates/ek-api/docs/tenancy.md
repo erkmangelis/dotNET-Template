@@ -25,7 +25,7 @@ The code is in `src/MyProject.Api/Features/Tenancy`.
 <!--#if (UseImpersonation) -->
 | Support sessions | `Features/Auth/Impersonation.cs` | platform admins act as a user, with a short-lived, audited token |
 <!--#endif -->
-| Endpoints | `OrganizationEndpoints.cs` | `/v1/organizations`, `/v1/invitations/accept`, `/v1/admin/organizations` |
+| Endpoints | `OrganizationEndpoints.cs` | `/v1/organizations`, `/v1/invitations/accept` and `/claim`, `/v1/admin/organizations` |
 
 ## Working in an organization
 
@@ -33,13 +33,19 @@ Every user gets a **personal organization** the first time a request needs one, 
 never has to create one first. To work in another organization, name it:
 
 ```http
+<!--#if (UseNotes)-->
 GET /v1/notes
+<!--#else-->
+GET /v1/organizations/current
+<!--#endif-->
 Authorization: Bearer <token>
 X-Organization-Id: 0193c7a8-5b1e-7c4d-9f2a-6e8d1b3c4a5f
 ```
 
 A caller who is not a member gets 403. A malformed header gets 400. `GET /v1/organizations` lists the
-caller's organizations with their role in each, so a client can offer a switcher.
+caller's organizations with their role in each, so a client can offer a switcher, and
+`GET /v1/organizations/current` answers which one a request works in (with the header or without),
+the caller's role there and its language and time zone.
 
 ## Members and invitations
 
@@ -52,6 +58,7 @@ caller's organizations with their role in each, so a client can offer a switcher
 | `DELETE /v1/organizations/{id}/members/{userId}` | owners and admins, or the member themselves to leave |
 | `POST /v1/organizations/{id}/invitations` | owners and admins |
 | `POST /v1/invitations/accept` | the account whose email the invitation was sent to |
+| `POST /v1/invitations/claim` | the same, for every pending invitation to the caller's verified email, with no token |
 | `GET /v1/organizations/{id}/settings` | members |
 | `PUT /v1/organizations/{id}/settings` | owners and admins |
 
@@ -60,7 +67,30 @@ invitation's token is returned once, and only its SHA-256 hash is stored. It wor
 and only for a signed-in account with the invited email, so a forwarded or leaked token is useless to
 anyone else. With `--email smtp` the token is also emailed to the person invited.
 
+The member list gives each member's email and profile display name where the app knows them.
+<!--#if (UseOidc) -->
+The provider keeps the accounts, so the email is the one the member's invitation went to; someone who
+made the organization has none.
+<!--#endif -->
+
+`POST /v1/invitations/claim` is for "invite by email, in on first sign-in": a frontend calls it once
+after each sign-in, and the caller joins every organization that invited their email. Only a verified
+email counts
+<!--#if (UseIdentity) -->
+(a confirmed account), for claiming and accepting alike.
+<!--#else -->
+(the token's `email_verified` claim is `true`), for claiming and accepting alike.
+<!--#endif -->
+
 People outside an organization get 404 for its organization endpoints, so ids tell them nothing.
+
+### Endpoints for some roles only
+
+Endpoints of your own that only some roles of an organization may use (an owner's report, a
+setting of the app's) call `.RequireOrganizationRole(OrganizationRoles.Owner, OrganizationRoles.Admin)`,
+or `.RequireOrganizationManager()` for those two. It makes the endpoint organization-scoped like
+`RequireOrganization()`, takes the caller's role from the request's organization, and answers 403
+to the others. Never check the role by hand in the handler.
 
 ## How the data stays apart
 
@@ -69,9 +99,14 @@ People outside an organization get 404 for its organization endpoints, so ids te
   matches **nothing**, so code that forgets to name one reads no one's data rather than everyone's.
 - **Writes.** On save, a new tenant-owned row gets the current organization. A row of another
   organization, or one moved to another organization, throws instead of saving.
-- **Cache.** Note cache keys include the organization, because the cache sits in front of the filter.
+- **Cache.** Cache keys for tenant data include the organization, because the cache sits in front
+  of the filter.
 - **Jobs.** A job has no request, so its arguments carry the organization id and it calls
+<!--#if (UseNotes) -->
   `TenantContext.Enter` before it touches data (see `ImportNotesJob`).
+<!--#else -->
+  `TenantContext.Enter` before it touches data.
+<!--#endif -->
 - **Files.** File records are tenant-owned, so another organization's files answer 404 like any row.
 - **Idempotency keys** belong to the caller within one organization.
 - **Cross-tenant work** (cleanup, purges, platform admin lists) turns the filter off by name,
@@ -112,7 +147,11 @@ targeting group `organization:<id>`, so a flag can be on for named organizations
 
 ```json
 "FeatureManagement": {
+<!--#if (UseNotes) -->
   "NoteExport": {
+<!--#else -->
+  "NewCheckout": {
+<!--#endif -->
     "EnabledFor": [
       { "Name": "Microsoft.Targeting", "Parameters": { "Audience": { "Groups": [ { "Name": "organization:0193c7a8-5b1e-7c4d-9f2a-6e8d1b3c4a5f", "RolloutPercentage": 100 } ] } } }
     ]
@@ -130,7 +169,11 @@ no database; an organization someone creates, typically a customer, gets its own
 | Database | Holds |
 | --- | --- |
 | Main (`ConnectionStrings:Default`) | accounts, roles, API keys, organizations, memberships, invitations, settings, support sessions, background jobs, and the data of personal organizations |
+<!--#if (UseNotes) -->
 | An organization's own | its notes, files, audit history and idempotency records |
+<!--#else -->
+| An organization's own | its feature data, files, audit history and idempotency records |
+<!--#endif -->
 
 <!--#if (UseModuleContexts || UseMarten) -->
 **What stays in the main database.** Only `AppDbContext` is routed to an organization's database.
@@ -212,10 +255,17 @@ database that is gone: an organization's database is made before its row and dro
 is removed, so a listed organization without one is being erased. Before 1.6.0, an instance that
 started while another erased an organization could bring back its database, empty.
 
+<!--#if (UseNotes) -->
 **Work across organizations.** The note purge and file cleanup run once per database through
 `TenantDatabases.ForEachDatabaseAsync`, and the orphan sweep only deletes an object no database has a
 record of. `GET /v1/admin/notes` lists one database's notes: the main one, or with `organizationId`,
-that organization's. The audit history of an organization with its own database is in that database.
+that organization's.
+<!--#else -->
+**Work across organizations.** Cleanup jobs (the file cleanup, for one) run once per database
+through `TenantDatabases.ForEachDatabaseAsync`, and the orphan sweep only deletes an object no
+database has a record of. An admin list over tenant data reads one database: the main one, or with
+`organizationId`, that organization's.
+<!--#endif --> The audit history of an organization with its own database is in that database.
 
 **Backups.** Each database is backed up and restored on its own: that is the point of the model.
 `scripts/backup.sh` covers the main database; add one line per organization's database, or back up

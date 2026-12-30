@@ -21,7 +21,7 @@ public sealed class ExternalSignInTests(ApiFactory api)
         var tokens = await SignInAsync(client, GoogleToken(NewSubject(), NewEmail(), emailVerified));
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
-        var notes = await client.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var notes = await client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, notes.StatusCode);
     }
 
@@ -33,22 +33,37 @@ public sealed class ExternalSignInTests(ApiFactory api)
         using var first = await SignedInClientAsync(GoogleToken(subject, email, emailVerified: true));
         using var second = await SignedInClientAsync(GoogleToken(subject, email, emailVerified: true));
 
+#if (UseNotes)
         await first.PostAsJsonAsync("/v1/notes", new { title = "From the first sign-in" }, TestContext.Current.CancellationToken);
 
         var page = await second.GetFromJsonAsync<PagedResult<NoteResponse>>("/v1/notes", TestContext.Current.CancellationToken);
         Assert.Equal(["From the first sign-in"], page!.Items.Select(note => note.Title));
+#else
+        var firstMe = await first.GetFromJsonAsync<MeResponse>("/v1/me", TestContext.Current.CancellationToken);
+        var secondMe = await second.GetFromJsonAsync<MeResponse>("/v1/me", TestContext.Current.CancellationToken);
+        Assert.Equal(firstMe!.Id, secondMe!.Id);
+#endif
     }
 
     [Fact]
     public async Task A_verified_email_joins_the_existing_account()
     {
         var user = await TestUsers.SignInNewUserAsync(api);
+#if (UseNotes)
         await user.Client.PostAsJsonAsync("/v1/notes", new { title = "Made with a password" }, TestContext.Current.CancellationToken);
 
         using var google = await SignedInClientAsync(GoogleToken(NewSubject(), user.Email, emailVerified: true));
 
         var page = await google.GetFromJsonAsync<PagedResult<NoteResponse>>("/v1/notes", TestContext.Current.CancellationToken);
         Assert.Equal(["Made with a password"], page!.Items.Select(note => note.Title));
+#else
+        var before = await user.Client.GetFromJsonAsync<MeResponse>("/v1/me", TestContext.Current.CancellationToken);
+
+        using var google = await SignedInClientAsync(GoogleToken(NewSubject(), user.Email, emailVerified: true));
+
+        var after = await google.GetFromJsonAsync<MeResponse>("/v1/me", TestContext.Current.CancellationToken);
+        Assert.Equal(before!.Id, after!.Id);
+#endif
         user.Client.Dispose();
     }
 
@@ -106,7 +121,7 @@ public sealed class ExternalSignInTests(ApiFactory api)
 
         Assert.Equal(HttpStatusCode.NoContent, linked.StatusCode);
         using var client = await SignedInClientAsync(token);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken)).StatusCode);
         user.Client.Dispose();
     }
 

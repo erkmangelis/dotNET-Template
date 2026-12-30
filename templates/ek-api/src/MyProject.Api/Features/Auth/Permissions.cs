@@ -25,7 +25,9 @@ internal static class Permissions
 {
     public const string ClaimType = "permission";
 
+#if (UseNotes)
     public const string NotesReadAll = "notes.read.all";
+#endif
     public const string AuditRead = "audit.read";
 #if (UseTenancy)
     public const string OrganizationsRead = "organizations.read";
@@ -55,6 +57,9 @@ internal static class Permissions
 #if (UseIdentity)
     public const string UsersRead = "users.read";
     public const string UsersManageRoles = "users.roles.manage";
+
+    /// <summary>Add a person by email: the account is made and they get a code to choose a password.</summary>
+    public const string UsersCreate = "users.create";
 #endif
 #if (UseJobs)
     public const string JobsManage = "jobs.manage";
@@ -79,7 +84,9 @@ internal static class Permissions
     {
         [Roles.Admin] =
         [
+#if (UseNotes)
             NotesReadAll,
+#endif
             AuditRead,
 #if (UseTenancy)
             OrganizationsRead,
@@ -98,6 +105,7 @@ internal static class Permissions
 #if (UseIdentity)
             UsersRead,
             UsersManageRoles,
+            UsersCreate,
 #endif
 #if (UseJobs)
             JobsManage,
@@ -115,6 +123,7 @@ internal static class Permissions
             AiManage,
 #endif
         ],
+#if (UseNotes)
 #if (UseIdentity && UseTenancy)
         [Roles.Auditor] = [NotesReadAll, AuditRead, OrganizationsRead, UsersRead],
 #elif (UseIdentity)
@@ -123,6 +132,17 @@ internal static class Permissions
         [Roles.Auditor] = [NotesReadAll, AuditRead, OrganizationsRead],
 #else
         [Roles.Auditor] = [NotesReadAll, AuditRead],
+#endif
+#else
+#if (UseIdentity && UseTenancy)
+        [Roles.Auditor] = [AuditRead, OrganizationsRead, UsersRead],
+#elif (UseIdentity)
+        [Roles.Auditor] = [AuditRead, UsersRead],
+#elif (UseTenancy)
+        [Roles.Auditor] = [AuditRead, OrganizationsRead],
+#else
+        [Roles.Auditor] = [AuditRead],
+#endif
 #endif
     };
 

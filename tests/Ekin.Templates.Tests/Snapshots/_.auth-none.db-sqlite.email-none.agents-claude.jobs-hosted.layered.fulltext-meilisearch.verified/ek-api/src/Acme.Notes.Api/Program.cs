@@ -11,6 +11,10 @@ builder.AddSearch();
 
 var app = builder.Build();
 
+// Before anything that opens a connection: on an empty SQL Server the migration creates the
+// database, and a connection tried before that (a job store's, for one) fails the start.
+await app.PrepareDatabaseAsync();
+
 app.UseApiDefaults();
 app.MapHealthEndpoints();
 
@@ -18,5 +22,4 @@ var api = app.NewVersionedApi();
 // Notes is the first feature with a second version.
 api.MapVersionedGroup(ApiVersions.V1, ApiVersions.V2).MapNoteEndpoints();
 
-await app.PrepareDatabaseAsync();
 await app.RunAsync();

@@ -3,9 +3,13 @@ namespace MyProject.Api.Common;
 /// <summary>Event types the app publishes. Clients and webhook subscribers see these names.</summary>
 internal static class AppEventTypes
 {
+#if (UseNotes)
     public const string NoteCreated = "note.created";
     public const string NoteUpdated = "note.updated";
     public const string NoteDeleted = "note.deleted";
+#else
+    // Name your events here, for example: public const string OrderPlaced = "order.placed";
+#endif
 #if (UseMedia)
     public const string MediaReady = "media.ready";
     public const string MediaFailed = "media.failed";
@@ -13,10 +17,17 @@ internal static class AppEventTypes
     /// <summary>Real-time only, while a conversion runs: not stored for webhooks.</summary>
     public const string MediaProgress = "media.progress";
 
+#if (UseNotes)
     public static readonly string[] All = [NoteCreated, NoteUpdated, NoteDeleted, MediaReady, MediaFailed];
 #else
+    public static readonly string[] All = [MediaReady, MediaFailed];
+#endif
+#elif (UseNotes)
 
     public static readonly string[] All = [NoteCreated, NoteUpdated, NoteDeleted];
+#else
+
+    public static readonly string[] All = [];
 #endif
 }
 

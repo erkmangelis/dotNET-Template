@@ -38,7 +38,7 @@ public sealed class PasskeyTests(ApiFactory api)
 
         var tokens = await login.Content.ReadFromJsonAsync<AccessTokenResponse>(TestContext.Current.CancellationToken);
         browser.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens!.AccessToken);
-        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken)).StatusCode);
     }
 
     [Fact]

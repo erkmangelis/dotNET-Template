@@ -29,8 +29,10 @@ dotnet user-secrets set Email:Smtp:Port 1025 --project src/Acme.Notes.Api
 dotnet user-secrets set Email:Smtp:Security None --project src/Acme.Notes.Api
 ```
 
-In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The messages themselves live in
-`src/Acme.Notes.Api/Infrastructure/Email/EmailTemplates.cs`.
+In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The account messages live in
+`src/Acme.Notes.Api/Infrastructure/Email/EmailTemplates.cs`. Every message goes through `EmailLayout`
+(header, paragraphs, a button, a table of details, a footer), which encodes every value: build your
+own feature's messages with it instead of writing HTML.
 
 ## Test it
 
@@ -46,6 +48,9 @@ container and runs the k6 load test in `loadtest/` against it ([docs/load-testin
 and code flaws ([docs/security-scanning.md](docs/security-scanning.md)).
 
 ## Layout
+
+To add your own feature, [docs/add-a-feature.md](docs/add-a-feature.md) builds one step by step,
+with the code and why each part is written that way.
 
 ```text
 src/Acme.Notes.Api/

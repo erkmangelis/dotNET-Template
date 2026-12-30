@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.IO.Compression;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Ekin.Cli;
@@ -141,6 +143,35 @@ public sealed class DotnetNew : IDisposable
         var runner = new DotnetNew(hive, shortName);
         await Run(["new", "install", package, "--debug:custom-hive", hive], cancellationToken);
         return runner;
+    }
+
+    /// <summary>
+    /// The options (parameter symbols) the template with <paramref name="shortName"/> in
+    /// <paramref name="package"/> takes, or null when the package does not hold that template.
+    /// An older package lacks the options added since, and <c>dotnet new</c> refuses unknown ones.
+    /// </summary>
+    public static IReadOnlySet<string>? ParametersOf(string package, string shortName)
+    {
+        using var zip = ZipFile.OpenRead(package);
+        foreach (var entry in zip.Entries.Where(entry => entry.FullName.EndsWith(".template.config/template.json", StringComparison.Ordinal)))
+        {
+            using var stream = entry.Open();
+            using var json = JsonDocument.Parse(stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            var names = json.RootElement.TryGetProperty("shortName", out var value)
+                ? value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select(item => item.GetString()) : [value.GetString()]
+                : [];
+            if (!names.Contains(shortName, StringComparer.Ordinal) || !json.RootElement.TryGetProperty("symbols", out var symbols))
+            {
+                continue;
+            }
+
+            return symbols.EnumerateObject()
+                .Where(symbol => symbol.Value.TryGetProperty("type", out var type) && type.GetString() == "parameter")
+                .Select(symbol => symbol.Name)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+
+        return null;
     }
 
     public static IReadOnlyList<string> Arguments(string shortName, string name, string output, IEnumerable<string> templateArguments) =>

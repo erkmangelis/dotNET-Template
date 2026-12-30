@@ -155,6 +155,15 @@ Browser frontends on the same site (for example a Next.js app on `app.example.co
 If the frontend calls the API from another origin, list it in `Cors:AllowedOrigins` and set
 `Cors:AllowCredentials` to `true`. A frontend that proxies the API under its own origin needs neither.
 
+Who may sign up is `SignUp:Mode`: `Open` (the default) lets anyone register,
+<!--#if (UseTenancy) -->
+`InviteOnly` only an email an organization invited and that has not joined yet,
+<!--#endif -->
+and `Closed` nobody. The mode covers a first sign-in with an external provider too. In every mode
+an admin can add a person with `POST /v1/admin/users` `{ "email": "...", "roles": [] }` (permission
+`users.create`): the account is made and the person gets an email with a code to choose a password
+at `POST /v1/auth/resetPassword`. An app for one team usually runs `Closed`.
+
 Account security: passwords found in data breaches are refused; `GET /v1/auth/sessions` lists the
 signed-in devices and `DELETE /v1/auth/sessions/{id}` ends one; changing the email, two-factor
 settings, passkeys or API keys more than five minutes after signing in answers 403
@@ -172,8 +181,13 @@ existing account only when the provider says the email is verified; a signed-in 
 login with `POST /v1/auth/external/{provider}/link`.
 <!--#endif -->
 
+<!--#if (UseNotes) -->
 To get a confirmed `dev@example.com` user with sample notes, set a password in user secrets before
 the first run: `dotnet user-secrets set DevelopmentSeed:UserPassword "<password>" --project src/MyProject.Api`.
+<!--#else -->
+To get a confirmed `dev@example.com` admin, set a password in user secrets before the first run:
+`dotnet user-secrets set DevelopmentSeed:UserPassword "<password>" --project src/MyProject.Api`.
+<!--#endif -->
 
 <!--#if (!UseSmtp) -->
 No email provider is set up (the template's `--email smtp` option adds one), so outside Development
@@ -196,8 +210,10 @@ dotnet user-secrets set Email:Smtp:Port 1025 --project src/MyProject.Api
 dotnet user-secrets set Email:Smtp:Security None --project src/MyProject.Api
 ```
 
-In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The messages themselves live in
-`src/MyProject.Api/Infrastructure/Email/EmailTemplates.cs`.
+In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The account messages live in
+`src/MyProject.Api/Infrastructure/Email/EmailTemplates.cs`. Every message goes through `EmailLayout`
+(header, paragraphs, a button, a table of details, a footer), which encodes every value: build your
+own feature's messages with it instead of writing HTML.
 <!--#endif -->
 
 <!--#if (UseAuth) -->
@@ -205,7 +221,11 @@ In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The messages 
 
 Endpoints check permissions; roles grant them. `src/MyProject.Api/Features/Auth/Permissions.cs`
 lists both: `admin` can do everything, `auditor` can read everything. Admin endpoints live under
+<!--#if (UseNotes) -->
 `/v1/admin`, for example `GET /v1/admin/notes`.
+<!--#else -->
+`/v1/admin`, for example `GET /v1/admin/audit`.
+<!--#endif -->
 <!--#if (UseIdentity) -->
 The roles are seeded by the migrations. Admins change a user's roles with
 `PUT /v1/admin/users/{id}/roles`; the change applies from the user's next sign-in. To make the first
@@ -230,12 +250,23 @@ creates one, and the response shows the key once:
 
 ```http
 POST /v1/api-keys
+<!--#if (UseNotes) -->
 { "name": "Nightly export", "scopes": ["notes:read"], "expiresInDays": 90 }
+<!--#elif (UseStorage) -->
+{ "name": "Nightly export", "scopes": ["files:read"], "expiresInDays": 90 }
+<!--#else -->
+{ "name": "Nightly export", "scopes": ["orders:read"], "expiresInDays": 90 }
+<!--#endif -->
 ```
 
+<!--#if (UseNotes) -->
 Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes
-(`notes:read`, `notes:write`), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
-hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
+(`notes:read`, `notes:write`), and it never
+<!--#else -->
+Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes (the ones
+named in `ApiKeyScopes`: add one for each group of endpoints a key may call), and it never
+<!--#endif -->
+reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256 hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
 for `overlapHours` (default 0), and `DELETE /v1/api-keys/{id}` revokes it.
 <!--#if (UseIdentity) -->
 A key carries its owner's roles, so an endpoint whose policy also asks for a permission
@@ -303,6 +334,9 @@ container and runs the k6 load test in `loadtest/` against it ([docs/load-testin
 and code flaws ([docs/security-scanning.md](docs/security-scanning.md)).
 
 ## Layout
+
+To add your own feature, [docs/add-a-feature.md](docs/add-a-feature.md) builds one step by step,
+with the code and why each part is written that way.
 
 ```text
 src/MyProject.Api/

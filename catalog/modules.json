@@ -367,6 +367,23 @@
       "description": "Add media processing: an uploaded video or audio file becomes a job that runs FFmpeg, making an MP4, HLS in up to three sizes and a poster, or a loudness-normalised AAC file. Implies --storage s3 and --jobs hangfire."
     },
     {
+      "name": "example",
+      "type": "choice",
+      "default": "notes",
+      "question": "Start with the notes sample feature?",
+      "description": "The sample feature the project starts with. 'notes' is a small notes API that every option shows itself on; 'none' starts with no feature of your own: the platform, its tests and an empty place for your first feature.",
+      "choices": [
+        {
+          "value": "notes",
+          "description": "Notes: endpoints, storage, permissions, tests, and what each option adds to them."
+        },
+        {
+          "value": "none",
+          "description": "No sample feature. Needs the compact architecture and the options that stand on their own."
+        }
+      ]
+    },
+    {
       "name": "aspire",
       "type": "bool",
       "default": false,
@@ -882,6 +899,51 @@
         ]
       },
       "reason": "CloudNativePG's PostGIS image has no pgvector, and its pgvector image has no PostGIS."
+    },
+    {
+      "id": "no-example-standalone-options",
+      "when": {
+        "example": [
+          "none"
+        ]
+      },
+      "requires": {
+        "architecture": [
+          "compact"
+        ],
+        "documents": [
+          false
+        ],
+        "messaging": [
+          "none"
+        ],
+        "fulltext": [
+          "none"
+        ],
+        "ai": [
+          "none"
+        ],
+        "rag": [
+          false
+        ],
+        "grpc": [
+          false
+        ],
+        "graphql": [
+          false
+        ]
+      },
+      "fallback": {
+        "architecture": "compact",
+        "documents": false,
+        "messaging": "none",
+        "fulltext": "none",
+        "ai": "none",
+        "rag": false,
+        "grpc": false,
+        "graphql": false
+      },
+      "reason": "These options show themselves on the notes feature: the layers and modules hold the notes, and the exports, events, search, assistant, gRPC service and GraphQL schema are the notes'. Without the sample they would be empty, so they need --example notes."
     }
   ]
 }

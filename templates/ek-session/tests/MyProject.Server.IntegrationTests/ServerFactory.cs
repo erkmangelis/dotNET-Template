@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+#if (!UseExample)
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+#endif
 using Microsoft.Extensions.Logging;
 #if (UsePostgres)
 using Testcontainers.PostgreSql;
@@ -130,6 +134,10 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("Auth:SigningKey", TestTokens.Options.SigningKey);
         builder.UseSetting("Auth:Issuer", TestTokens.Options.Issuer);
         builder.UseSetting("Auth:Audience", TestTokens.Options.Audience);
+#endif
+#if (!UseExample)
+        // The server's blank game takes no input; the tests play EchoGame instead.
+        builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<IRoomGameFactory, EchoGameFactory>()));
 #endif
         builder.ConfigureLogging(logging => logging.ClearProviders().AddFakeLogging());
     }

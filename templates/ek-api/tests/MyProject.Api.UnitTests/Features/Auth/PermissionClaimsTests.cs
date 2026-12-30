@@ -12,7 +12,11 @@ public sealed class PermissionClaimsTests
     {
         var principal = await TransformAsync(Roles.Auditor);
 
+#if (UseNotes)
         Assert.True(principal.HasClaim(Permissions.ClaimType, Permissions.NotesReadAll));
+#else
+        Assert.True(principal.HasClaim(Permissions.ClaimType, Permissions.AuditRead));
+#endif
     }
 
     [Fact]

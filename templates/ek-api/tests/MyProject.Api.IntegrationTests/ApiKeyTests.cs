@@ -1,13 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
-#if (UseIdentity)
+#if (UseIdentity && UseNotes)
 using System.Security.Claims;
 #endif
 using System.Security.Cryptography;
 using System.Text;
-#if (UseIdentity)
+#if (UseIdentity && UseNotes)
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+#elif (!UseNotes)
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 #endif
 using Microsoft.EntityFrameworkCore;
@@ -19,13 +22,21 @@ namespace MyProject.Api.IntegrationTests;
 public sealed class ApiKeyTests(ApiFactory api)
 {
     private static readonly string[] _unknownScopes = ["admin:all"];
+#if (UseNotes)
+    private static readonly string[] _readScopes = [ApiKeyScopes.NotesRead];
+#else
 
+    // Keys get their scopes from the features that take them; these tests need at most one.
+    private static readonly string[] _readScopes = [.. ApiKeyScopes.All.Take(1)];
+#endif
+
+#if (UseNotes)
     [Fact]
     public async Task A_key_reads_its_owners_notes()
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
         await owner.Client.PostAsJsonAsync("/v1/notes", new { title = "Visible to my key" }, TestContext.Current.CancellationToken);
-        using var key = KeyClient(await CreateKeyAsync(owner.Client, ApiKeyScopes.NotesRead));
+        using var key = KeyClient(await CreateKeyAsync(owner.Client, _readScopes));
 
         var page = await key.GetFromJsonAsync<PagedResult<NoteResponse>>("/v1/notes", TestContext.Current.CancellationToken);
 
@@ -33,11 +44,13 @@ public sealed class ApiKeyTests(ApiFactory api)
         owner.Client.Dispose();
     }
 
+#endif
+#if (UseNotes)
     [Fact]
     public async Task A_key_needs_the_write_scope_to_create_notes()
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
-        using var reader = KeyClient(await CreateKeyAsync(owner.Client, ApiKeyScopes.NotesRead));
+        using var reader = KeyClient(await CreateKeyAsync(owner.Client, _readScopes));
         using var writer = KeyClient(await CreateKeyAsync(owner.Client, ApiKeyScopes.NotesWrite));
 
         var refused = await reader.PostAsJsonAsync("/v1/notes", new { title = "From the reader" }, TestContext.Current.CancellationToken);
@@ -50,6 +63,7 @@ public sealed class ApiKeyTests(ApiFactory api)
         owner.Client.Dispose();
     }
 
+#endif
     [Fact]
     public async Task A_key_cannot_manage_keys_or_reach_admin_endpoints()
     {
@@ -58,7 +72,11 @@ public sealed class ApiKeyTests(ApiFactory api)
 
         var minted = await key.PostAsJsonAsync("/v1/api-keys", new { name = "Escalation", scopes = ApiKeyScopes.All }, TestContext.Current.CancellationToken);
         var listed = await key.GetAsync("/v1/api-keys", TestContext.Current.CancellationToken);
+#if (UseNotes)
         var adminNotes = await key.GetAsync("/v1/admin/notes", TestContext.Current.CancellationToken);
+#else
+        var adminNotes = await key.GetAsync("/v1/admin/audit", TestContext.Current.CancellationToken);
+#endif
 
         Assert.Equal(HttpStatusCode.Unauthorized, minted.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, listed.StatusCode);
@@ -73,7 +91,7 @@ public sealed class ApiKeyTests(ApiFactory api)
     public async Task Bad_keys_are_refused(string problem)
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
-        var real = await CreateKeyAsync(owner.Client, ApiKeyScopes.NotesRead);
+        var real = await CreateKeyAsync(owner.Client, _readScopes);
         var key = problem switch
         {
             "tampered" => real[..^1] + (real[^1] == 'A' ? 'B' : 'A'),
@@ -82,9 +100,9 @@ public sealed class ApiKeyTests(ApiFactory api)
         };
         using var client = KeyClient(key);
 
-        var response = await client.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var response = await StatusAsync(client);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response);
         owner.Client.Dispose();
     }
 
@@ -92,14 +110,14 @@ public sealed class ApiKeyTests(ApiFactory api)
     public async Task A_revoked_key_is_refused()
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
-        var created = await CreateAsync(owner.Client, ApiKeyScopes.NotesRead);
+        var created = await CreateAsync(owner.Client, _readScopes);
         using var key = KeyClient(created.Key);
 
         var revoked = await owner.Client.DeleteAsync($"/v1/api-keys/{created.ApiKey.Id}", TestContext.Current.CancellationToken);
-        var response = await key.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var response = await StatusAsync(key);
 
         Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response);
         owner.Client.Dispose();
     }
 
@@ -107,7 +125,7 @@ public sealed class ApiKeyTests(ApiFactory api)
     public async Task An_expired_key_is_refused()
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
-        var created = await CreateAsync(owner.Client, ApiKeyScopes.NotesRead);
+        var created = await CreateAsync(owner.Client, _readScopes);
         await using (var scope = api.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().ApiKeys
@@ -116,9 +134,9 @@ public sealed class ApiKeyTests(ApiFactory api)
         }
 
         using var client = KeyClient(created.Key);
-        var response = await client.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var response = await StatusAsync(client);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response);
         owner.Client.Dispose();
     }
 
@@ -128,15 +146,15 @@ public sealed class ApiKeyTests(ApiFactory api)
     public async Task Rotating_gives_a_new_key_and_retires_the_old_one_after_the_overlap(int overlapHours, HttpStatusCode oldKeyAfterwards)
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
-        var created = await CreateAsync(owner.Client, ApiKeyScopes.NotesRead);
+        var created = await CreateAsync(owner.Client, _readScopes);
 
         var rotation = await owner.Client.PostAsJsonAsync($"/v1/api-keys/{created.ApiKey.Id}/rotate", new { overlapHours }, TestContext.Current.CancellationToken);
         var rotated = await rotation.Content.ReadFromJsonAsync<CreatedApiKeyResponse>(TestContext.Current.CancellationToken);
         using var oldKey = KeyClient(created.Key);
         using var newKey = KeyClient(rotated!.Key);
 
-        Assert.Equal(HttpStatusCode.OK, (await newKey.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
-        Assert.Equal(oldKeyAfterwards, (await oldKey.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(newKey));
+        Assert.Equal(oldKeyAfterwards, await StatusAsync(oldKey));
         Assert.Equal(created.ApiKey.Scopes, rotated.ApiKey.Scopes);
         owner.Client.Dispose();
     }
@@ -145,7 +163,7 @@ public sealed class ApiKeyTests(ApiFactory api)
     public async Task Only_a_hash_of_the_key_is_stored_and_lists_never_show_it()
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
-        var created = await CreateAsync(owner.Client, ApiKeyScopes.NotesRead);
+        var created = await CreateAsync(owner.Client, _readScopes);
         Assert.True(ApiKeyFormat.TryParse(created.Key, out _, out var secret));
 
         var listed = await owner.Client.GetStringAsync("/v1/api-keys", TestContext.Current.CancellationToken);
@@ -164,7 +182,7 @@ public sealed class ApiKeyTests(ApiFactory api)
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
         var other = await TestUsers.SignInNewUserAsync(api);
-        var created = await CreateAsync(owner.Client, ApiKeyScopes.NotesRead);
+        var created = await CreateAsync(owner.Client, _readScopes);
 
         var revoked = await other.Client.DeleteAsync($"/v1/api-keys/{created.ApiKey.Id}", TestContext.Current.CancellationToken);
         var rotated = await other.Client.PostAsJsonAsync($"/v1/api-keys/{created.ApiKey.Id}/rotate", new { }, TestContext.Current.CancellationToken);
@@ -186,7 +204,7 @@ public sealed class ApiKeyTests(ApiFactory api)
         owner.Client.Dispose();
     }
 
-#if (UseIdentity)
+#if (UseIdentity && UseNotes)
     [Fact]
     public async Task A_key_carries_its_owners_permissions_and_never_more()
     {
@@ -220,6 +238,25 @@ public sealed class ApiKeyTests(ApiFactory api)
         var result = await http.AuthenticateAsync(ApiKeyAuthenticationHandler.SchemeName);
         Assert.True(result.Succeeded);
         return result.Principal!;
+    }
+#endif
+
+#if (UseNotes)
+    /// <summary>What an endpoint that takes keys answers <paramref name="client"/>.</summary>
+    private static async Task<HttpStatusCode> StatusAsync(HttpClient client) =>
+        (await client.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode;
+#else
+    /// <summary>
+    /// What an endpoint that takes keys would answer <paramref name="client"/>: the <c>ApiKey</c>
+    /// scheme signs its key in or refuses it. Once a feature of yours takes keys, call it instead.
+    /// </summary>
+    private async Task<HttpStatusCode> StatusAsync(HttpClient client)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        http.Request.Headers[ApiKeyAuthenticationHandler.HeaderName] = client.DefaultRequestHeaders.GetValues(ApiKeyAuthenticationHandler.HeaderName).Single();
+        var result = await http.AuthenticateAsync(ApiKeyAuthenticationHandler.SchemeName);
+        return result.Succeeded ? HttpStatusCode.OK : HttpStatusCode.Unauthorized;
     }
 #endif
 

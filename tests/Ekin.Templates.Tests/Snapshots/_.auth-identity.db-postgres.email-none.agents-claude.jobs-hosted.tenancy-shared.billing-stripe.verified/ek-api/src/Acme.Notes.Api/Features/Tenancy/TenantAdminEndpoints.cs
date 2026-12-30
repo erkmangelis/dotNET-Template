@@ -194,11 +194,7 @@ internal static class TenantAdminEndpoints
             return null;
         }
 
-        var members = await db.Memberships.AsNoTracking()
-            .Where(membership => membership.OrganizationId == id)
-            .OrderBy(membership => membership.JoinedAt).ThenBy(membership => membership.UserId)
-            .Select(membership => new MemberResponse(membership.UserId, membership.Role, membership.JoinedAt))
-            .ToListAsync(cancellationToken);
+        var members = await OrganizationDirectory.MembersAsync(db, id, cancellationToken);
         var invitations = await db.Invitations.CountAsync(invitation => invitation.OrganizationId == id && invitation.AcceptedAt == null && invitation.ExpiresAt > now, cancellationToken);
         return new OrganizationDetail(
             organization.Id,

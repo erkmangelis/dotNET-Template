@@ -12,7 +12,11 @@ events; pick the one that suits the client.
 Every event has the same shape:
 
 ```json
+<!--#if (UseNotes) -->
 { "id": "…", "type": "note.created", "occurredAt": "2026-10-31T09:00:00Z", "data": { … } }
+<!--#else -->
+{ "id": "…", "type": "order.created", "occurredAt": "2026-10-31T09:00:00Z", "data": { … } }
+<!--#endif -->
 ```
 
 <!--#if (UseAuth) -->
@@ -24,11 +28,20 @@ Every connected client hears every event: there are no users to tell apart.
 
 ## Publishing an event
 
+<!--#if (UseNotes) -->
 Endpoints publish through `AppEvents` after the change is saved, as the notes endpoints do:
 
 ```csharp
 await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, userId, NoteResponse.From(note)), cancellationToken);
 ```
+<!--#else -->
+Endpoints publish through `AppEvents` after the change is saved. For an `orders` feature you might
+add, with `OrderCreated = "order.created"` in `AppEventTypes`:
+
+```csharp
+await events.PublishAsync(new AppEvent(AppEventTypes.OrderCreated, userId, OrderResponse.From(order)), cancellationToken);
+```
+<!--#endif -->
 
 Add the type to `AppEventTypes` first. `AppEvents` hands the event to every `IAppEventSink`; the
 real-time publisher is one of them. To send to one user directly, inject `IRealtimePublisher`.
@@ -60,7 +73,11 @@ const events = new EventSource(`/v1/realtime/events?access_token=${accessToken}`
 <!--#else -->
 const events = new EventSource("/v1/realtime/events");
 <!--#endif -->
+<!--#if (UseNotes) -->
 events.addEventListener("note.created", event => console.log(JSON.parse(event.data)));
+<!--#else -->
+events.addEventListener("order.created", event => console.log(JSON.parse(event.data)));
+<!--#endif -->
 ```
 
 The stream starts with a `connected` event and sends a `heartbeat` event when it has been quiet for
@@ -74,7 +91,11 @@ versions it understands; the server picks one:
 ```text
 client: {"type":"hello","versions":[1]}
 server: {"type":"welcome","version":1,"connectionId":"…"}
+<!--#if (UseNotes) -->
 server: {"type":"event","id":"…","event":"note.created","occurredAt":"…","data":{…}}
+<!--#else -->
+server: {"type":"event","id":"…","event":"order.created","occurredAt":"…","data":{…}}
+<!--#endif -->
 client: {"type":"ping"}        server: {"type":"pong","serverTime":"…"}
 ```
 

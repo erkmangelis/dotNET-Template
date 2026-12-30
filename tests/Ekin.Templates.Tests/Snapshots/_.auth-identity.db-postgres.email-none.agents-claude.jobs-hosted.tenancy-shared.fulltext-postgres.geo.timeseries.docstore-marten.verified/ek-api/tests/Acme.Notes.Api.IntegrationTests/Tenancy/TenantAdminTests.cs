@@ -27,7 +27,7 @@ public sealed class TenantAdminTests(ApiFactory api)
         var asOutsider = await carol.Client.GetAsync($"/v1/organizations/{organization.Id}/audit", Token);
 
         Assert.Contains(history!.Items, entry => entry.EntityType == "Note" && entry.EntityId == note.Id.ToString() && entry.Action == "Created");
-        Assert.Contains(history.Items, entry => entry.EntityType == "Organization" && entry.Action == "Updated");
+        Assert.Contains(history!.Items, entry => entry.EntityType == "Organization" && entry.Action == "Updated");
         Assert.Contains(history.Items, entry => entry.EntityType == "Membership" && entry.Action == "Created");
         Assert.Equal(HttpStatusCode.Forbidden, asMember.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, asOutsider.StatusCode);

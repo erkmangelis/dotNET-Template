@@ -61,8 +61,9 @@ fits the task instead of improvising:
   Endpoints only turn its `NoteResult` into their protocol's answer.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
-- Send email by rendering a message with `EmailTemplates` (add a method for a new message) and
-  passing it to `IEmailTransport`. Never build HTML by hand from user input.
+- Send email by rendering a message with `EmailLayout` (through `EmailTemplates` for account email,
+  or a templates class of the feature's own) and passing it to `IEmailTransport`. Never build HTML
+  by hand from user input.
 - Client-facing text in problem responses is English in code with a matching entry in
   `Resources/Messages.resx` and every `Messages.<language>.resx`; `MessagesTests` checks the keys.
   Never change the formatting culture per request, and compare identifiers ordinally. See

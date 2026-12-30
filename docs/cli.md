@@ -159,11 +159,24 @@ version (with the same name and options), and applies the difference to your pro
   are left as they are and listed for you to check;
 - files the template does not know, such as your own features, are never touched.
 
+A merge without conflict markers can still be wrong: when both sides added the same class or the
+same line, a line-by-line merge keeps both. `ek update` checks every file it merged and lists the
+ones to check by hand ("merged with your changes, but check by hand"), with a note for each: a type
+declared more often than on either side, a line both sides added that now appears twice, or a doc
+whose text the template replaced while you had changed it. The exit code stays 0 for these.
+
+The check knows a few patterns; the compiler knows the rest. When the merge leaves no conflict
+markers, `ek update` runs `dotnet build` in the project and lists the compiler errors, so a merge
+that no longer compiles shows at once, with the file and line. It exits with 1 when the build fails.
+With conflict markers it skips the build (a file with markers never compiles) and says so; build
+once you have resolved them. `--no-build` skips it, for example in a script that builds next anyway.
+
 User secrets ids are kept: every generation gets fresh GUIDs, and `ek update` aligns them with your
 project's before comparing.
 
 Options added since your version take their defaults; `template-origin.json` then records them, so
-the next update knows them. Projects from before 0.5 do not record their name; `ek update` reads it
+the next update knows them. With `--to` an older version than `ek` itself, options that version does
+not have yet are left out (at their default they change nothing, and `ek` warns about any other value). Projects from before 0.5 do not record their name; `ek update` reads it
 from the solution file.
 
 | Flag | Does |
@@ -173,6 +186,7 @@ from the solution file.
 | `--source <dir>` | A folder of template packages to find versions in. Can be repeated. |
 | `--dry-run` | List what would change, write nothing. |
 | `--allow-dirty` | Run on a working tree with uncommitted changes, or outside git. |
+| `--no-build` | Do not run `dotnet build` after a merge without conflicts. |
 
 Versions are looked up in the `--source` folders, then `~/.ek/packages`, then downloaded into that
 cache: from nuget.org for versions published as `Ekin.Templates`, and from the repository's GitHub

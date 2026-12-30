@@ -5,7 +5,11 @@ The API answers in the language the client asks for with `Accept-Language`, from
 `Content-Language` on the response says which one it got.
 
 ```http
+<!--#if (UseNotes) -->
 GET /v1/notes/00000000-0000-0000-0000-000000000000
+<!--#else -->
+GET /v1/orders/00000000-0000-0000-0000-000000000000
+<!--#endif -->
 Accept-Language: tr-TR,tr;q=0.9
 
 HTTP/1.1 404 Not Found
@@ -17,7 +21,11 @@ Content-Language: tr
 
 Problem responses: their `title`, their `detail` and every validation error. That covers what the
 framework writes ("Not Found", "The Title field is required.") and what features write
+<!--#if (UseNotes) -->
 ("A note with this title already exists.").
+<!--#else -->
+("An order with this number already exists.").
+<!--#endif -->
 
 Code keeps writing English. `Localization.Translate`, run on every problem response, looks the
 English text up in `src/MyProject.Api/Resources/Messages.resx` and swaps in the caller's language

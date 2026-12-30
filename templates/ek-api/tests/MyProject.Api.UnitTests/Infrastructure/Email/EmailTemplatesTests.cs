@@ -25,4 +25,21 @@ public sealed class EmailTemplatesTests
         Assert.DoesNotContain("<script>", message.HtmlBody, StringComparison.Ordinal);
         Assert.Contains("&lt;script&gt;", message.HtmlBody, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_layout_shows_details_and_a_footer_in_both_bodies()
+    {
+        var message = EmailLayout.Render("user@example.com", "Acme", new EmailContent(
+            "Your booking",
+            ["Your booking is confirmed."],
+            Action: ("Manage booking", "https://app.example.com/b/1"),
+            Details: [("When", "Monday 10:00"), ("Who", "Ann & <Bob>")],
+            Footer: "You get this email because you booked with Acme."));
+
+        Assert.Contains("When: Monday 10:00", message.TextBody, StringComparison.Ordinal);
+        Assert.Contains("Manage booking: https://app.example.com/b/1", message.TextBody, StringComparison.Ordinal);
+        Assert.Contains("You get this email", message.TextBody, StringComparison.Ordinal);
+        Assert.Contains("Ann &amp; &lt;Bob&gt;", message.HtmlBody, StringComparison.Ordinal);
+        Assert.Contains(">Acme<", message.HtmlBody, StringComparison.Ordinal);
+    }
 }

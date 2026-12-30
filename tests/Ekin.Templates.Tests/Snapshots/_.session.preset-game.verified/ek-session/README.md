@@ -12,7 +12,7 @@ dotnet run --project src/Acme.Live.Server
 ```
 
 Open <http://localhost:5090> in two browser windows, join the same room and move your dot with the
-arrow keys or WASD. That page is only served in Development. Health: `/health/live` and `/health/ready`. Who is online:
+arrow keys or WASD. That page is only served in Development.
 `/presence`.
 Every `hello` needs an access token from your identity provider; in Development the test page gets
 one from `POST /dev/token`. Set `Auth:Authority` (or a shared key) before going live.
@@ -21,7 +21,7 @@ Native clients can also connect over UDP on port 5091 (LiteNetLib); see docs/cli
 - [docs/protocol.md](docs/protocol.md): the messages, resuming after a drop, errors and close codes.
   Start here to write a client in a browser, Godot, Unity or anything with WebSockets.
 - [docs/clients.md](docs/clients.md): Godot and Unity clients to start from.
-- [docs/rooms.md](docs/rooms.md): how rooms run, and replacing the dots sample with your own logic.
+- [docs/rooms.md](docs/rooms.md): how rooms run, and writing your own room logic.
 - [docs/deployment.md](docs/deployment.md): settings, TLS, restarts and draining.
 - [docs/load-testing.md](docs/load-testing.md): the k6 load test and what to watch.
 - [docs/analyzers.md](docs/analyzers.md): the project's own code rules (EK0001 and on).

@@ -2,7 +2,7 @@
 
 `loadtest/sessions.js` is a [k6](https://grafana.com/docs/k6/latest/) script. Each virtual user opens
 a session, joins one of a few rooms, steers its dot ten times a second and chats once a second, then
-closes and starts again. It fails when:
+closes and starts again.
 
 - fewer than 99% of sessions get a `welcome`,
 - the 95th percentile time for a chat line to come back through the room is over 250 ms,

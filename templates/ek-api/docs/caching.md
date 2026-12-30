@@ -17,6 +17,7 @@ Two kinds of cache, both in each instance's memory and set up in
 
 ## HybridCache: values
 
+<!--#if (UseNotes) -->
 `NoteCache` (`Features/Notes/NoteCache.cs`) is the example: `GET /v1/notes/{id}` reads through it,
 and every save that changes a note removes its entry afterwards.
 
@@ -28,6 +29,19 @@ var note = await cache.GetOrCreateAsync(
     tags: ["notes"],
     cancellationToken: cancellationToken);
 ```
+<!--#else -->
+Give a feature a small cache class of its own that reads through `HybridCache` and removes the
+entry after every save. For an `orders` feature you might add, `GET /v1/orders/{id}` would read:
+
+```csharp
+var order = await cache.GetOrCreateAsync(
+    $"orders:{id:N}",
+    (store, id),
+    static async (state, token) => await state.store.FindAsync(state.id, token),
+    tags: ["orders"],
+    cancellationToken: cancellationToken);
+```
+<!--#endif -->
 
 What HybridCache does for you:
 
@@ -36,10 +50,11 @@ What HybridCache does for you:
 - **Copies.** Values are stored serialized, so each caller gets its own copy and cannot change the
   cached one by accident. Mark a type `[ImmutableObject(true)]` (and make it truly immutable) to skip
   the copy.
-- **Tags.** `RemoveByTagAsync("notes")` drops every entry with that tag.
+- **Tags.** `RemoveByTagAsync("<tag>")` drops every entry with that tag.
 
 Rules that keep cached data correct:
 
+<!--#if (UseNotes) -->
 1. **Read through the cache only where a slightly old value is fine** (showing a note), never where
    a decision depends on it. Notes' writes read the store directly, so an edit's version check never
    runs against a cached copy.
@@ -48,6 +63,16 @@ Rules that keep cached data correct:
 3. **Check access after the cache, not before.** The cache key has no user in it, so `GetAsync`
    checks ownership on the cached note, the same as on one from the database.
 4. **"Not found" is cached too.** Creating a note removes its key for that reason.
+<!--#else -->
+1. **Read through the cache only where a slightly old value is fine** (showing a record), never
+   where a decision depends on it. Writes read the store directly, so an edit's version check never
+   runs against a cached copy.
+2. **Remove the entry after every save** that changes, adds or deletes the data. Keys must be built
+   from ids, never from user text.
+3. **Check access after the cache, not before.** A key with no user in it means the read checks
+   ownership on the cached value, the same as on one from the database.
+4. **"Not found" is cached too.** Creating a record removes its key for that reason.
+<!--#endif -->
 
 ### How fresh is it?
 

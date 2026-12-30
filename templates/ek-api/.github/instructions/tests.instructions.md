@@ -38,11 +38,20 @@ Rules for the test projects. The root `AGENTS.md` still applies.
 - Control time through `TimeProvider` (`FakeTimeProvider` in unit tests), never through the clock.
 <!--#if (UseAuth) -->
 - Every feature that touches user data gets a test proving another user cannot read or change it
+<!--#if (UseNotes) -->
   (`NoteOwnershipTests` is the example). Sign users in with `TestUsers`.
+<!--#else -->
+  Sign users in with `TestUsers`.
+<!--#endif -->
 <!--#endif -->
 <!--#if (UseTenancy) -->
+<!--#if (UseNotes) -->
 - Every tenant-owned feature gets a test proving another organization cannot see it, with the same
   user in both (`Tenancy/TenantIsolationTests.cs` is the example).
+<!--#else -->
+- Every tenant-owned feature gets a test proving another organization cannot see it, with the same
+  user in both (`OrganizationClient` signs a user into two organizations).
+<!--#endif -->
 <!--#endif -->
 - A bug fix starts with a test that fails without the fix.
 - Never skip, disable or delete a failing test to get a green build. Fix the cause, or stop and say

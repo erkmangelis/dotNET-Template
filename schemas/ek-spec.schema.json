@@ -233,6 +233,14 @@
           "type": "boolean",
           "default": false
         },
+        "example": {
+          "description": "The sample feature the project starts with. \u0027notes\u0027 is a small notes API that every option shows itself on; \u0027none\u0027 starts with no feature of your own: the platform, its tests and an empty place for your first feature.",
+          "enum": [
+            "notes",
+            "none"
+          ],
+          "default": "notes"
+        },
         "aspire": {
           "description": "Add a .NET Aspire AppHost that starts the API, the worker and the database for local development.",
           "type": "boolean",

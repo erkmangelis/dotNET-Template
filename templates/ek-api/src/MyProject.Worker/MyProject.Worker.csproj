@@ -29,7 +29,9 @@
 <!--#if (UseMedia) -->
     <Using Include="MyProject.Api.Features.Media" />
 <!--#endif -->
+<!--#if (UseNotes) -->
     <Using Include="MyProject.Api.Features.Notes" />
+<!--#endif -->
 <!--#if (UseSearch) -->
     <Using Include="MyProject.Api.Features.Search" />
 <!--#endif -->

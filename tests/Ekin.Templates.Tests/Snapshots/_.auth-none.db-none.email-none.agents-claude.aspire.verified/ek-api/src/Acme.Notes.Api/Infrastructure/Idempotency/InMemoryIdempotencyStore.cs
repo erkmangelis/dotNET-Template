@@ -2,7 +2,7 @@
 
 namespace Acme.Notes.Api.Infrastructure.Idempotency;
 
-/// <summary>Keeps idempotency keys in process memory, which is enough while notes live there too.</summary>
+/// <summary>Keeps idempotency keys in process memory, which is enough while the app keeps its data there too.</summary>
 internal sealed class InMemoryIdempotencyStore(TimeProvider time) : IIdempotencyStore
 {
     private readonly ConcurrentDictionary<(string Scope, string Key), IdempotencyRecord> _records = new();

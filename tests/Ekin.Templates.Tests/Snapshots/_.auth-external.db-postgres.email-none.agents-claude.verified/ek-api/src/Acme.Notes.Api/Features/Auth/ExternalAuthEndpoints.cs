@@ -65,6 +65,7 @@ internal static partial class ExternalAuthEndpoints
         UserManager<AppUser> users,
         SignInManager<AppUser> signIn,
         ApiKeyService apiKeys,
+        SignUpPolicy signUp,
         ILoggerFactory loggers,
         CancellationToken cancellationToken,
         bool? useCookies = null,
@@ -98,6 +99,11 @@ internal static partial class ExternalAuthEndpoints
             var user = await users.FindByEmailAsync(identity.Email);
             if (user is null)
             {
+                if (!await signUp.AllowsAsync(identity.Email, cancellationToken))
+                {
+                    return SignUpPolicy.Refused();
+                }
+
                 user = new AppUser { UserName = identity.Email, Email = identity.Email, EmailConfirmed = true };
                 var created = await users.CreateAsync(user);
                 if (!created.Succeeded)

@@ -29,7 +29,7 @@ public sealed class BrowserSessionTests(ApiFactory api)
         using var browser = Browser();
         await LoginWithCookiesAsync(browser, await TestUsers.RegisterConfirmedUserAsync(api, browser));
 
-        var read = await browser.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var read = await browser.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
         var forged = await browser.PostAsJsonAsync("/v1/notes", new { title = "Cross-site write" }, TestContext.Current.CancellationToken);
 
         await AddAntiforgeryTokenAsync(browser);
@@ -48,7 +48,7 @@ public sealed class BrowserSessionTests(ApiFactory api)
         await AddAntiforgeryTokenAsync(browser);
 
         var logout = await browser.PostAsync("/v1/auth/logout", content: null, TestContext.Current.CancellationToken);
-        var after = await browser.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var after = await browser.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
@@ -70,7 +70,7 @@ public sealed class BrowserSessionTests(ApiFactory api)
     {
         using var browser = Browser();
 
-        var response = await browser.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var response = await browser.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

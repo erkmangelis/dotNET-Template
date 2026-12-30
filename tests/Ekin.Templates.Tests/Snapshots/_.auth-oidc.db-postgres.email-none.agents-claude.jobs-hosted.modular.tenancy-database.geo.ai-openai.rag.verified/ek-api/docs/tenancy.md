@@ -14,7 +14,7 @@ whichever database it runs. The code is in `src/Acme.Notes.Api/Features/Tenancy`
 | Stamping | `AuditableEntityInterceptor` | fills `OrganizationId` on new rows and refuses rows of another organization |
 | Settings | `OrganizationSettings` | each organization's language, time zone and more, as `ITenantContext.Settings` |
 | Databases | `TenantDatabases.cs` | names, creates, migrates and routes to each organization's database |
-| Endpoints | `OrganizationEndpoints.cs` | `/v1/organizations`, `/v1/invitations/accept`, `/v1/admin/organizations` |
+| Endpoints | `OrganizationEndpoints.cs` | `/v1/organizations`, `/v1/invitations/accept` and `/claim`, `/v1/admin/organizations` |
 
 ## Working in an organization
 
@@ -28,7 +28,9 @@ X-Organization-Id: 00000000-0000-0000-0000-000000000000
 ```
 
 A caller who is not a member gets 403. A malformed header gets 400. `GET /v1/organizations` lists the
-caller's organizations with their role in each, so a client can offer a switcher.
+caller's organizations with their role in each, so a client can offer a switcher, and
+`GET /v1/organizations/current` answers which one a request works in (with the header or without),
+the caller's role there and its language and time zone.
 
 ## Members and invitations
 
@@ -41,6 +43,7 @@ caller's organizations with their role in each, so a client can offer a switcher
 | `DELETE /v1/organizations/{id}/members/{userId}` | owners and admins, or the member themselves to leave |
 | `POST /v1/organizations/{id}/invitations` | owners and admins |
 | `POST /v1/invitations/accept` | the account whose email the invitation was sent to |
+| `POST /v1/invitations/claim` | the same, for every pending invitation to the caller's verified email, with no token |
 | `GET /v1/organizations/{id}/settings` | members |
 | `PUT /v1/organizations/{id}/settings` | owners and admins |
 
@@ -49,7 +52,24 @@ invitation's token is returned once, and only its SHA-256 hash is stored. It wor
 and only for a signed-in account with the invited email, so a forwarded or leaked token is useless to
 anyone else. With `--email smtp` the token is also emailed to the person invited.
 
+The member list gives each member's email and profile display name where the app knows them.
+The provider keeps the accounts, so the email is the one the member's invitation went to; someone who
+made the organization has none.
+
+`POST /v1/invitations/claim` is for "invite by email, in on first sign-in": a frontend calls it once
+after each sign-in, and the caller joins every organization that invited their email. Only a verified
+email counts
+(the token's `email_verified` claim is `true`), for claiming and accepting alike.
+
 People outside an organization get 404 for its organization endpoints, so ids tell them nothing.
+
+### Endpoints for some roles only
+
+Endpoints of your own that only some roles of an organization may use (an owner's report, a
+setting of the app's) call `.RequireOrganizationRole(OrganizationRoles.Owner, OrganizationRoles.Admin)`,
+or `.RequireOrganizationManager()` for those two. It makes the endpoint organization-scoped like
+`RequireOrganization()`, takes the caller's role from the request's organization, and answers 403
+to the others. Never check the role by hand in the handler.
 
 ## How the data stays apart
 
@@ -58,7 +78,8 @@ People outside an organization get 404 for its organization endpoints, so ids te
   matches **nothing**, so code that forgets to name one reads no one's data rather than everyone's.
 - **Writes.** On save, a new tenant-owned row gets the current organization. A row of another
   organization, or one moved to another organization, throws instead of saving.
-- **Cache.** Note cache keys include the organization, because the cache sits in front of the filter.
+- **Cache.** Cache keys for tenant data include the organization, because the cache sits in front
+  of the filter.
 - **Jobs.** A job has no request, so its arguments carry the organization id and it calls
   `TenantContext.Enter` before it touches data (see `ImportNotesJob`).
 - **Files.** File records are tenant-owned, so another organization's files answer 404 like any row.
@@ -161,7 +182,7 @@ started while another erased an organization could bring back its database, empt
 **Work across organizations.** The note purge and file cleanup run once per database through
 `TenantDatabases.ForEachDatabaseAsync`, and the orphan sweep only deletes an object no database has a
 record of. `GET /v1/admin/notes` lists one database's notes: the main one, or with `organizationId`,
-that organization's. The audit history of an organization with its own database is in that database.
+that organization's.
 
 **Backups.** Each database is backed up and restored on its own: that is the point of the model.
 `scripts/backup.sh` covers the main database; add one line per organization's database, or back up

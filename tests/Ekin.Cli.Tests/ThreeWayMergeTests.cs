@@ -44,6 +44,58 @@ public sealed class ThreeWayMergeTests
     }
 
     [Fact]
+    public void A_clean_merge_that_declares_a_type_twice_is_flagged()
+    {
+        // The project added its own IRoomGate; the template later added one with the same name further down.
+        var baseline = "namespace App;\n\npublic interface IRoomGame\n{\n    void Tick();\n}\n\n// end of games\n\n// end of file\n";
+        var project = baseline.Replace("// end of games\n", "// end of games\npublic interface IRoomGate\n{\n    bool CanJoin(string room);\n}\n", StringComparison.Ordinal);
+        var template = baseline.Replace("// end of file\n", "// end of file\ninternal interface IRoomGate\n{\n    bool CanOpen(string room);\n}\n", StringComparison.Ordinal);
+
+        var change = Assert.Single(Plan(Tree(("Rooms/IRoomGame.cs", baseline)), Tree(("Rooms/IRoomGame.cs", template)), Tree(("Rooms/IRoomGame.cs", project))));
+
+        Assert.Equal(ChangeKind.MergedCheck, change.Kind);
+        Assert.True(change.NeedsReview);
+        Assert.Contains(change.Notes, note => note.Contains("'IRoomGate'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_clean_merge_that_keeps_a_line_both_sides_added_is_flagged()
+    {
+        var baseline = "updates:\n  - package-ecosystem: nuget\n    ignore:\n      - dependency-name: \"Npgsql\"\n  - package-ecosystem: npm\n    directory: /\n    schedule: weekly\n";
+        var project = baseline + "      - dependency-name: \"dotnet-ef\"\n";
+        var template = baseline.Replace("      - dependency-name: \"Npgsql\"\n", "      - dependency-name: \"Npgsql\"\n      - dependency-name: \"dotnet-ef\"\n", StringComparison.Ordinal);
+
+        var change = Assert.Single(Plan(Tree(("dependabot.yml", baseline)), Tree(("dependabot.yml", template)), Tree(("dependabot.yml", project))));
+
+        Assert.Equal(ChangeKind.MergedCheck, change.Kind);
+        Assert.Contains(change.Notes, note => note.Contains("dotnet-ef", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_doc_the_project_changed_that_took_template_text_is_flagged()
+    {
+        var change = Assert.Single(Plan(
+            Tree(("docs/a.md", "# A\n\nintro\n\nend\n")),
+            Tree(("docs/a.md", "# A\n\nintro\n\nend\n\nnew template part\n")),
+            Tree(("docs/a.md", "# A, our app\n\nintro\n\nend\n"))));
+
+        Assert.Equal(ChangeKind.MergedCheck, change.Kind);
+    }
+
+    [Fact]
+    public void Lines_only_one_side_added_are_not_flagged()
+    {
+        var before = Tree(("a.cs", "class A\n{\n}\n\n\n\nclass B\n{\n}\n"));
+        var after = Tree(("a.cs", "class A\n{\n}\n\n\n\nclass B\n{\n    public int Total { get; set; }\n}\n"));
+        var project = Tree(("a.cs", "class A\n{\n    public int Count { get; set; }\n}\n\n\n\nclass B\n{\n}\n"));
+
+        var change = Assert.Single(Plan(before, after, project));
+
+        Assert.Equal(ChangeKind.Merged, change.Kind);
+        Assert.Empty(change.Notes);
+    }
+
+    [Fact]
     public void Changes_to_the_same_line_get_conflict_markers_naming_both_sides()
     {
         var change = Assert.Single(Plan(Tree(("a.txt", "x\n")), Tree(("a.txt", "template\n")), Tree(("a.txt", "mine\n"))));

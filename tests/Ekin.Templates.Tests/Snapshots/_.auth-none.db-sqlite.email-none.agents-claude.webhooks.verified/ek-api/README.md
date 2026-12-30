@@ -33,6 +33,9 @@ and code flaws ([docs/security-scanning.md](docs/security-scanning.md)).
 
 ## Layout
 
+To add your own feature, [docs/add-a-feature.md](docs/add-a-feature.md) builds one step by step,
+with the code and why each part is written that way.
+
 ```text
 src/Acme.Notes.Api/
   Program.cs              composition root

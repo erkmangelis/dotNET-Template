@@ -13,7 +13,7 @@ public sealed class OrganizationTests(ApiFactory api)
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
 
-        (await alice.Client.PostAsJsonAsync("/v1/notes", new { title = "First" }, Token)).EnsureSuccessStatusCode();
+        (await alice.Client.GetAsync("/v1/organizations/current", Token)).EnsureSuccessStatusCode();
         var organizations = await alice.Client.GetFromJsonAsync<OrganizationResponse[]>("/v1/organizations", Token);
 
         var personal = Assert.Single(organizations!);
@@ -45,12 +45,12 @@ public sealed class OrganizationTests(ApiFactory api)
 
         var accepted = await bob.Client.AcceptAsync(token);
         var again = await bob.Client.AcceptAsync(token);
-        var created = await bob.Client.PostInAsync(organization.Id, "/v1/notes", new { title = "Bob's work" });
+        var inside = await bob.Client.GetInAsync(organization.Id, "/v1/organizations/current");
 
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         Assert.Equal(OrganizationRoles.Member, (await accepted.Content.ReadFromJsonAsync<OrganizationResponse>(Token))!.Role);
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, inside.StatusCode);
         Assert.Equal(2, (await alice.Client.MembersAsync(organization.Id)).Length);
         alice.Client.Dispose();
         bob.Client.Dispose();
@@ -147,7 +147,7 @@ public sealed class OrganizationTests(ApiFactory api)
         var bobId = (await alice.Client.MembersAsync(organization.Id)).Single(member => member.Role == OrganizationRoles.Member).UserId;
 
         var left = await bob.Client.DeleteAsync($"/v1/organizations/{organization.Id}/members/{bobId}", Token);
-        var afterwards = await bob.Client.GetInAsync(organization.Id, "/v1/notes");
+        var afterwards = await bob.Client.GetInAsync(organization.Id, "/v1/organizations/current");
 
         Assert.Equal(HttpStatusCode.NoContent, left.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, afterwards.StatusCode);
@@ -164,11 +164,11 @@ public sealed class OrganizationTests(ApiFactory api)
 
         var details = await mallory.Client.GetAsync($"/v1/organizations/{organization.Id}", Token);
         var members = await mallory.Client.GetAsync($"/v1/organizations/{organization.Id}/members", Token);
-        var notes = await mallory.Client.GetInAsync(organization.Id, "/v1/notes");
+        var inside = await mallory.Client.GetInAsync(organization.Id, "/v1/organizations/current");
 
         Assert.Equal(HttpStatusCode.NotFound, details.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, members.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, notes.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, inside.StatusCode);
         alice.Client.Dispose();
         mallory.Client.Dispose();
     }
@@ -177,7 +177,7 @@ public sealed class OrganizationTests(ApiFactory api)
     public async Task A_malformed_organization_header_answers_400()
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/notes");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/organizations/current");
         request.Headers.Add(TenantResolution.HeaderName, "not-an-id");
 
         var response = await alice.Client.SendAsync(request, Token);
@@ -200,6 +200,76 @@ public sealed class OrganizationTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         alice.Client.Dispose();
         admin.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task The_member_list_shows_each_members_email_and_display_name()
+    {
+        var (owner, member, organization) = await OrganizationWithMemberAsync();
+        (await member.Client.PutAsJsonAsync("/v1/me/profile", new { displayName = "Bob B.", timeZone = "UTC", locale = "en", theme = "system" }, Token)).EnsureSuccessStatusCode();
+
+        var members = await owner.Client.MembersAsync(organization.Id);
+
+        var bob = Assert.Single(members, row => row.Role == OrganizationRoles.Member);
+        Assert.Equal((member.Email, "Bob B."), (bob.Email, bob.DisplayName));
+        owner.Client.Dispose();
+        member.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Claiming_joins_every_organization_that_invited_the_verified_email_without_a_token()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var bob = await TestUsers.SignInNewUserAsync(api);
+        var first = await alice.Client.CreateOrganizationAsync("First");
+        var second = await alice.Client.CreateOrganizationAsync("Second");
+        await alice.Client.InviteAsync(first.Id, bob.Email);
+        await alice.Client.InviteAsync(second.Id, bob.Email, OrganizationRoles.Admin);
+
+        var claimed = await bob.Client.PostAsync("/v1/invitations/claim", null, Token);
+        var again = await bob.Client.PostAsync("/v1/invitations/claim", null, Token);
+
+        Assert.Equal(HttpStatusCode.OK, claimed.StatusCode);
+        var joined = await claimed.Content.ReadFromJsonAsync<OrganizationResponse[]>(Token);
+        Assert.Equal([("First", OrganizationRoles.Member), ("Second", OrganizationRoles.Admin)], joined!.Select(row => (row.Name, row.Role)));
+        Assert.Empty((await again.Content.ReadFromJsonAsync<OrganizationResponse[]>(Token))!);
+        alice.Client.Dispose();
+        bob.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Claiming_takes_no_invitation_for_another_email()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var mallory = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        await alice.Client.InviteAsync(organization.Id, $"someone-{Guid.NewGuid():N}@example.com");
+
+        var claimed = await mallory.Client.PostAsync("/v1/invitations/claim", null, Token);
+
+        Assert.Empty((await claimed.Content.ReadFromJsonAsync<OrganizationResponse[]>(Token))!);
+        Assert.Single(await alice.Client.MembersAsync(organization.Id));
+        alice.Client.Dispose();
+        mallory.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task An_email_the_provider_did_not_verify_takes_no_invitation()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        var email = $"unverified-{Guid.NewGuid():N}@example.com";
+        var token = await alice.Client.InviteAsync(organization.Id, email);
+        using var unverified = api.CreateClient();
+        unverified.DefaultRequestHeaders.Authorization = new("Bearer", TestTokens.Create(
+            TestTokens.Issuer, TestTokens.Audience, new() { ["sub"] = Guid.NewGuid().ToString(), ["email"] = email, ["email_verified"] = false }));
+
+        var claimed = await unverified.PostAsync("/v1/invitations/claim", null, Token);
+        var accepted = await unverified.AcceptAsync(token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, claimed.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, accepted.StatusCode);
+        alice.Client.Dispose();
     }
 
     private async Task<(TestUser Owner, TestUser Member, OrganizationResponse Organization)> OrganizationWithMemberAsync()

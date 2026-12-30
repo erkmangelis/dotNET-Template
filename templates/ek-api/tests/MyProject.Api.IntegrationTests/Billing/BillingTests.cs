@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+#if (UseNotes)
 using System.Text.Json;
+#endif
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MyProject.Api.IntegrationTests.Billing;
@@ -11,7 +13,11 @@ public sealed class BillingTests(ApiFactory api)
     /// <summary>The default plan in tests: everything, no limits, so other tests never meet a plan.</summary>
     public const string UnlimitedPlan = "unlimited";
 
+#if (UseNotes)
     /// <summary>No features, two notes a month, two seats.</summary>
+#else
+    /// <summary>No features, two seats.</summary>
+#endif
     public const string TinyPlan = "tiny";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -23,8 +29,13 @@ public sealed class BillingTests(ApiFactory api)
 
         var plans = await anonymous.GetFromJsonAsync<PlanResponse[]>("/v1/billing/plans", Token);
 
+#if (UseNotes)
         Assert.Contains(plans!, plan => plan.Id == TinyPlan && plan.Limits[Meters.Notes] == 2);
         Assert.Contains(plans!, plan => plan.Id == UnlimitedPlan && plan.Features.Contains(PlanFeatures.NoteExport));
+#else
+        Assert.Contains(plans!, plan => plan.Id == TinyPlan && plan.Limits[Meters.Members] == 2);
+        Assert.Contains(plans!, plan => plan.Id == UnlimitedPlan && plan.Limits.Count == 0);
+#endif
     }
 
     [Fact]
@@ -39,7 +50,9 @@ public sealed class BillingTests(ApiFactory api)
         Assert.Equal("active", billing.Status);
         Assert.Null(billing.Provider);
         Assert.Equal(1, billing.Usage.Single(usage => usage.Meter == Meters.Members).Used);
+#if (UseNotes)
         Assert.Equal(0, billing.Usage.Single(usage => usage.Meter == Meters.Notes).Used);
+#endif
         alice.Client.Dispose();
     }
 
@@ -62,6 +75,7 @@ public sealed class BillingTests(ApiFactory api)
         mallory.Client.Dispose();
     }
 
+#if (UseNotes)
     [Fact]
     public async Task A_plans_monthly_note_limit_refuses_the_next_note_with_402()
     {
@@ -81,6 +95,8 @@ public sealed class BillingTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#endif
+#if (UseNotes)
     [Fact]
     public async Task Each_organization_counts_its_own_usage()
     {
@@ -100,6 +116,7 @@ public sealed class BillingTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#endif
     [Fact]
     public async Task Every_meter_that_is_not_monthly_has_its_own_count()
     {
@@ -121,10 +138,13 @@ public sealed class BillingTests(ApiFactory api)
         var billing = await alice.Client.GetFromJsonAsync<BillingResponse>($"/v1/organizations/{organization}/billing", Token);
 
         Assert.Equal(2, billing!.Usage.Single(usage => usage.Meter == Meters.Members).Used);
+#if (UseNotes)
         Assert.Equal(0, billing.Usage.Single(usage => usage.Meter == Meters.Notes).Used);
+#endif
         alice.Client.Dispose();
     }
 
+#if (UseNotes)
     [Fact]
     public async Task Requests_at_once_cannot_take_more_than_the_limit()
     {
@@ -139,6 +159,8 @@ public sealed class BillingTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#endif
+#if (UseNotes)
     [Fact]
     public async Task A_note_that_is_not_created_is_not_counted()
     {
@@ -155,6 +177,8 @@ public sealed class BillingTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#endif
+#if (UseNotes)
     [Fact]
     public async Task A_feature_outside_the_plan_answers_402()
     {
@@ -171,6 +195,7 @@ public sealed class BillingTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#endif
     [Fact]
     public async Task Open_invitations_hold_seats_so_inviting_stops_at_the_limit()
     {

@@ -38,8 +38,14 @@ Or start everything with .NET Aspire, which also opens a dashboard with logs, tr
 `dotnet run --project src/MyProject.AppHost`.
 <!--#endif -->
 
+<!--#if (UseExample) -->
 Open <http://localhost:5090> in two browser windows, join the same room and move your dot with the
-arrow keys or WASD. That page is only served in Development. Health: `/health/live` and `/health/ready`. Who is online:
+arrow keys or WASD. That page is only served in Development.
+<!--#else -->
+Open <http://localhost:5090> in two browser windows, join the same room and chat. Rooms run
+`Rooms/BlankGame.cs`, which takes no input yet: replace it with your own ([docs/rooms.md](docs/rooms.md)).
+That page is only served in Development.
+<!--#endif --> Health: `/health/live` and `/health/ready`. Who is online:
 `/presence`.
 <!--#if (UseTokenAuth) -->
 Every `hello` needs an access token from your identity provider; in Development the test page gets
@@ -52,7 +58,7 @@ Native clients can also connect over UDP on port 5091 (LiteNetLib); see docs/cli
 - [docs/protocol.md](docs/protocol.md): the messages, resuming after a drop, errors and close codes.
   Start here to write a client in a browser, Godot, Unity or anything with WebSockets.
 - [docs/clients.md](docs/clients.md): Godot and Unity clients to start from.
-- [docs/rooms.md](docs/rooms.md): how rooms run, and replacing the dots sample with your own logic.
+- [docs/rooms.md](docs/rooms.md): how rooms run, and writing your own room logic.
 - [docs/deployment.md](docs/deployment.md): settings, TLS, restarts and draining.
 - [docs/load-testing.md](docs/load-testing.md): the k6 load test and what to watch.
 - [docs/analyzers.md](docs/analyzers.md): the project's own code rules (EK0001 and on).
@@ -93,7 +99,11 @@ src/MyProject.Server/
   Presence/           who is online, for /presence
   Sessions/           handshake and resume, sessions and their reliable messages, the dispatcher
   Rooms/              room actors, the registry, the IRoomGame interface
+<!--#if (UseExample) -->
   Rooms/Dots/         the sample game: replace it with yours
+<!--#else -->
+  Rooms/BlankGame.cs  the room game to replace with yours
+<!--#endif -->
   Infrastructure/     settings, metrics, telemetry, health, security headers, graceful shutdown
   wwwroot/            the Development test page
 <!--#if (UseAspire) -->

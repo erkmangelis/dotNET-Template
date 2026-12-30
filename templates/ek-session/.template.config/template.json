@@ -138,6 +138,22 @@
       ],
       "defaultValue": "none"
     },
+    "example": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "The sample in the rooms. 'dots' is a small game (everyone steers a dot) that shows inputs, ticks and state; 'none' starts with a blank room game to replace with your own.",
+      "choices": [
+        {
+          "choice": "dots",
+          "description": "The dots sample game, its tests and the test page that plays it."
+        },
+        {
+          "choice": "none",
+          "description": "No sample: a blank room game (members only, no input) to replace with your own."
+        }
+      ],
+      "defaultValue": "dots"
+    },
     "aspire": {
       "type": "parameter",
       "datatype": "bool",
@@ -330,6 +346,29 @@
         ]
       }
     },
+    "UseExample": {
+      "type": "computed",
+      "value": "(example == \"dots\")"
+    },
+    "ExampleValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_EXAMPLE",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(example == \"none\")",
+            "value": "none"
+          },
+          {
+            "condition": "(true)",
+            "value": "dots"
+          }
+        ]
+      }
+    },
     "UseAspire": {
       "type": "computed",
       "value": "(aspire)"
@@ -358,7 +397,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.6.0"
+        "value": "1.7.0"
       }
     },
     "AppSlug": {
@@ -497,6 +536,21 @@
   "sources": [
     {
       "modifiers": [
+        {
+          "condition": "(!UseExample)",
+          "exclude": [
+            "src/MyProject.Server/Rooms/Dots/**",
+            "tests/MyProject.Server.UnitTests/DotsGameTests.cs"
+          ]
+        },
+        {
+          "condition": "(UseExample)",
+          "exclude": [
+            "src/MyProject.Server/Rooms/BlankGame.cs",
+            "tests/MyProject.Server.UnitTests/BlankGameTests.cs",
+            "tests/MyProject.Server.IntegrationTests/EchoGame.cs"
+          ]
+        },
         {
           "condition": "(!UseMessagePack)",
           "exclude": [

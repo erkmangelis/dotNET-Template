@@ -15,6 +15,7 @@ public sealed class ImpersonationTests(ApiFactory api)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+#if (UseNotes)
     [Fact]
     public async Task An_admin_works_as_the_user_and_the_audit_names_the_admin()
     {
@@ -37,6 +38,7 @@ public sealed class ImpersonationTests(ApiFactory api)
         admin.Client.Dispose();
     }
 
+#endif
     [Fact]
     public async Task A_support_session_never_touches_credentials_or_access()
     {
@@ -69,7 +71,7 @@ public sealed class ImpersonationTests(ApiFactory api)
         var expired = await StartAsync(admin, aliceId);
         using var endedClient = ClientWith(ended.AccessToken);
         using var expiredClient = ClientWith(expired.AccessToken);
-        Assert.Equal(HttpStatusCode.OK, (await endedClient.GetAsync("/v1/notes", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await endedClient.GetAsync(TestEndpoints.SignedIn, Token)).StatusCode);
 
         (await admin.Client.DeleteAsync($"/v1/admin/impersonation/{ended.SessionId}", Token)).EnsureSuccessStatusCode();
         await using (var scope = api.Services.CreateAsyncScope())
@@ -79,8 +81,8 @@ public sealed class ImpersonationTests(ApiFactory api)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)), Token);
         }
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await endedClient.GetAsync("/v1/notes", Token)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await expiredClient.GetAsync("/v1/notes", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await endedClient.GetAsync(TestEndpoints.SignedIn, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await expiredClient.GetAsync(TestEndpoints.SignedIn, Token)).StatusCode);
         var sessions = await admin.Client.GetFromJsonAsync<PagedResult<ImpersonationSessionResponse>>($"/v1/admin/impersonation?userId={aliceId}", Token);
         Assert.Contains(sessions!.Items, session => session.Id == ended.SessionId && session.EndedAt is not null);
         alice.Client.Dispose();
@@ -108,6 +110,7 @@ public sealed class ImpersonationTests(ApiFactory api)
         auditor.Client.Dispose();
     }
 
+#if (UseNotes)
     [Fact]
     public async Task An_organization_that_turned_support_access_off_refuses_the_session()
     {
@@ -128,6 +131,7 @@ public sealed class ImpersonationTests(ApiFactory api)
         admin.Client.Dispose();
     }
 
+#endif
     private static async Task<ImpersonationResponse> StartAsync(TestUser admin, string userId)
     {
         var response = await admin.Client.PostAsJsonAsync("/v1/admin/impersonation", new { userId, reason = "Ticket 42", minutes = 10 }, Token);

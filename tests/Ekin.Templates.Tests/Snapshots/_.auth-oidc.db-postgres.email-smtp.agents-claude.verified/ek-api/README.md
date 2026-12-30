@@ -49,8 +49,10 @@ dotnet user-secrets set Email:Smtp:Port 1025 --project src/Acme.Notes.Api
 dotnet user-secrets set Email:Smtp:Security None --project src/Acme.Notes.Api
 ```
 
-In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The messages themselves live in
-`src/Acme.Notes.Api/Infrastructure/Email/EmailTemplates.cs`.
+In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The account messages live in
+`src/Acme.Notes.Api/Infrastructure/Email/EmailTemplates.cs`. Every message goes through `EmailLayout`
+(header, paragraphs, a button, a table of details, a footer), which encodes every value: build your
+own feature's messages with it instead of writing HTML.
 
 ### Roles and permissions
 
@@ -71,8 +73,8 @@ POST /v1/api-keys
 ```
 
 Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes
-(`notes:read`, `notes:write`), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
-hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
+(`notes:read`, `notes:write`), and it never
+reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256 hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
 for `overlapHours` (default 0), and `DELETE /v1/api-keys/{id}` revokes it.
 The provider owns the accounts, so the API cannot see that a person was removed or blocked there:
 their keys keep working until they expire (365 days at most). Revoke a leaving person's keys
@@ -101,6 +103,9 @@ container and runs the k6 load test in `loadtest/` against it ([docs/load-testin
 and code flaws ([docs/security-scanning.md](docs/security-scanning.md)).
 
 ## Layout
+
+To add your own feature, [docs/add-a-feature.md](docs/add-a-feature.md) builds one step by step,
+with the code and why each part is written that way.
 
 ```text
 src/Acme.Notes.Api/

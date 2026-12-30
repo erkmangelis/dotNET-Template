@@ -32,7 +32,7 @@ public sealed class WebhookChecksTests
     [Fact]
     public void Unknown_event_types_are_named_in_the_error()
     {
-        var errors = WebhookEndpoints.Check("https://hooks.example.com", ["note.created", "note.exploded"], _production);
+        var errors = WebhookEndpoints.Check("https://hooks.example.com", [WebhookEndpoints.TestEventType, "note.exploded"], _production);
 
         Assert.NotNull(errors);
         Assert.Contains("note.exploded", errors["EventTypes"][0], StringComparison.Ordinal);
@@ -42,7 +42,7 @@ public sealed class WebhookChecksTests
     public void A_failure_schedules_the_next_attempt_until_the_delays_run_out()
     {
         var now = DateTimeOffset.UnixEpoch;
-        var delivery = new WebhookDelivery { EventType = "note.created", Payload = "{}", NextAttemptAt = now };
+        var delivery = new WebhookDelivery { EventType = WebhookEndpoints.TestEventType, Payload = "{}", NextAttemptAt = now };
 
         Outbox.Failed(delivery, "500", now, _schedule);
         Assert.Equal((OutboxStatus.Pending, 1, now.AddSeconds(5)), (delivery.Status, delivery.Attempts, delivery.NextAttemptAt));

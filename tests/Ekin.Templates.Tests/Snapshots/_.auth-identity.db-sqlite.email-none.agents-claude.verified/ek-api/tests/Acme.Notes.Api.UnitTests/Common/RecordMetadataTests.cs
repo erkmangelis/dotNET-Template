@@ -43,6 +43,21 @@ public sealed class RecordMetadataTests
         Assert.Equal(_now, RecordMetadata.Now(time));
     }
 
+    [Fact]
+    public async Task AsOf_sets_the_time_for_its_scope_only()
+    {
+        var time = new FixedTime(_now);
+
+        using (RecordMetadata.AsOf(_now.AddDays(-30)))
+        {
+            Assert.Equal(_now.AddDays(-30), RecordMetadata.Now(time));
+            await Task.Yield();
+            Assert.Equal(_now.AddDays(-30), RecordMetadata.Now(time));
+        }
+
+        Assert.Equal(_now, RecordMetadata.Now(time));
+    }
+
     private sealed class Record : IRecordMetadata
     {
         public DateTimeOffset CreatedAt { get; set; }

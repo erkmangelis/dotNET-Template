@@ -24,11 +24,11 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.TryAddSingleton<ICurrentActor, HttpCurrentActor>();
 #endif
 #if (UseAppEvents && UseRag && UseSearch)
-// Jobs that change notes publish the change; here only search and retrieval listen (see Common/AppEvents.cs).
+// Jobs that change data publish the change; here only search and retrieval listen (see Common/AppEvents.cs).
 #elif (UseAppEvents && UseRag)
-// Jobs that change notes publish the change; here only retrieval listens (see Common/AppEvents.cs).
+// Jobs that change data publish the change; here only retrieval listens (see Common/AppEvents.cs).
 #elif (UseAppEvents)
-// Jobs that change notes publish the change; here only search listens (see Common/AppEvents.cs).
+// Jobs that change data publish the change; here only search listens (see Common/AppEvents.cs).
 #endif
 #if (UseAppEvents)
 builder.Services.AddScoped<AppEvents>();
@@ -39,7 +39,9 @@ builder.Services.AddSearchIndexing();
 #if (UseRag)
 builder.Services.AddRetrievalIndexing();
 #endif
+#if (UseNotes)
 builder.Services.AddNotes();
+#endif
 #if (UseMedia)
 // Conversions run here, so this image has ffmpeg (see the Dockerfile's worker stage).
 builder.AddStorage();

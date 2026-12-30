@@ -48,7 +48,7 @@ resolved from a scope of its own for each run, so it can take the database conte
 service in its constructor.
 
 Change a schedule without a deploy through settings, for example
-`Jobs__Schedules__purge-deleted-notes="0 4 * * *"`. Five fields: minute, hour, day of month, month,
+`Jobs__Schedules__purge-deleted-notes="0 4 * * *"`.
 day of week.
 
 ### Running a job's effect once

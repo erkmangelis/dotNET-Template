@@ -2,7 +2,7 @@
   "specVersion": 1,
   "template": "Ekin.Templates.Api",
   "package": "Ekin.Templates",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "name": "Acme.Notes",
   "options": {
     "architecture": "modular",
@@ -30,6 +30,7 @@
     "monitoring": false,
     "worker": false,
     "media": true,
+    "example": "notes",
     "aspire": false,
     "helm": false,
     "iac": "none",

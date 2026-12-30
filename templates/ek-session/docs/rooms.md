@@ -2,7 +2,12 @@
 
 A room is a group of sessions that see the same thing: players in a match, people on a whiteboard,
 a quiz round, a floor of a virtual office. Each room runs on its own, and what happens in it is an
+<!--#if (UseExample) -->
 `IRoomGame`. The sample game, dots, moves a dot per member around a 100 by 100 field.
+<!--#else -->
+`IRoomGame`. The project starts with `BlankGame`, which lets members in and takes no input: write
+your own game and make `BlankGameFactory` (or your own factory) create it.
+<!--#endif -->
 
 ## How a room runs
 
@@ -23,8 +28,8 @@ Rooms are made on the first join and closed after `Rooms:IdleSeconds` (60) with 
 
 ## Who may open and join a room
 
-Out of the box any client may open a room by joining a name nobody uses yet, which is what the dots
-sample wants. Most real servers do not: a quiz game, a meeting or a match is made on purpose, and
+Out of the box any client may open a room by joining a name nobody uses yet, which suits a sample
+or an open lobby. Most real servers do not: a quiz game, a meeting or a match is made on purpose, and
 its name (a PIN, an invite code) is how people get in. Left open, a stranger can try to fill
 `Rooms:MaxRooms` with rooms of their own so that every real room after that answers `server-full`.
 `Rooms:MaxOpenedPerAddress` (10 by default) limits that: rooms opened from one address and still
@@ -62,7 +67,7 @@ shown on a projector): `chat` is then refused with `chat-off`, and no history is
 | `Tick(elapsed)` | Advances the state; returns state to send, or null when nothing changed. |
 | `Snapshot()` | The whole state, sent in `joined`. |
 
-Keep a game free of I/O, awaits, locks and the clock, as `DotsGame` is: it gets the elapsed time as
+Keep a game free of I/O, awaits, locks and the clock: it gets the elapsed time as
 an argument, so a unit test can play a whole match in a few lines. The step by step recipe is
 `.ai/workflows/add-room-game.md`.
 
@@ -77,7 +82,7 @@ Some shapes this core fits:
 
 ## Picking a game per room
 
-`IRoomGameFactory.Create(room)` makes the game for a new room. The sample always makes a dots game;
+`IRoomGameFactory.Create(room)` makes the game for a new room. The starting factory always makes one game;
 a server with several kinds of room can pick by name, for example `quiz-…` rooms get a quiz.
 
 ## Limits

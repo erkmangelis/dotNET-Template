@@ -21,7 +21,7 @@ public sealed class ExternalSignInTests(ApiFactory api)
         var tokens = await SignInAsync(client, GoogleToken(NewSubject(), NewEmail(), emailVerified));
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
-        var notes = await client.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var notes = await client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, notes.StatusCode);
     }
 
@@ -106,7 +106,7 @@ public sealed class ExternalSignInTests(ApiFactory api)
 
         Assert.Equal(HttpStatusCode.NoContent, linked.StatusCode);
         using var client = await SignedInClientAsync(token);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken)).StatusCode);
         user.Client.Dispose();
     }
 

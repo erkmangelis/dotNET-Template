@@ -59,7 +59,9 @@ fits the task instead of improvising:
 - Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
   timer. See `docs/background-work.md`.
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
-  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. Seed data and imports that
+  need past times save inside `RecordMetadata.AsOf(time)` instead. Mark a property that must not be
+  kept in the history or exports (a secret's hash, a token) `[NotAudited]`. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
 - Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
@@ -92,10 +94,12 @@ fits the task instead of improvising:
   Every sign-in goes through `AppSignInManager` and every credential change through `AppUserManager`,
   which keep sessions and the security log right: never sign in or write credentials around them.
   Log security events through `SecurityLog`, never with a user's email. See `docs/account-security.md`.
+- Who may make an account is `SignUp:Mode` (`SignUpPolicy`), for registration and a first external
+  sign-in alike; admins add people with `POST /v1/admin/users`. Never create accounts around them.
 - Guard admin endpoints with `.RequirePermission(Permissions.X)`, never with role names. Roles map
   to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.
 - Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`,
-  see `AddNotes`) with a scope from `ApiKeyScopes`. Everything else stays user-only, so keys never
+  see `AddNotes`) with a scope from `ApiKeyScopes`.
   manage keys or reach admin endpoints. Shared data guarded by a permission takes keys only with
   `AddUserOrKeyPolicy(name, scope, permission)`, which a key passes only when its owner holds the
   permission. Never write "the user has the permission, or the key has the scope": anyone can make a key.

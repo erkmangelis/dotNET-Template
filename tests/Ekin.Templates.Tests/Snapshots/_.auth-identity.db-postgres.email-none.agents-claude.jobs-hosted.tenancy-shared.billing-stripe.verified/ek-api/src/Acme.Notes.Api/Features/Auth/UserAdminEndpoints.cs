@@ -1,12 +1,25 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Acme.Notes.Api.Features.Auth;
 
 public sealed record AdminUserResponse(string Id, string? Email, bool EmailConfirmed, bool LockedOut, IReadOnlyList<string> Roles);
+
+public sealed record AddUserRequest
+{
+    [Required]
+    [EmailAddress]
+    [StringLength(256)]
+    public string Email { get; init; } = string.Empty;
+
+    [MaxLength(10)]
+    public string[] Roles { get; init; } = [];
+}
 
 public sealed record SetRolesRequest
 {
@@ -28,6 +41,9 @@ internal static class UserAdminEndpoints
         users.MapPut("/{id}/roles", SetRolesAsync)
             .RequirePermission(Permissions.UsersManageRoles)
             .WithSummary("Replace a user's roles");
+        users.MapPost("/", AddAsync)
+            .RequirePermission(Permissions.UsersCreate)
+            .WithSummary("Add a person by email; they get a code to choose their password");
 
         return users;
     }
@@ -64,6 +80,54 @@ internal static class UserAdminEndpoints
             .ToList();
 
         return TypedResults.Ok(new PagedResult<AdminUserResponse>(items, page, pageSize, total));
+    }
+
+    /// <summary>
+    /// Makes an account for <see cref="AddUserRequest.Email"/>, whatever <c>SignUp:Mode</c> says, and
+    /// emails a password reset code: the person chooses a password with <c>POST /v1/auth/resetPassword</c>.
+    /// The email counts as confirmed, because only someone who reads that mailbox can use the code.
+    /// </summary>
+    private static async Task<Results<Created<AdminUserResponse>, ValidationProblem, ProblemHttpResult>> AddAsync(
+        AddUserRequest request,
+        UserManager<AppUser> users,
+        IEmailSender<AppUser> email,
+        HttpContext http,
+        CancellationToken cancellationToken)
+    {
+        var unknown = request.Roles.Except(Roles.All, StringComparer.Ordinal).ToArray();
+        if (unknown.Length > 0)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                [nameof(AddUserRequest.Roles)] = [$"Unknown roles: {string.Join(", ", unknown)}. Known roles: {string.Join(", ", Roles.All)}."],
+            });
+        }
+
+        var address = request.Email.Trim();
+        if (await users.FindByEmailAsync(address) is not null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Account exists", detail: "There is already an account with this email.");
+        }
+
+        var user = new AppUser { UserName = address, Email = address, EmailConfirmed = true };
+        var created = await users.CreateAsync(user);
+        if (!created.Succeeded)
+        {
+            return TypedResults.ValidationProblem(created.Errors.GroupBy(error => error.Code).ToDictionary(group => group.Key, group => group.Select(error => error.Description).ToArray()));
+        }
+
+        var roles = request.Roles.Distinct(StringComparer.Ordinal).ToArray();
+        if (roles.Length > 0)
+        {
+            await users.AddToRolesAsync(user, roles);
+        }
+
+        // Encoded the way Identity's resetPassword endpoint reads it, as its forgotPassword does.
+        var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await users.GeneratePasswordResetTokenAsync(user)));
+        await email.SendPasswordResetCodeAsync(user, address, code);
+        return TypedResults.Created(
+            ApiVersions.PathFor(http, $"admin/users/{user.Id}"),
+            new AdminUserResponse(user.Id, user.Email, user.EmailConfirmed, LockedOut: false, [.. roles.Order(StringComparer.Ordinal)]));
     }
 
     private static async Task<Results<Ok<AdminUserResponse>, NotFound, ValidationProblem, ProblemHttpResult>> SetRolesAsync(

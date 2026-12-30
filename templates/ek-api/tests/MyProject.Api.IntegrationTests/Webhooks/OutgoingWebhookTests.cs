@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+#if (UseNotes)
 using System.Text.Json;
+#endif
 
 namespace MyProject.Api.IntegrationTests.Webhooks;
 
@@ -27,6 +29,7 @@ public sealed class OutgoingWebhookTests(ApiFactory api) : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
+#if (UseNotes)
     [Fact]
     public async Task A_subscriber_gets_a_signed_delivery_when_a_note_is_created()
     {
@@ -53,6 +56,7 @@ public sealed class OutgoingWebhookTests(ApiFactory api) : IAsyncLifetime
         Assert.Equal(AppEventTypes.NoteCreated, Body(delivery).GetProperty("type").GetString());
     }
 
+#endif
     [Fact]
     public async Task A_failed_delivery_is_retried_with_the_same_webhook_id_and_logged()
     {
@@ -103,7 +107,7 @@ public sealed class OutgoingWebhookTests(ApiFactory api) : IAsyncLifetime
     {
         using var response = await _admin.PostAsJsonAsync(
             "/v1/webhooks/subscriptions",
-            new { url, eventTypes = new[] { AppEventTypes.NoteCreated } },
+            new { url, eventTypes = new[] { WebhookEndpoints.TestEventType } },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -158,6 +162,8 @@ public sealed class OutgoingWebhookTests(ApiFactory api) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<WebhookSecretResponse>(TestContext.Current.CancellationToken))!;
     }
+#if (UseNotes)
 
     private static JsonElement Body(ReceivedWebhook webhook) => JsonSerializer.Deserialize<JsonElement>(webhook.Body);
+#endif
 }

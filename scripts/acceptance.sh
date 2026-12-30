@@ -27,11 +27,11 @@
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
 #       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
-#       --helm false|true --iac none|hetzner --media false|true --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
+#       --helm false|true --iac none|hetzner --media false|true --example notes|none --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Ekin.Templates.*.nupkg]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false EXAMPLE=notes AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -62,6 +62,7 @@ while [[ $# -gt 0 ]]; do
     --helm) HELM="$2"; shift 2 ;;
     --iac) IAC="$2"; shift 2 ;;
     --media) MEDIA="$2"; shift 2 ;;
+    --example) EXAMPLE="$2"; shift 2 ;;
     --agents) AGENTS="$2"; shift 2 ;;
     --package) PACKAGE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --compose) COMPOSE=true; shift ;;
@@ -77,7 +78,7 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --media $MEDIA --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --media $MEDIA --example $EXAMPLE --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Retrieval needs models, so --rag true means Ollama when --ai is none.
 if [[ "$RAG" == true && "$AI" == none ]]; then AI=ollama; fi
@@ -147,9 +148,9 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "media $MEDIA" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "media $MEDIA" "example $EXAMPLE" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
-    if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact)$ ]] || fail "the old template has no --${pair%% *}"; fi
+    if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact|notes)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
   # shellcheck disable=SC2086
   dotnet new ek-api -n "$NAME" -o "$OUT" $OLD_OPTIONS --debug:custom-hive "$HIVE"
@@ -170,7 +171,7 @@ if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ; then fail "conflict markers left in
 
 step "No template markers or placeholders are left"
 if grep -rnE '^\s*(//)?#(if|else|elif|elseif|endif)\b|<!--#(if|else|endif)|MyProject|myproject|EK_[A-Z_]+|ek-app-slug' \
-    --exclude-dir=.git . ; then
+    --exclude-dir=.git --exclude-dir=bin --exclude-dir=obj . ; then
   fail "template markers or placeholders left in the output"
 fi
 
@@ -182,16 +183,18 @@ if [[ "$EFFECTIVE_DB" == none ]]; then
   leftover 'Npgsql|EntityFramework|ConnectionStrings(:|__)Default|GetConnectionString\("Default|postgres|Testcontainers\.PostgreSql|migration' "database files or settings left with --db none" ':!docs/load-testing.md'
   [[ ! -e src/$NAME.Api/Data && ! -e .config && ! -e docs/database.md && ! -e scripts/backup.sh ]] || fail "database folders left with --db none"
 fi
+# database.md names every provider on purpose: its "Code that depends on the database" section is
+# the list to check before switching to another one.
 if [[ "$EFFECTIVE_DB" != postgres ]]; then
   # The SSO guide's Keycloak runs on its own PostgreSQL, and load-testing.md names the database its
   # measured number was taken with, whatever the API uses.
-  leftover 'Npgsql|PostgreSql|POSTGRES_|pg_dump|xmin' "PostgreSQL code or settings left with --db $EFFECTIVE_DB" ':!docs/enterprise-sso.md' ':!docs/load-testing.md'
+  leftover 'Npgsql|PostgreSql|POSTGRES_|pg_dump|xmin' "PostgreSQL code or settings left with --db $EFFECTIVE_DB" ':!docs/enterprise-sso.md' ':!docs/load-testing.md' ':!docs/database.md'
 fi
 if [[ "$EFFECTIVE_DB" != sqlserver ]]; then
-  leftover 'SqlServer|SqlClient|MsSql|MSSQL_|sqlcmd' "SQL Server code or settings left with --db $EFFECTIVE_DB"
+  leftover 'SqlServer|SqlClient|MsSql|MSSQL_|sqlcmd' "SQL Server code or settings left with --db $EFFECTIVE_DB" ':!docs/database.md'
 fi
 if [[ "$EFFECTIVE_DB" != sqlite ]]; then
-  leftover 'Sqlite|app-data' "SQLite code or settings left with --db $EFFECTIVE_DB"
+  leftover 'Sqlite|app-data' "SQLite code or settings left with --db $EFFECTIVE_DB" ':!docs/database.md'
 fi
 if [[ "$AUTH" == none ]]; then
   # The follow-up saga uses Wolverine's [SagaIdentityFrom], which has nothing to do with sign-in.
@@ -202,6 +205,12 @@ if [[ "$AUTH" == none ]]; then
 fi
 if [[ "$ACCOUNTS" == false ]]; then
   leftover 'AppUser|AspNetCore\.Identity|Passkey|BearerToken' "local account code left with --auth $AUTH"
+fi
+if [[ "$EXAMPLE" == none ]]; then
+  # The project is called Acme.Notes here, so look for the sample's types and routes, not the word.
+  # docs/add-a-feature.md builds the sample's notes as its worked example, on purpose.
+  leftover 'NoteService|NoteResponse|INotesDbContext|/v1/notes|notes:read|NoteImport' "sample notes code left with --example none" ':!docs/add-a-feature.md'
+  [[ ! -e src/$NAME.Api/Features/Notes ]] || fail "notes folder left with --example none"
 fi
 if [[ "$AUTH" != external ]]; then
   leftover 'ExternalAuth|GOOGLE_CLIENT_ID' "external sign-in code or settings left with --auth $AUTH"
@@ -450,6 +459,25 @@ fi
 grep -q "error EK0001" <<<"$violation" || { echo "$violation"; fail "the build failed, but not on EK0001"; }
 rm "src/$NAME.Api/ClockViolation.cs"
 
+if [[ "$EXAMPLE" == none && "$ARCHITECTURE" == compact ]]; then
+  step "The code in docs/add-a-feature.md builds, and its tests pass"
+  # In a copy, so the steps below still see the project as generated.
+  rm -rf "$WORK/guide" && cp -r . "$WORK/guide"
+  guide_ok=true
+  cd "$WORK/guide"
+  python3 "$REPO/scripts/feature-guide.py" . "$NAME" || guide_ok=false
+  if [[ "$guide_ok" == true && "$DB" != none ]]; then
+    { dotnet build "src/$NAME.Api" --no-restore -c Release --nologo -v q \
+      && dotnet tool restore \
+      && dotnet ef migrations add AddNotes --project "src/$NAME.Api" --context AppDbContext --output-dir Data/Migrations --configuration Release; } || guide_ok=false
+  fi
+  [[ "$guide_ok" == true ]] && { dotnet build --no-restore -c Release -warnaserror --nologo || guide_ok=false; }
+  [[ "$guide_ok" == true ]] && { dotnet format --verify-no-changes --no-restore --exclude "src/$NAME.Api/Data/Migrations" || guide_ok=false; }
+  [[ "$guide_ok" == true ]] && { dotnet test --no-build -c Release --project "tests/$NAME.Api.IntegrationTests" -- --filter-class '*Guide*' || guide_ok=false; }
+  cd "$OUT"
+  [[ "$guide_ok" == true ]] || fail "the code in docs/add-a-feature.md does not build or its tests fail"
+fi
+
 if [[ "$ARCHITECTURE" != compact ]]; then
   step "A dependency pointing the wrong way fails the architecture tests"
   # The innermost project starts using ASP.NET Core, which only the host may use.
@@ -527,7 +555,7 @@ if [[ "$COMPOSE" == true ]]; then
       || { docker compose logs api; fail "no confirmation email reached Mailpit"; }
   fi
 
-  if [[ "$JOBS" != none && "$AUTH" == none ]]; then
+  if [[ "$JOBS" != none && "$AUTH" == none && "$EXAMPLE" == notes ]]; then
     step "A background job imports notes"
     title="Acceptance import $(openssl rand -hex 8)"
     status="$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
@@ -636,7 +664,7 @@ if [[ "$COMPOSE" == true ]]; then
     || { docker compose logs api | tail -50; fail "ZAP reported findings"; }
 
   step "k6 load test against the container"
-  docker run --rm -i --network host -e VUS=10 -e DURATION=15s grafana/k6:2.4.0 run --quiet - < loadtest/notes.js \
+  docker run --rm -i --network host -e VUS=10 -e DURATION=15s grafana/k6:2.4.0 run --quiet - < "$(ls loadtest/*.js)" \
     || { docker compose logs api; fail "the load test missed its thresholds"; }
 
   if [[ "$MONITORING" == true ]]; then
@@ -644,7 +672,8 @@ if [[ "$COMPOSE" == true ]]; then
     grafana() { curl -fsS -u admin:admin "http://localhost:3000/api/datasources/proxy/uid/$1" "${@:2}"; }
     # Health checks are not traced, and with sign-in k6 calls only those, so make a few traced
     # requests of our own (an anonymous call to a protected endpoint answers 401, and is traced).
-    for _ in $(seq 1 20); do curl -s -o /dev/null http://localhost:8080/v1/notes || true; done
+    traced=/v1/notes; [[ "$EXAMPLE" == none ]] && traced=/v1/me
+    for _ in $(seq 1 20); do curl -s -o /dev/null "http://localhost:8080$traced" || true; done
     metrics=false; traces=false; logs=false
     for _ in $(seq 1 30); do
       [[ "$(grafana prometheus/api/v1/query --get --data-urlencode 'query=sum(http_server_request_duration_seconds_count{job="api"})' || true)" == *'"value"'* ]] && metrics=true

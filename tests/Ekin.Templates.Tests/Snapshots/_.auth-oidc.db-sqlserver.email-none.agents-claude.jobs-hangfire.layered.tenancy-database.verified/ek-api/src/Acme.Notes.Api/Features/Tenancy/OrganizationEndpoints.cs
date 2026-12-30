@@ -73,7 +73,13 @@ public sealed record AcceptInvitationRequest
 /// <param name="DeletionScheduledFor">When it is erased, unless an owner cancels the deletion first; null when none is pending.</param>
 public sealed record OrganizationResponse(Guid Id, string Name, string Role, bool Personal, DateTimeOffset CreatedAt, bool Suspended, DateTimeOffset? DeletionScheduledFor);
 
-public sealed record MemberResponse(string UserId, string Role, DateTimeOffset JoinedAt);
+/// <summary>A member of an organization.</summary>
+/// <param name="UserId">The account's id.</param>
+/// <param name="Role">One of owner, admin and member.</param>
+/// <param name="JoinedAt">When they joined.</param>
+/// <param name="Email">The account's email, where the app knows it.</param>
+/// <param name="DisplayName">The name in their profile, if they set one.</param>
+public sealed record MemberResponse(string UserId, string Role, DateTimeOffset JoinedAt, string? Email = null, string? DisplayName = null);
 
 public sealed record InvitationResponse(Guid Id, string Email, string Role, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
 
@@ -83,6 +89,12 @@ public sealed record CreatedInvitationResponse(string Token, InvitationResponse 
 /// <param name="Language">The language of responses to requests that send no Accept-Language; null for the app's default.</param>
 /// <param name="TimeZone">The organization's IANA time zone; null for UTC.</param>
 public sealed record OrganizationSettingsResponse(string? Language, string? TimeZone);
+
+/// <summary>
+/// The organization a request works in: the one named in <c>X-Organization-Id</c>, or the caller's
+/// personal one, which the first such request makes.
+/// </summary>
+public sealed record CurrentOrganizationResponse(Guid Id, string Role, string? Language, string? TimeZone);
 
 /// <summary>Any organization, for platform admins: who owns it and how big it is.</summary>
 public sealed record OrganizationSummary(Guid Id, string Name, bool Personal, int Members, DateTimeOffset CreatedAt, bool Suspended, DateTimeOffset? DeletionScheduledFor);
@@ -107,6 +119,8 @@ internal static class OrganizationEndpoints
         var organizations = routes.MapGroup("/organizations").WithTags("Organizations").RequireAuthorization();
 
         organizations.MapGet("/", ListAsync).WithName("ListOrganizations").WithSummary("List the organizations you belong to");
+        organizations.MapGet("/current", Current).RequireOrganization()
+            .WithName("GetCurrentOrganization").WithSummary("The organization this request works in, and your role in it");
         organizations.MapPost("/", CreateAsync).WithName("CreateOrganization").WithSummary("Create an organization; you become its owner");
         organizations.MapGet("/{id:guid}", GetAsync).WithName("GetOrganization").WithSummary("Get an organization you belong to");
         organizations.MapPut("/{id:guid}", RenameAsync).WithName("RenameOrganization").WithSummary("Rename an organization (owners and admins)");
@@ -122,6 +136,7 @@ internal static class OrganizationEndpoints
 
         var invitations = routes.MapGroup("/invitations").WithTags("Organizations").RequireAuthorization();
         invitations.MapPost("/accept", AcceptAsync).WithName("AcceptInvitation").WithSummary("Join an organization with an invitation sent to your email");
+        invitations.MapPost("/claim", ClaimAsync).WithName("ClaimInvitations").WithSummary("Join every organization that invited your verified email");
 
         return organizations;
     }
@@ -183,6 +198,12 @@ internal static class OrganizationEndpoints
 
         return TypedResults.Created(ApiVersions.PathFor(http, $"organizations/{organization.Id}"), Response(organization, OrganizationRoles.Owner, userId));
     }
+
+    // Read from the request's tenant context, not the database: with a database per organization the
+    // scope already talks to the organization's own database, where the organizations table is not.
+    private static Ok<CurrentOrganizationResponse> Current(ITenantContext tenant) =>
+        TypedResults.Ok(new CurrentOrganizationResponse(
+            tenant.OrganizationId!.Value, tenant.Role!, tenant.Settings.Language, tenant.Settings.TimeZone));
 
     private static async Task<Results<Ok<OrganizationResponse>, NotFound>> GetAsync(
         Guid id,
@@ -304,13 +325,7 @@ internal static class OrganizationEndpoints
             return TypedResults.NotFound();
         }
 
-        var members = await db.Memberships.AsNoTracking()
-            .Where(membership => membership.OrganizationId == id)
-            .OrderBy(membership => membership.JoinedAt).ThenBy(membership => membership.UserId)
-            .Select(membership => new MemberResponse(membership.UserId, membership.Role, membership.JoinedAt))
-            .ToArrayAsync(cancellationToken);
-
-        return TypedResults.Ok(members);
+        return TypedResults.Ok(await OrganizationDirectory.MembersAsync(db, id, cancellationToken));
     }
 
     private static async Task<Results<Ok<MemberResponse>, NotFound, ProblemHttpResult>> ChangeRoleAsync(
@@ -517,7 +532,7 @@ internal static class OrganizationEndpoints
         }
 
         // The token alone is not enough: it must reach the account it was sent to.
-        var email = user.FindFirstValue(ClaimTypes.Email) ?? user.FindFirstValue("email");
+        var email = await VerifiedEmailAsync(user, db, cancellationToken);
         if (email is null || !string.Equals(email.ToUpperInvariant(), invitation.NormalizedEmail, StringComparison.Ordinal))
         {
             return TypedResults.Problem(
@@ -546,6 +561,80 @@ internal static class OrganizationEndpoints
 
         var organization = await db.Organizations.AsNoTracking().SingleAsync(organization => organization.Id == invitation.OrganizationId, cancellationToken);
         return TypedResults.Ok(Response(organization, invitation.Role, userId));
+    }
+
+    /// <summary>
+    /// Joins every organization with a pending invitation to the caller's verified email, with no
+    /// token: a frontend calls it after sign-in, so people an organization added by email are in it
+    /// on their first visit. An invitation past the plan's seats stays pending.
+    /// </summary>
+    private static async Task<Results<Ok<OrganizationResponse[]>, ProblemHttpResult>> ClaimAsync(
+        ClaimsPrincipal user,
+        AppDbContext db,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        if (await VerifiedEmailAsync(user, db, cancellationToken) is not { } email)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Email not verified",
+                detail: "Invitations go to an email address. Verify yours first.");
+        }
+
+        var userId = user.GetUserId();
+        var now = time.GetUtcNow();
+        var normalized = email.ToUpperInvariant();
+        var invitations = await db.Invitations
+            .Where(invitation => invitation.NormalizedEmail == normalized && invitation.AcceptedAt == null && invitation.ExpiresAt > now)
+            .OrderBy(invitation => invitation.CreatedAt)
+            .ToListAsync(cancellationToken);
+        var joined = new List<(Guid OrganizationId, string Role)>();
+        foreach (var invitation in invitations)
+        {
+            if (joined.Any(row => row.OrganizationId == invitation.OrganizationId)
+                || await db.Memberships.AnyAsync(membership => membership.OrganizationId == invitation.OrganizationId && membership.UserId == userId, cancellationToken))
+            {
+                continue;
+            }
+
+            invitation.AcceptedAt = now;
+            invitation.AcceptedBy = userId;
+            db.Memberships.Add(new Membership { OrganizationId = invitation.OrganizationId, UserId = userId, Role = invitation.Role, JoinedAt = now });
+            joined.Add((invitation.OrganizationId, invitation.Role));
+        }
+
+        if (joined.Count > 0)
+        {
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception))
+            {
+                // Another request claimed the same invitations at the same time; it did the work.
+                return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Already a member", detail: "You are already a member of this organization.");
+            }
+        }
+
+        var ids = joined.Select(row => row.OrganizationId).ToList();
+        var organizations = await db.Organizations.AsNoTracking().Where(organization => ids.Contains(organization.Id)).ToListAsync(cancellationToken);
+        return TypedResults.Ok(organizations
+            .OrderBy(organization => organization.Name, StringComparer.Ordinal)
+            .Select(organization => Response(organization, joined.First(row => row.OrganizationId == organization.Id).Role, userId))
+            .ToArray());
+    }
+
+    /// <summary>
+    /// The caller's email, if the provider says it checked it (<c>email_verified</c>).
+    /// An invitation goes to an email, so only a verified one may take it.
+    /// </summary>
+    private static Task<string?> VerifiedEmailAsync(ClaimsPrincipal user, AppDbContext db, CancellationToken cancellationToken)
+    {
+        _ = (db, cancellationToken); // The same signature as with Identity, which reads the account.
+        var email = user.FindFirstValue(ClaimTypes.Email) ?? user.FindFirstValue("email");
+        var verified = user.FindFirstValue("email_verified");
+        return Task.FromResult(email is not null && string.Equals(verified, "true", StringComparison.OrdinalIgnoreCase) ? email : null);
     }
 
     private static async Task<Ok<PagedResult<OrganizationSummary>>> ListAllAsync(

@@ -8,8 +8,12 @@ public sealed class CapturedEmails : IEmailSender<AppUser>
 {
     private readonly ConcurrentDictionary<string, string> _confirmationLinks = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly ConcurrentDictionary<string, string> _resetCodes = new(StringComparer.OrdinalIgnoreCase);
+
     internal string ConfirmationLinkFor(string email) =>
         new Uri(System.Net.WebUtility.HtmlDecode(_confirmationLinks[email])).PathAndQuery;
+
+    internal string ResetCodeFor(string email) => _resetCodes[email];
 
     Task IEmailSender<AppUser>.SendConfirmationLinkAsync(AppUser user, string email, string confirmationLink)
     {
@@ -19,5 +23,9 @@ public sealed class CapturedEmails : IEmailSender<AppUser>
 
     Task IEmailSender<AppUser>.SendPasswordResetLinkAsync(AppUser user, string email, string resetLink) => Task.CompletedTask;
 
-    Task IEmailSender<AppUser>.SendPasswordResetCodeAsync(AppUser user, string email, string resetCode) => Task.CompletedTask;
+    Task IEmailSender<AppUser>.SendPasswordResetCodeAsync(AppUser user, string email, string resetCode)
+    {
+        _resetCodes[email] = resetCode;
+        return Task.CompletedTask;
+    }
 }

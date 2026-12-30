@@ -2,6 +2,13 @@
 
 namespace Acme.Notes.Api.IntegrationTests;
 
+/// <summary>Endpoints that tests about signing in call, whatever the features are.</summary>
+internal static class TestEndpoints
+{
+    /// <summary>A read that needs a signed-in user and works in their organization.</summary>
+    public const string SignedIn = "/v1/notes";
+}
+
 internal sealed record TestUser(string Id, string AccessToken, HttpClient Client);
 
 internal static class TestUsers

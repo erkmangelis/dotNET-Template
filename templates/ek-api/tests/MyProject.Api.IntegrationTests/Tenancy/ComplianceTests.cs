@@ -24,9 +24,11 @@ public sealed class ComplianceTests(ApiFactory api)
         var carol = await TestUsers.SignInNewUserAsync(api);
         var organization = await alice.Client.CreateOrganizationAsync();
         (await bob.Client.AcceptAsync(await alice.Client.InviteAsync(organization.Id, bob.Email, OrganizationRoles.Admin))).EnsureSuccessStatusCode();
+#if (UseNotes)
         var note = (await (await alice.Client.PostInAsync(organization.Id, "/v1/notes", new { title = "Exported" })).Content.ReadFromJsonAsync<NoteResponse>(Token))!;
         var other = await alice.Client.CreateOrganizationAsync();
         (await alice.Client.PostInAsync(other.Id, "/v1/notes", new { title = "Not in this export" })).EnsureSuccessStatusCode();
+#endif
 
         var exported = await alice.Client.GetAsync($"/v1/organizations/{organization.Id}/export", Token);
         var asAdmin = await bob.Client.GetAsync($"/v1/organizations/{organization.Id}/export", Token);
@@ -38,11 +40,13 @@ public sealed class ComplianceTests(ApiFactory api)
         using var details = await JsonAsync(archive, "organization.json");
         Assert.Equal(organization.Id, details.RootElement.GetProperty("id").GetGuid());
         Assert.Equal(2, details.RootElement.GetProperty("members").GetArrayLength());
+#if (UseNotes)
         using var notes = await JsonAsync(archive, "data/Note.json");
         var exportedNote = Assert.Single(notes.RootElement.EnumerateArray());
         Assert.Equal("Exported", exportedNote.GetProperty("title").GetString());
         using var audit = await JsonAsync(archive, "audit.json");
         Assert.Contains(audit.RootElement.EnumerateArray(), entry => entry.GetProperty("entityId").GetString() == note.Id.ToString());
+#endif
         Assert.Equal(HttpStatusCode.Forbidden, asAdmin.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, asOutsider.StatusCode);
         alice.Client.Dispose();
@@ -74,18 +78,26 @@ public sealed class ComplianceTests(ApiFactory api)
 
         var deleted = await alice.Client.DeleteAsync($"/v1/organizations/{organization.Id}", Token);
         var scheduled = (await deleted.Content.ReadFromJsonAsync<DeletionResponse>(Token))!;
+#if (UseNotes)
         var whilePending = await alice.Client.GetInAsync(organization.Id, "/v1/notes");
+#endif
         await RunDueDeletionsAsync();
         var beforeDue = await alice.Client.GetAsync($"/v1/organizations/{organization.Id}", Token);
         var cancelled = await alice.Client.DeleteAsync($"/v1/organizations/{organization.Id}/deletion", Token);
+#if (UseNotes)
         var afterCancel = await alice.Client.GetInAsync(organization.Id, "/v1/notes");
+#endif
 
         Assert.Equal(HttpStatusCode.Accepted, deleted.StatusCode);
         Assert.True(scheduled.ScheduledFor > DateTimeOffset.UtcNow.AddDays(29));
+#if (UseNotes)
         Assert.Equal(HttpStatusCode.Conflict, whilePending.StatusCode);
+#endif
         Assert.Equal(HttpStatusCode.OK, beforeDue.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+#if (UseNotes)
         Assert.Equal(HttpStatusCode.OK, afterCancel.StatusCode);
+#endif
         alice.Client.Dispose();
     }
 
@@ -94,8 +106,10 @@ public sealed class ComplianceTests(ApiFactory api)
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
         var organization = await alice.Client.CreateOrganizationAsync();
+#if (UseNotes)
         var note = (await (await alice.Client.PostInAsync(organization.Id, "/v1/notes", new { title = "Erased" })).Content.ReadFromJsonAsync<NoteResponse>(Token))!;
         (await alice.Client.SendInAsync(organization.Id, HttpMethod.Delete, $"/v1/notes/{note.Id}")).EnsureSuccessStatusCode();
+#endif
         (await alice.Client.DeleteAsync($"/v1/organizations/{organization.Id}", Token)).EnsureSuccessStatusCode();
 
         await MakeDueAsync(organization.Id);
@@ -104,7 +118,9 @@ public sealed class ComplianceTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.NotFound, (await alice.Client.GetAsync($"/v1/organizations/{organization.Id}", Token)).StatusCode);
         await using var scope = api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+#if (UseNotes)
         Assert.False(await db.Notes.IgnoreQueryFilters().AnyAsync(row => row.Id == note.Id, Token));
+#endif
         var history = await db.AuditEntries.Where(entry => entry.OrganizationId == organization.Id).ToListAsync(Token);
         var tombstone = Assert.Single(history);
         Assert.Equal(("Organization", AuditAction.Deleted, "{}"), (tombstone.EntityType, tombstone.Action, tombstone.Changes));
@@ -135,8 +151,10 @@ public sealed class ComplianceTests(ApiFactory api)
         var bob = await TestUsers.SignInNewUserAsync(api);
         var organization = await alice.Client.CreateOrganizationAsync();
         (await bob.Client.AcceptAsync(await alice.Client.InviteAsync(organization.Id, bob.Email))).EnsureSuccessStatusCode();
+#if (UseNotes)
         (await alice.Client.PostInAsync(organization.Id, "/v1/notes", new { title = "Alice's" })).EnsureSuccessStatusCode();
         (await bob.Client.PostInAsync(organization.Id, "/v1/notes", new { title = "Bob's" })).EnsureSuccessStatusCode();
+#endif
 
         var exported = await alice.Client.GetAsync("/v1/me/export", Token);
 
@@ -144,9 +162,11 @@ public sealed class ComplianceTests(ApiFactory api)
         using var account = await JsonAsync(archive, "account.json");
         Assert.Equal(await UserIdAsync(alice.Client), account.RootElement.GetProperty("id").GetString());
         Assert.Contains(account.RootElement.GetProperty("organizations").EnumerateArray(), row => row.GetProperty("organizationId").GetGuid() == organization.Id);
+#if (UseNotes)
         using var notes = await JsonAsync(archive, $"organizations/{organization.Id}/Note.json");
         var own = Assert.Single(notes.RootElement.EnumerateArray());
         Assert.Equal("Alice's", own.GetProperty("title").GetString());
+#endif
         alice.Client.Dispose();
         bob.Client.Dispose();
     }
@@ -187,7 +207,9 @@ public sealed class ComplianceTests(ApiFactory api)
         var alone = await alice.Client.CreateOrganizationAsync();
         var shared = await alice.Client.CreateOrganizationAsync();
         (await bob.Client.AcceptAsync(await alice.Client.InviteAsync(shared.Id, bob.Email))).EnsureSuccessStatusCode();
+#if (UseNotes)
         (await alice.Client.PostInAsync(shared.Id, "/v1/notes", new { title = "Stays with the organization" })).EnsureSuccessStatusCode();
+#endif
         (await alice.Client.PutAsJsonAsync($"/v1/organizations/{shared.Id}/members/{await UserIdAsync(bob.Client)}", new { role = OrganizationRoles.Owner }, Token)).EnsureSuccessStatusCode();
         (await alice.Client.DeleteAsync("/v1/me", Token)).EnsureSuccessStatusCode();
 
@@ -202,10 +224,12 @@ public sealed class ComplianceTests(ApiFactory api)
 #if (UseIdentity)
         Assert.False(await db.Users.AnyAsync(user => user.Id == aliceId, Token));
 #endif
+#if (UseNotes)
         // Read through the export: with a database per organization, the note is not in the main database.
         using var archive = await ReadArchiveAsync(await bob.Client.GetAsync($"/v1/organizations/{shared.Id}/export", Token));
         using var notes = await JsonAsync(archive, "data/Note.json");
         Assert.Equal("Stays with the organization", Assert.Single(notes.RootElement.EnumerateArray()).GetProperty("title").GetString());
+#endif
         var member = Assert.Single(await bob.Client.MembersAsync(shared.Id));
         Assert.Equal(OrganizationRoles.Owner, member.Role);
         alice.Client.Dispose();

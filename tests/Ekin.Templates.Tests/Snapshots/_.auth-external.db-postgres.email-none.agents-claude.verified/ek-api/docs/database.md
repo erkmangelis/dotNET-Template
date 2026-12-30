@@ -48,8 +48,15 @@ has, and its unique indexes filtered to rows that are not deleted. Read deleted 
 `IgnoreQueryFilters([SoftDelete.Filter])`; restore one by setting `DeletedAt` back to null. A save
 that changes nothing writes no audit entry.
 
-Audit entries hold the values they record, so never mark an entity `IAudited` if it keeps secrets in
-plain properties, and give audited entities keys you set before saving (Notes use
+Seed data and imports that need a past (a booking made last week, then changed) save inside
+`RecordMetadata.AsOf(time)`: every save in that scope is stamped with that time instead of the
+clock, `CreatedAt`, `UpdatedAt`, `DeletedAt` and the audit entry alike. `DevelopmentSeeder` does it.
+Never use it for a request's own changes.
+
+Audit entries hold the values they record. Mark a property that must not be kept there with
+`[NotAudited]` (a secret's hash, a token, a position that must not live forever): the entry still says
+the entity changed, the value stays out, and data exports leave it out too.
+Give audited entities keys you set before saving (Notes use
 `Guid.CreateVersion7()`). A note's history is `GET /v1/notes/{id}/history`.
 Roles with the `audit.read` permission read every entry at `GET /v1/admin/audit`.
 
@@ -69,6 +76,22 @@ service runs it after the database is healthy, and the API starts only when it s
 
 Write migrations so the previous API version still works against the new schema (add columns as
 nullable, backfill, then tighten in a later release). That keeps rollbacks to an image tag change.
+
+## Code that depends on the database
+
+Most of the app goes through EF Core and runs on PostgreSQL, SQL Server and SQLite alike. These
+pieces do not, so look for them in your own code before you change the database:
+
+- **Concurrency tokens.** PostgreSQL's `xmin` is a 32-bit `uint`, SQL Server's `rowversion` a 64-bit
+  `ulong` (`byte[]` in EF Core), SQLite has neither. A `version` in a response changes type with
+  them, which an API compatibility check reports as a breaking change.
+- **Text matching.** `EF.Functions.ILike` is PostgreSQL only; `Like` works everywhere, but its case
+  rules follow the database's collation, and SQL Server treats `[` as a pattern character.
+- **Hand-written SQL.** Dapper queries, `FromSql` and `ExecuteSql` use one dialect: quoting
+  (`"name"` or `[name]`), `LIMIT` or `TOP`, `RETURNING` or `OUTPUT`, `now()` or `SYSUTCDATETIME()`.
+- **Column types.** `jsonb`, arrays, `citext`, map and vector columns exist only on PostgreSQL.
+- **Migrations.** They are generated for one provider. A change of database means a fresh
+  `InitialCreate` for each context, not the old ones.
 
 ## Backups
 

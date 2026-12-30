@@ -60,7 +60,9 @@ fits the task instead of improvising:
 - Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
   timer. See `docs/background-work.md`.
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
-  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. Seed data and imports that
+  need past times save inside `RecordMetadata.AsOf(time)` instead. Mark a property that must not be
+  kept in the history or exports (a secret's hash, a token) `[NotAudited]`. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
 - Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
@@ -68,8 +70,9 @@ fits the task instead of improvising:
   Endpoints only turn its `NoteResult` into their protocol's answer.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
-- Send email by rendering a message with `EmailTemplates` (add a method for a new message) and
-  passing it to `IEmailTransport`. Never build HTML by hand from user input.
+- Send email by rendering a message with `EmailLayout` (through `EmailTemplates` for account email,
+  or a templates class of the feature's own) and passing it to `IEmailTransport`. Never build HTML
+  by hand from user input.
 - Client-facing text in problem responses is English in code with a matching entry in
   `Resources/Messages.resx` and every `Messages.<language>.resx`; `MessagesTests` checks the keys.
   Never change the formatting culture per request, and compare identifiers ordinally. See

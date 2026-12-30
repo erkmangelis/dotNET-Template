@@ -37,7 +37,9 @@ internal static class DatabaseSetup
 
         builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>(tags: [Observability.ReadyTag]);
         builder.Services.AddScoped<AuditLog>();
+#if (UseNotes || UseIdentity)
         builder.Services.AddScoped<DevelopmentSeeder>();
+#endif
 
         return builder;
     }
@@ -100,9 +102,13 @@ internal static class DatabaseSetup
 #endif
         }
 
+#if (UseNotes || UseIdentity)
         if (options.SeedDevelopmentData && app.Environment.IsDevelopment())
         {
             await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync(CancellationToken.None);
         }
+#else
+        // Sample data for local development goes here, behind SeedDevelopmentData and IsDevelopment().
+#endif
     }
 }

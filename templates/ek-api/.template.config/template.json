@@ -230,6 +230,16 @@
       "description": "Add media processing: an uploaded video or audio file becomes a job that runs FFmpeg, making an MP4, HLS in up to three sizes and a poster, or a loudness-normalised AAC file. Implies --storage s3 and --jobs hangfire.",
       "defaultValue": "false"
     },
+    "example": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "The sample feature the project starts with. 'notes' is a small notes API that every option shows itself on; 'none' starts with no feature of your own: the platform, its tests and an empty place for your first feature.",
+      "choices": [
+        { "choice": "notes", "description": "Notes: endpoints, storage, permissions, tests, and what each option adds to them." },
+        { "choice": "none", "description": "No sample feature. Needs the compact architecture and the options that stand on their own." }
+      ],
+      "defaultValue": "notes"
+    },
     "aspire": {
       "type": "parameter",
       "datatype": "bool",
@@ -276,6 +286,10 @@
     "UseModular": {
       "type": "computed",
       "value": "(architecture == \"modular\")"
+    },
+    "UseNotes": {
+      "type": "computed",
+      "value": "(example == \"notes\")"
     },
     "UseMessaging": {
       "type": "computed",
@@ -575,6 +589,19 @@
         "cases": [
           { "condition": "(UseWorker)", "value": "true" },
           { "condition": "(true)", "value": "false" }
+        ]
+      }
+    },
+    "ExampleValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "EK_EXAMPLE",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(example == \"none\")", "value": "none" },
+          { "condition": "(true)", "value": "notes" }
         ]
       }
     },
@@ -893,7 +920,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.6.0"
+        "value": "1.7.0"
       }
     }
   },
@@ -938,6 +965,32 @@
           ]
         },
         {
+          "condition": "(!UseNotes && !UseIdentity)",
+          "exclude": [ "src/MyProject.Api/Data/DevelopmentSeeder.cs" ]
+        },
+        {
+          "condition": "(!UseNotes && !UseAuth)",
+          "exclude": [ "tests/MyProject.Api.IntegrationTests/ApiVersionTests.cs" ]
+        },
+        {
+          "condition": "(!UseNotes)",
+          "exclude": [
+            "src/MyProject.Api/Features/Notes/**",
+            "src/MyProject.Api/Data/NoteConfiguration.cs",
+            "tests/MyProject.Api.IntegrationTests/NoteTests.cs",
+            "tests/MyProject.Api.IntegrationTests/NoteOwnershipTests.cs",
+            "tests/MyProject.Api.IntegrationTests/NoteDocumentTests.cs",
+            "tests/MyProject.Api.IntegrationTests/AuditTests.cs",
+            "tests/MyProject.Api.IntegrationTests/RecordMetadataTests.cs",
+            "tests/MyProject.Api.IntegrationTests/IdempotencyTests.cs",
+            "tests/MyProject.Api.IntegrationTests/FeatureFlagTests.cs",
+            "tests/MyProject.Api.IntegrationTests/LocalizationTests.cs",
+            "tests/MyProject.Api.IntegrationTests/JobTests.cs",
+            "tests/MyProject.Api.IntegrationTests/Tenancy/TenantIsolationTests.cs",
+            "tests/MyProject.Api.UnitTests/Features/Notes/**"
+          ]
+        },
+        {
           "condition": "(!UseModular)",
           "exclude": [
             "src/MyProject.SharedKernel/**",
@@ -951,6 +1004,12 @@
             "tests/MyProject.ArchitectureTests/**",
             "docs/architecture.md"
           ]
+        },
+        {
+          "condition": "(!UseNotes)",
+          "rename": {
+            "loadtest/notes.js": "loadtest/api.js"
+          }
         },
         {
           "condition": "(UseLayered)",
@@ -1071,6 +1130,8 @@
             "tests/MyProject.Api.UnitTests/Features/Auth/DataProtectionKeysTests.cs",
             "tests/MyProject.Api.UnitTests/Features/Auth/PwnedPasswordsTests.cs",
             "src/MyProject.Api/Features/Auth/UserAdminEndpoints.cs",
+            "src/MyProject.Api/Features/Auth/SignUp.cs",
+            "tests/MyProject.Api.IntegrationTests/SignUpTests.cs",
             "src/MyProject.Api/Data/RoleConfiguration.cs",
             "tests/MyProject.Api.IntegrationTests/AuthTests.cs",
             "tests/MyProject.Api.IntegrationTests/BrowserSessionTests.cs",
@@ -1500,153 +1561,303 @@
       ]
     },
     {
-      "condition": "(UsePostgres && !UseAuth && !UseStorage)",
+      "condition": "(UsePostgres && !UseAuth && !UseStorage && UseNotes)",
       "source": ".migrations/postgres/notes/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && !UseAuth && UseStorage)",
+      "condition": "(UsePostgres && !UseAuth && !UseStorage && !UseNotes)",
+      "source": ".migrations/postgres/blank/core/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && !UseAuth && UseStorage && UseNotes)",
       "source": ".migrations/postgres/notes-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseIdentity && !UseStorage && !UseTenancy)",
+      "condition": "(UsePostgres && !UseAuth && UseStorage && !UseNotes)",
+      "source": ".migrations/postgres/blank/core-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseIdentity && !UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/postgres/identity/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseIdentity && !UseStorage && UseTenancy)",
+      "condition": "(UsePostgres && UseIdentity && !UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/postgres/blank/identity/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseIdentity && !UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/postgres/identity-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseIdentity && UseStorage && !UseTenancy)",
+      "condition": "(UsePostgres && UseIdentity && !UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/postgres/blank/identity-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseIdentity && UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/postgres/identity-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseIdentity && UseStorage && UseTenancy)",
+      "condition": "(UsePostgres && UseIdentity && UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/postgres/blank/identity-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseIdentity && UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/postgres/identity-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseOidc && !UseStorage && !UseTenancy)",
+      "condition": "(UsePostgres && UseIdentity && UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/postgres/blank/identity-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseOidc && !UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/postgres/oidc/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseOidc && !UseStorage && UseTenancy)",
+      "condition": "(UsePostgres && UseOidc && !UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/postgres/blank/oidc/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseOidc && !UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/postgres/oidc-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseOidc && UseStorage && !UseTenancy)",
+      "condition": "(UsePostgres && UseOidc && !UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/postgres/blank/oidc-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseOidc && UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/postgres/oidc-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UsePostgres && UseOidc && UseStorage && UseTenancy)",
+      "condition": "(UsePostgres && UseOidc && UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/postgres/blank/oidc-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UsePostgres && UseOidc && UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/postgres/oidc-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && !UseAuth && !UseStorage)",
+      "condition": "(UsePostgres && UseOidc && UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/postgres/blank/oidc-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && !UseAuth && !UseStorage && UseNotes)",
       "source": ".migrations/sqlserver/notes/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && !UseAuth && UseStorage)",
+      "condition": "(UseSqlServer && !UseAuth && !UseStorage && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/core/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && !UseAuth && UseStorage && UseNotes)",
       "source": ".migrations/sqlserver/notes-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseIdentity && !UseStorage && !UseTenancy)",
+      "condition": "(UseSqlServer && !UseAuth && UseStorage && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/core-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseIdentity && !UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/sqlserver/identity/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseIdentity && !UseStorage && UseTenancy)",
+      "condition": "(UseSqlServer && UseIdentity && !UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/identity/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseIdentity && !UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/sqlserver/identity-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseIdentity && UseStorage && !UseTenancy)",
+      "condition": "(UseSqlServer && UseIdentity && !UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/identity-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseIdentity && UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/sqlserver/identity-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseIdentity && UseStorage && UseTenancy)",
+      "condition": "(UseSqlServer && UseIdentity && UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/identity-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseIdentity && UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/sqlserver/identity-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseOidc && !UseStorage && !UseTenancy)",
+      "condition": "(UseSqlServer && UseIdentity && UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/identity-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseOidc && !UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/sqlserver/oidc/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseOidc && !UseStorage && UseTenancy)",
+      "condition": "(UseSqlServer && UseOidc && !UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/oidc/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseOidc && !UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/sqlserver/oidc-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseOidc && UseStorage && !UseTenancy)",
+      "condition": "(UseSqlServer && UseOidc && !UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/oidc-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseOidc && UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/sqlserver/oidc-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlServer && UseOidc && UseStorage && UseTenancy)",
+      "condition": "(UseSqlServer && UseOidc && UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/oidc-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlServer && UseOidc && UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/sqlserver/oidc-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && !UseAuth && !UseStorage)",
+      "condition": "(UseSqlServer && UseOidc && UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlserver/blank/oidc-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && !UseAuth && !UseStorage && UseNotes)",
       "source": ".migrations/sqlite/notes/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && !UseAuth && UseStorage)",
+      "condition": "(UseSqlite && !UseAuth && !UseStorage && !UseNotes)",
+      "source": ".migrations/sqlite/blank/core/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && !UseAuth && UseStorage && UseNotes)",
       "source": ".migrations/sqlite/notes-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseIdentity && !UseStorage && !UseTenancy)",
+      "condition": "(UseSqlite && !UseAuth && UseStorage && !UseNotes)",
+      "source": ".migrations/sqlite/blank/core-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseIdentity && !UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/sqlite/identity/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseIdentity && !UseStorage && UseTenancy)",
+      "condition": "(UseSqlite && UseIdentity && !UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlite/blank/identity/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseIdentity && !UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/sqlite/identity-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseIdentity && UseStorage && !UseTenancy)",
+      "condition": "(UseSqlite && UseIdentity && !UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlite/blank/identity-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseIdentity && UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/sqlite/identity-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseIdentity && UseStorage && UseTenancy)",
+      "condition": "(UseSqlite && UseIdentity && UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlite/blank/identity-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseIdentity && UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/sqlite/identity-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseOidc && !UseStorage && !UseTenancy)",
+      "condition": "(UseSqlite && UseIdentity && UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlite/blank/identity-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseOidc && !UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/sqlite/oidc/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseOidc && !UseStorage && UseTenancy)",
+      "condition": "(UseSqlite && UseOidc && !UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlite/blank/oidc/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseOidc && !UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/sqlite/oidc-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseOidc && UseStorage && !UseTenancy)",
+      "condition": "(UseSqlite && UseOidc && !UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlite/blank/oidc-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseOidc && UseStorage && !UseTenancy && UseNotes)",
       "source": ".migrations/sqlite/oidc-files/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {
-      "condition": "(UseSqlite && UseOidc && UseStorage && UseTenancy)",
+      "condition": "(UseSqlite && UseOidc && UseStorage && !UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlite/blank/oidc-files/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseOidc && UseStorage && UseTenancy && UseNotes)",
       "source": ".migrations/sqlite/oidc-files-tenancy/",
+      "target": "src/MyProject.Api/Data/Migrations/"
+    },
+    {
+      "condition": "(UseSqlite && UseOidc && UseStorage && UseTenancy && !UseNotes)",
+      "source": ".migrations/sqlite/blank/oidc-files-tenancy/",
       "target": "src/MyProject.Api/Data/Migrations/"
     },
     {

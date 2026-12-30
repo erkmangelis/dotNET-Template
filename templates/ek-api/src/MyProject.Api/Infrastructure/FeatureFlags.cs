@@ -15,11 +15,15 @@ namespace MyProject.Api.Infrastructure;
 /// </summary>
 internal static class FeatureFlags
 {
+#if (UseNotes)
     /// <summary>
     /// <c>GET /notes/export</c>, which streams every matching note. On by default; an operations
     /// switch to turn off without a deploy if exports ever slow the database down.
     /// </summary>
     public const string NoteExport = "NoteExport";
+#else
+    // Name your flags here, for example: public const string NewCheckout = "NewCheckout";
+#endif
 #if (UseAi)
 
     /// <summary>

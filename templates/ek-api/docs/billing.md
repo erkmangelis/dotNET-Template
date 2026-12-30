@@ -26,18 +26,30 @@ pricing page and your code, so it changes with a release, not with a click.
 "Billing": {
   "DefaultPlan": "free",
   "Plans": {
+<!--#if (UseNotes) -->
     "free": { "Name": "Free", "Limits": { "notes": 100, "members": 3 } },
     "pro": { "Name": "Pro", "Features": [ "note-export" ], "Limits": { "notes": 10000, "members": 50 } },
     "enterprise": { "Name": "Enterprise", "Features": [ "note-export" ] }
+<!--#else -->
+    "free": { "Name": "Free", "Limits": { "members": 3 } },
+    "pro": { "Name": "Pro", "Limits": { "members": 50 } },
+    "enterprise": { "Name": "Enterprise" }
+<!--#endif -->
   }
 }
 ```
 
 - A plan id is lower case with dashes. Organizations with no subscription are on `DefaultPlan`.
 - `Features` lists what a plan includes. The names are constants in `PlanFeatures`.
+<!--#if (UseNotes) -->
 - `Limits` sets a number per meter. A meter a plan does not name has no limit. The meters are
   constants in `Meters`: `notes` counts notes created per calendar month (UTC), and `members` counts
   the organization's members and open invitations.
+<!--#else -->
+- `Limits` sets a number per meter. A meter a plan does not name has no limit. The meters are
+  constants in `Meters`: `members` counts the organization's members and open invitations. Add a
+  meter there for each thing your plans limit.
+<!--#endif -->
 - A feature or meter the code does not know stops the app at startup, so a typo cannot quietly
   give a plan everything.
 <!--#if (UseStripe) -->
@@ -52,11 +64,20 @@ pricing page and your code, so it changes with a release, not with a click.
 ### Gating a feature
 
 Add the feature's name to `PlanFeatures`, list it in the plans that include it, and put
+<!--#if (UseNotes) -->
 `.RequireEntitlement(PlanFeatures.X)` on the endpoint. Note export is the example:
 
 ```csharp
 notes.MapGet("/export", Export).RequireEntitlement(PlanFeatures.NoteExport);
 ```
+<!--#else -->
+`.RequireEntitlement(PlanFeatures.X)` on the endpoint, for example an order export only some plans
+include:
+
+```csharp
+orders.MapGet("/export", Export).RequireEntitlement(PlanFeatures.OrderExport);
+```
+<!--#endif -->
 
 The endpoint must run in an organization (`RequireOrganization()`); the filter reads the plan of the
 organization the request names.
@@ -68,12 +89,21 @@ It adds to the month's counter only if the result stays within the limit, in one
 requests at the same moment cannot pass the limit together. Give the usage back with `ReleaseAsync`
 when the work does not happen after all:
 
+<!--#if (UseNotes) -->
 ```csharp
 if (!await entitlements.TryUseAsync(Meters.Notes, 1, cancellationToken))
 {
     return PlanProblems.LimitReached(Meters.Notes, (await entitlements.PlanAsync(cancellationToken)).LimitFor(Meters.Notes));
 }
 ```
+<!--#else -->
+```csharp
+if (!await entitlements.TryUseAsync(Meters.Orders, 1, cancellationToken))
+{
+    return PlanProblems.LimitReached(Meters.Orders, (await entitlements.PlanAsync(cancellationToken)).LimitFor(Meters.Orders));
+}
+```
+<!--#endif -->
 
 A limit on how many of something exist at once (like `members`) is a count, not a counter: count the
 rows and compare with `Plan.LimitFor`, as the invitation endpoints do. Give each such meter an
@@ -85,8 +115,13 @@ meter's number. (Before 1.6.0 the page showed the seat count for every meter tha
 Both 402 answers carry the reason as extensions, so a client knows what to offer:
 
 ```json
+<!--#if (UseNotes) -->
 { "status": 402, "title": "Plan limit reached", "meter": "notes", "limit": 100 }
 { "status": 402, "title": "Not in your plan", "feature": "note-export" }
+<!--#else -->
+{ "status": 402, "title": "Plan limit reached", "meter": "members", "limit": 3 }
+{ "status": 402, "title": "Not in your plan", "feature": "order-export" }
+<!--#endif -->
 ```
 
 ### Feature flags by plan

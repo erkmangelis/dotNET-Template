@@ -23,8 +23,10 @@ template with these options:
 - Database: SQL Server 2022 through EF Core and Microsoft.Data.SqlClient (`src/MyProject.Api/Data`).
 <!--#elif (UseSqlite) -->
 - Database: SQLite through EF Core and Microsoft.Data.Sqlite (`src/MyProject.Api/Data`).
-<!--#else -->
+<!--#elif (UseNotes) -->
 - Database: none. Notes are kept in memory by `InMemoryNoteStore`.
+<!--#else -->
+- Database: none.
 <!--#endif -->
 <!--#if (UseSmtp) -->
 - Email: SMTP through MailKit, or the log in Development (`src/MyProject.Api/Infrastructure/Email`).
@@ -222,7 +224,9 @@ fits the task instead of improvising:
 <!--#endif -->
 <!--#if (UseDatabase) -->
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
-  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. Seed data and imports that
+  need past times save inside `RecordMetadata.AsOf(time)` instead. Mark a property that must not be
+  kept in the history or exports (a secret's hash, a token) `[NotAudited]`. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
 <!--#endif -->
@@ -235,6 +239,8 @@ fits the task instead of improvising:
   keys for tenant data include the organization. See `docs/tenancy.md`.
 - Per-organization settings live in `OrganizationSettings` and reach code as `ITenantContext.Settings`.
   Add a setting to the entity, `TenantSettings` and the settings endpoints together.
+- An endpoint only some roles of an organization may use calls `.RequireOrganizationRole(...)`
+  (`.RequireOrganizationManager()` for owners and admins); never compare `ITenantContext.Role` by hand.
 <!--#if (UseTenantDatabases) -->
 - Never pick a database by hand. A scope's `AppDbContext` talks to the main database until the
   organization is named (`TenantContext.Enter`), and to that organization's database from then on, so
@@ -305,9 +311,16 @@ fits the task instead of improvising:
   organization. Embeddings have `RetrievalDbContext.Dimensions` numbers; changing the embedding
   model needs a migration if that changes, and a rebuild of the index either way.
 <!--#endif -->
+<!--#if (UseNotes) -->
 - Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
   it checks limits and ownership, and removes cache entries and publishes events and messages.
   Endpoints only turn its `NoteResult` into their protocol's answer.
+<!--#else -->
+- The project started without a sample feature. Give each feature a service that every write goes
+  through (limits, ownership, cache entries, events), and keep endpoints to turning its result
+  into an answer. `.ai/workflows/add-feature.md` lists what each new feature needs, and
+  `docs/add-a-feature.md` shows the code.
+<!--#endif -->
 <!--#if (UseGrpc) -->
 - `notes.proto` is a public contract: add fields with new numbers, never renumber or reuse one
   (mark removed ones `reserved`), and put a breaking change in a new package (`notes.v2`). Map
@@ -338,8 +351,9 @@ fits the task instead of improvising:
   background, and must be safe to run twice. Never skip the signature check. See `docs/webhooks.md`.
 <!--#endif -->
 <!--#if (UseSmtp) -->
-- Send email by rendering a message with `EmailTemplates` (add a method for a new message) and
-  passing it to `IEmailTransport`. Never build HTML by hand from user input.
+- Send email by rendering a message with `EmailLayout` (through `EmailTemplates` for account email,
+  or a templates class of the feature's own) and passing it to `IEmailTransport`. Never build HTML
+  by hand from user input.
 <!--#endif -->
 <!--#if (UseCache) -->
 - Read through `HybridCache` only where a slightly old value is fine, never before a write or a
@@ -373,20 +387,32 @@ fits the task instead of improvising:
   Every sign-in goes through `AppSignInManager` and every credential change through `AppUserManager`,
   which keep sessions and the security log right: never sign in or write credentials around them.
   Log security events through `SecurityLog`, never with a user's email. See `docs/account-security.md`.
+- Who may make an account is `SignUp:Mode` (`SignUpPolicy`), for registration and a first external
+  sign-in alike; admins add people with `POST /v1/admin/users`. Never create accounts around them.
 <!--#endif -->
 - Guard admin endpoints with `.RequirePermission(Permissions.X)`, never with role names. Roles map
   to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.
+<!--#if (UseNotes) -->
 - Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`,
-  see `AddNotes`) with a scope from `ApiKeyScopes`. Everything else stays user-only, so keys never
+  see `AddNotes`) with a scope from `ApiKeyScopes`.
+<!--#else -->
+- Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`)
+  with a scope you add to `ApiKeyScopes`.
+<!--#endif --> Everything else stays user-only, so keys never
   manage keys or reach admin endpoints. Shared data guarded by a permission takes keys only with
   `AddUserOrKeyPolicy(name, scope, permission)`, which a key passes only when its owner holds the
   permission. Never write "the user has the permission, or the key has the scope": anyone can make a key.
+<!--#if (UseNotes) -->
 - Check ownership with the resource policy (`NotePolicies.Owner` is the example) and answer 404,
   not 403, for another user's resource.
+<!--#else -->
+- Check ownership with a resource policy (an `AuthorizationHandler` for the entity) and answer 404,
+  not 403, for another user's resource.
+<!--#endif -->
 - Add an integration test proving one user cannot read or change another user's data.
 <!--#if (UseTenancy) -->
 - Add an integration test proving one organization cannot read or change another's data, with the
-  same user in both (`TenantIsolationTests` is the example). Another organization's organization
+  same user in both (a `TenantIsolationTests` class). Another organization's organization
   endpoints answer 404, and so does another organization's resource. Naming an organization the
   caller is not a member of in `X-Organization-Id` answers 403 ("Not a member"), before any endpoint runs.
 <!--#endif -->

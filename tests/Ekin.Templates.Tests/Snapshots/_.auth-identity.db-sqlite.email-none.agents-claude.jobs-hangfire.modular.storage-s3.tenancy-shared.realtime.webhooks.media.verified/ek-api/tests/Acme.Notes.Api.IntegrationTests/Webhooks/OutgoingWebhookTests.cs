@@ -95,7 +95,7 @@ public sealed class OutgoingWebhookTests(ApiFactory api) : IAsyncLifetime
     {
         using var response = await _admin.PostAsJsonAsync(
             "/v1/webhooks/subscriptions",
-            new { url, eventTypes = new[] { AppEventTypes.NoteCreated } },
+            new { url, eventTypes = new[] { WebhookEndpoints.TestEventType } },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

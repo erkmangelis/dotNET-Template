@@ -28,6 +28,11 @@ for db in postgres sqlserver sqlite; do
   # --tenancy shared adds organizations and an organization column on notes and files.
   SETS+=("$db/identity-tenancy|--auth identity --db $db --tenancy shared|$APP" "$db/oidc-tenancy|--auth oidc --db $db --tenancy shared|$APP")
   SETS+=("$db/identity-files-tenancy|--auth identity --db $db --storage s3 --tenancy shared|$APP" "$db/oidc-files-tenancy|--auth oidc --db $db --storage s3 --tenancy shared|$APP")
+  # The same without the notes sample (--example none), under blank/.
+  SETS+=("$db/blank/core|--auth none --db $db --example none|$APP" "$db/blank/identity|--auth identity --db $db --example none|$APP" "$db/blank/oidc|--auth oidc --db $db --example none|$APP")
+  SETS+=("$db/blank/core-files|--auth none --db $db --storage s3 --example none|$APP" "$db/blank/identity-files|--auth identity --db $db --storage s3 --example none|$APP" "$db/blank/oidc-files|--auth oidc --db $db --storage s3 --example none|$APP")
+  SETS+=("$db/blank/identity-tenancy|--auth identity --db $db --tenancy shared --example none|$APP" "$db/blank/oidc-tenancy|--auth oidc --db $db --tenancy shared --example none|$APP")
+  SETS+=("$db/blank/identity-files-tenancy|--auth identity --db $db --storage s3 --tenancy shared --example none|$APP" "$db/blank/oidc-files-tenancy|--auth oidc --db $db --storage s3 --tenancy shared --example none|$APP")
   # Notifications and webhooks have contexts of their own, whatever the other options are.
   SETS+=("$db/notifications|--auth identity --db $db --notifications true|NotificationsDbContext|Data/Migrations/Notifications")
   SETS+=("$db/webhooks|--auth none --db $db --webhooks true|WebhooksDbContext|Data/Migrations/Webhooks")

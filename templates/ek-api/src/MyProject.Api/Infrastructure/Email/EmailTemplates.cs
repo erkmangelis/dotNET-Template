@@ -1,11 +1,12 @@
-using System.Text.Encodings.Web;
 using Microsoft.Extensions.Options;
 
 namespace MyProject.Api.Infrastructure.Email;
 
 /// <summary>
-/// The messages the app sends. Each one renders a plain-text and an HTML body from the same parts,
-/// and every value is HTML-encoded. Add a message as a new method here.
+/// The account messages the app sends. Each one is rendered by <see cref="EmailLayout"/> into a
+/// plain-text and an HTML body from the same parts, with every value HTML-encoded. Add an account
+/// message as a new method here; a feature's own messages go in a class of its own that uses the
+/// same layout.
 /// </summary>
 internal sealed class EmailTemplates(IOptions<EmailOptions> options)
 {
@@ -29,6 +30,13 @@ internal sealed class EmailTemplates(IOptions<EmailOptions> options)
         paragraphs: [$"Your password reset code is {code}.", "If you did not ask for it, ignore this email; your password stays the same."],
         action: null);
 
+    /// <summary>An account an admin made: the person chooses a password with the code.</summary>
+    public EmailMessage AccountAdded(string to, string code) => Render(
+        to,
+        subject: $"Your {AppName} account is ready",
+        paragraphs: [$"An admin added you to {AppName} with this email address. Choose your password with this code: {code}", "If you did not expect it, ignore this email; nobody can sign in until a password is chosen."],
+        action: null);
+
 #if (UseTenancy)
     /// <summary>An invitation to an organization. The token is pasted into the app, which accepts it for the signed-in account.</summary>
     public EmailMessage Invitation(string to, string organization, string token) => Render(
@@ -47,26 +55,6 @@ internal sealed class EmailTemplates(IOptions<EmailOptions> options)
         action: link is null ? null : ("Open", link));
 
 #endif
-    private static EmailMessage Render(string to, string subject, string[] paragraphs, (string Label, string Url)? action)
-    {
-        var html = HtmlEncoder.Default;
-        var text = string.Join("\n\n", paragraphs);
-        var htmlParagraphs = string.Concat(paragraphs.Select(paragraph => $"<p>{html.Encode(paragraph)}</p>"));
-        if (action is { } link)
-        {
-            text += $"\n\n{link.Label}: {link.Url}";
-            htmlParagraphs += $"<p><a href=\"{html.Encode(link.Url)}\">{html.Encode(link.Label)}</a></p>";
-        }
-
-        var htmlBody = $"""
-            <!doctype html>
-            <html>
-            <body style="font-family: sans-serif; line-height: 1.5; max-width: 560px">
-            {htmlParagraphs}
-            </body>
-            </html>
-            """;
-
-        return new EmailMessage(to, subject, text, htmlBody);
-    }
+    private EmailMessage Render(string to, string subject, string[] paragraphs, (string Label, string Url)? action) =>
+        EmailLayout.Render(to, AppName, new EmailContent(subject, paragraphs, action));
 }

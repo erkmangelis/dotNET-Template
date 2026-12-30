@@ -38,15 +38,26 @@ internal static class ApiKeyScopes
 {
     public const string ClaimType = "scope";
 
+#if (UseNotes)
     public const string NotesRead = "notes:read";
     public const string NotesWrite = "notes:write";
-#if (UseStorage)
+#endif
+#if (UseNotes && UseStorage)
     public const string FilesRead = "files:read";
     public const string FilesWrite = "files:write";
 
     public static readonly string[] All = [NotesRead, NotesWrite, FilesRead, FilesWrite];
-#else
+#elif (UseNotes)
 
     public static readonly string[] All = [NotesRead, NotesWrite];
+#elif (UseStorage)
+    public const string FilesRead = "files:read";
+    public const string FilesWrite = "files:write";
+
+    public static readonly string[] All = [FilesRead, FilesWrite];
+#else
+
+    // Name a scope here for each endpoint group a key may call, for example: public const string OrdersRead = "orders:read";
+    public static readonly string[] All = [];
 #endif
 }
