@@ -22,8 +22,13 @@ the `app-data` volume. The app refuses to start without it.
 ## Local database
 
 None to start: in Development the app creates `app.db`, applies migrations on start
+<!--#if (UseNotes) -->
 (`Database:MigrateOnStartup`) and adds sample notes (`Database:SeedDevelopmentData`). Neither runs
 in any other environment unless you turn it on. Delete `app.db` to start over.
+<!--#else -->
+(`Database:MigrateOnStartup`) and seeds development data (`Database:SeedDevelopmentData`). Neither
+runs in any other environment unless you turn it on. Delete `app.db` to start over.
+<!--#endif -->
 <!--#else -->
 `ConnectionStrings:Default` is never stored in an appsettings file.
 
@@ -108,8 +113,13 @@ the entity changed, the value stays out, and data exports leave it out too.
 <!--#if (UseGeo) -->
 Geometry values are recorded as WKT text (`POINT (28.97 41.01)`).
 <!--#endif -->
+<!--#if (UseNotes) -->
 Give audited entities keys you set before saving (Notes use
 `Guid.CreateVersion7()`). A note's history is `GET /v1/notes/{id}/history`.
+<!--#else -->
+Give audited entities keys you set before saving (`Guid.CreateVersion7()`), so their audit rows
+carry the id.
+<!--#endif -->
 <!--#if (UseAuth) -->
 Roles with the `audit.read` permission read every entry at `GET /v1/admin/audit`.
 <!--#endif -->
@@ -148,7 +158,7 @@ pieces do not, so look for them in your own code before you change the database:
   rules follow the database's collation, and SQL Server treats `[` as a pattern character.
 - **Hand-written SQL.** Dapper queries, `FromSql` and `ExecuteSql` use one dialect: quoting
   (`"name"` or `[name]`), `LIMIT` or `TOP`, `RETURNING` or `OUTPUT`, `now()` or `SYSUTCDATETIME()`.
-- **Column types.** `jsonb`, arrays, `citext`, PostGIS and vector columns exist only on PostgreSQL.
+- **Column types.** `jsonb`, arrays, `citext`, map and vector columns exist only on PostgreSQL.
 - **Migrations.** They are generated for one provider. A change of database means a fresh
   `InitialCreate` for each context, not the old ones.
 

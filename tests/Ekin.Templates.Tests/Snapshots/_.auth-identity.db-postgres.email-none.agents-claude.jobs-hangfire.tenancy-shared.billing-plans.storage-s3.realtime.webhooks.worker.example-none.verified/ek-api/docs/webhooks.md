@@ -61,7 +61,7 @@ Subscribers register a URL and the event types they want:
 
 ```http
 POST /v1/webhooks/subscriptions
-{ "url": "https://hooks.example.com/notes", "eventTypes": ["note.created", "note.deleted"] }
+{ "url": "https://hooks.example.com/orders", "eventTypes": ["order.created", "order.deleted"] }
 ```
 
 The answer holds the signing secret; it is shown only then and on `POST …/{id}/secret`, which
@@ -69,7 +69,7 @@ replaces it. When an endpoint publishes an `AppEvent`, every enabled subscriptio
 a delivery row, and `WebhookDispatchLoop` POSTs it:
 
 ```json
-{ "type": "note.created", "timestamp": "2026-10-31T09:00:00Z", "data": { … } }
+{ "type": "order.created", "timestamp": "2026-10-31T09:00:00Z", "data": { … } }
 ```
 
 - A 2xx answer is success. Anything else, a timeout (`Outgoing:TimeoutSeconds`) or a network

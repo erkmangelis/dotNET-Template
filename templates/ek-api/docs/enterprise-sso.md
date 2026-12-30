@@ -77,7 +77,12 @@ also pick the provider from the email domain on its own login page.
 
 1. Sign in through the customer's provider and decode the access token (`jwt.io` or `jq`): `iss` is
    your realm, `aud` contains `ek-app-slug-api`, and `realm_access.roles` holds the mapped roles.
+<!--#if (UseNotes) -->
 2. Call `GET /v1/notes` with the token: 200. Call `GET /v1/admin/notes`: 403 unless the user has a
    role with `notes.read.all`.
+<!--#else -->
+2. Call `GET /v1/me` with the token: 200. Call `GET /v1/admin/audit`: 403 unless the user has a
+   role with `audit.read`.
+<!--#endif -->
 3. Remove the user in the customer's provider: they can no longer sign in, and their API access ends
    when the current access token expires (Keycloak's default is 5 minutes).

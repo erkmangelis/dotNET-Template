@@ -27,7 +27,7 @@ What HybridCache does for you:
 - **Copies.** Values are stored serialized, so each caller gets its own copy and cannot change the
   cached one by accident. Mark a type `[ImmutableObject(true)]` (and make it truly immutable) to skip
   the copy.
-- **Tags.** `RemoveByTagAsync("notes")` drops every entry with that tag.
+- **Tags.** `RemoveByTagAsync("<tag>")` drops every entry with that tag.
 
 Rules that keep cached data correct:
 

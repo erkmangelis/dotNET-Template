@@ -104,7 +104,8 @@ fits the task instead of improvising:
   content type (`FileSignatures` decides) and serve files as attachments only. See `docs/files.md`.
 - The project started without a sample feature. Give each feature a service that every write goes
   through (limits, ownership, cache entries, events), and keep endpoints to turning its result
-  into an answer. `.ai/workflows/add-feature.md` lists what each new feature needs.
+  into an answer. `.ai/workflows/add-feature.md` lists what each new feature needs, and
+  `docs/add-a-feature.md` shows the code.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Publish changes with `AppEvents.PublishAsync` after saving, with a type from `AppEventTypes`;

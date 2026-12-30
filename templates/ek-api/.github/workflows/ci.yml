@@ -161,7 +161,11 @@ jobs:
           docker run --rm --network host -v "$RUNNER_TEMP/zap:/zap/wrk:rw" zaproxy/zap-stable:2.17.1 \
             zap-api-scan.py -t http://localhost:8080/openapi/v1.json -f openapi -S -c rules.tsv -r zap-report.html -P 18090 -z "-silent"
       - name: Load test with k6 (fails when its thresholds are missed)
+#if (UseNotes)
         run: docker run --rm -i --network host -e VUS=10 -e DURATION=20s grafana/k6:2.4.0 run - < loadtest/notes.js
+#else
+        run: docker run --rm -i --network host -e VUS=10 -e DURATION=20s grafana/k6:2.4.0 run - < loadtest/api.js
+#endif
       - name: Logs
         if: failure()
         run: docker compose logs

@@ -64,8 +64,8 @@ Never use it for a request's own changes.
 Audit entries hold the values they record. Mark a property that must not be kept there with
 `[NotAudited]` (a secret's hash, a token, a position that must not live forever): the entry still says
 the entity changed, the value stays out, and data exports leave it out too.
-Give audited entities keys you set before saving (Notes use
-`Guid.CreateVersion7()`). A note's history is `GET /v1/notes/{id}/history`.
+Give audited entities keys you set before saving (`Guid.CreateVersion7()`), so their audit rows
+carry the id.
 Roles with the `audit.read` permission read every entry at `GET /v1/admin/audit`.
 
 Soft-deleted rows and audit entries are kept until you delete them. Plan a retention rule (for
@@ -97,7 +97,7 @@ pieces do not, so look for them in your own code before you change the database:
   rules follow the database's collation, and SQL Server treats `[` as a pattern character.
 - **Hand-written SQL.** Dapper queries, `FromSql` and `ExecuteSql` use one dialect: quoting
   (`"name"` or `[name]`), `LIMIT` or `TOP`, `RETURNING` or `OUTPUT`, `now()` or `SYSUTCDATETIME()`.
-- **Column types.** `jsonb`, arrays, `citext`, PostGIS and vector columns exist only on PostgreSQL.
+- **Column types.** `jsonb`, arrays, `citext`, map and vector columns exist only on PostgreSQL.
 - **Migrations.** They are generated for one provider. A change of database means a fresh
   `InitialCreate` for each context, not the old ones.
 

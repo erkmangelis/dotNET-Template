@@ -83,7 +83,7 @@ var app = builder.Build();
 #if (UseDatabase)
 
 // Before anything that opens a connection: on an empty SQL Server the migration creates the
-// database, and a connection tried before that (Hangfire's storage, mapped below) fails the start.
+// database, and a connection tried before that (a job store's, for one) fails the start.
 await app.PrepareDatabaseAsync();
 #endif
 
@@ -104,10 +104,10 @@ var v1 = api.MapVersionedGroup(ApiVersions.V1);
 #elif (UseAuth || UseStorage || UseRealtime || UseWebhooks || UseGeo || UseTimeseries || UseMarten || UseAi)
 var api = app.NewVersionedApi();
 var v1 = api.MapVersionedGroup(ApiVersions.V1);
-// Your features go here, each in its own folder under Features/ (see .ai/workflows/add-feature.md):
+// Your features go here, each in its own folder under Features/ (docs/add-a-feature.md walks through one):
 // v1.MapOrderEndpoints();
 #else
-// Your features go here, each in its own folder under Features/ (see .ai/workflows/add-feature.md):
+// Your features go here, each in its own folder under Features/ (docs/add-a-feature.md walks through one):
 // var v1 = app.NewVersionedApi().MapVersionedGroup(ApiVersions.V1);
 // v1.MapOrderEndpoints();
 #endif

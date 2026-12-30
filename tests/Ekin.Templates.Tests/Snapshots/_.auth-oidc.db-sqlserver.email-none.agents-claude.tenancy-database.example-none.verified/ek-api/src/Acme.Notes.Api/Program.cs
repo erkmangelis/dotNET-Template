@@ -11,7 +11,7 @@ builder.Services.AddCompliance();
 var app = builder.Build();
 
 // Before anything that opens a connection: on an empty SQL Server the migration creates the
-// database, and a connection tried before that (Hangfire's storage, mapped below) fails the start.
+// database, and a connection tried before that (a job store's, for one) fails the start.
 await app.PrepareDatabaseAsync();
 
 app.UseApiDefaults();
@@ -19,7 +19,7 @@ app.MapHealthEndpoints();
 
 var api = app.NewVersionedApi();
 var v1 = api.MapVersionedGroup(ApiVersions.V1);
-// Your features go here, each in its own folder under Features/ (see .ai/workflows/add-feature.md):
+// Your features go here, each in its own folder under Features/ (docs/add-a-feature.md walks through one):
 // v1.MapOrderEndpoints();
 v1.MapApiKeyEndpoints();
 v1.MapProfileEndpoints();

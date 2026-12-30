@@ -75,9 +75,10 @@ to the others. Never check the role by hand in the handler.
   matches **nothing**, so code that forgets to name one reads no one's data rather than everyone's.
 - **Writes.** On save, a new tenant-owned row gets the current organization. A row of another
   organization, or one moved to another organization, throws instead of saving.
-- **Cache.** Note cache keys include the organization, because the cache sits in front of the filter.
+- **Cache.** Cache keys for tenant data include the organization, because the cache sits in front
+  of the filter.
 - **Jobs.** A job has no request, so its arguments carry the organization id and it calls
-  `TenantContext.Enter` before it touches data (see `ImportNotesJob`).
+  `TenantContext.Enter` before it touches data.
 - **Files.** File records are tenant-owned, so another organization's files answer 404 like any row.
 - **Idempotency keys** belong to the caller within one organization.
 - **Cross-tenant work** (cleanup, purges, platform admin lists) turns the filter off by name,
@@ -116,7 +117,7 @@ targeting group `organization:<id>`, so a flag can be on for named organizations
 
 ```json
 "FeatureManagement": {
-  "NoteExport": {
+  "NewCheckout": {
     "EnabledFor": [
       { "Name": "Microsoft.Targeting", "Parameters": { "Audience": { "Groups": [ { "Name": "organization:00000000-0000-0000-0000-000000000000", "RolloutPercentage": 100 } ] } } }
     ]

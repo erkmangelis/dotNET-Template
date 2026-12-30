@@ -53,5 +53,6 @@ A flag can be on for part of the traffic instead of on or off:
 ## Keep flags few and short-lived
 
 A flag is a branch to test both ways. Remove a release flag, and the code for its losing side, once
-the feature is fully on. Keep long-lived flags for operations switches like `NoteExport`, and name
+the feature is fully on. Keep long-lived flags for operations switches (turning off an export that slows the database
+down, say), and name
 each one in `FeatureFlags` with a comment saying what it is for and who turns it off.

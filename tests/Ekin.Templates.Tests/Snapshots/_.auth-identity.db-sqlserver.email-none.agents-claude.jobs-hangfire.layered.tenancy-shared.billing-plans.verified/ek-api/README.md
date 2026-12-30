@@ -107,8 +107,8 @@ POST /v1/api-keys
 ```
 
 Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes
-(`notes:read`, `notes:write`), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
-hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
+(`notes:read`, `notes:write`), and it never
+reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256 hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
 for `overlapHours` (default 0), and `DELETE /v1/api-keys/{id}` revokes it.
 A key carries its owner's roles, so an endpoint whose policy also asks for a permission
 (`AddUserOrKeyPolicy(name, scope, permission)`) takes the key only while its owner holds that
@@ -137,6 +137,9 @@ container and runs the k6 load test in `loadtest/` against it ([docs/load-testin
 and code flaws ([docs/security-scanning.md](docs/security-scanning.md)).
 
 ## Layout
+
+To add your own feature, [docs/add-a-feature.md](docs/add-a-feature.md) builds one step by step,
+with the code and why each part is written that way.
 
 ```text
 src/Acme.Notes.Api/

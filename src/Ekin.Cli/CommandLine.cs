@@ -9,7 +9,7 @@ public sealed class UsageException(string message) : Exception(message);
 public sealed class CommandLine
 {
     private static readonly string[] ValueOptions = ["template", "preset", "spec", "output", "save-spec", "package", "project", "from", "to", "source"];
-    private static readonly string[] FlagOptions = ["yes", "dry-run", "allow-dirty", "github", "help"];
+    private static readonly string[] FlagOptions = ["yes", "dry-run", "allow-dirty", "no-build", "github", "help"];
 
     private readonly Dictionary<string, List<string>> _values = [];
     private readonly HashSet<string> _flags = [];

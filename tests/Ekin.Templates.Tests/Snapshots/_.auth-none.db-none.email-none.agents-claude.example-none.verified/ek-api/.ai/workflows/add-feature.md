@@ -3,6 +3,7 @@
 A recipe for a new feature with endpoints, storage and tests. The project started without a
 sample feature (`--example none`); the notes sample of `ek new --example notes` is the worked
 example of each step if you want to compare.
+`docs/add-a-feature.md` shows each step with code for this project's options.
 
 1. **Agree on the behaviour.** Write down the endpoints (method, route, request, response, error
    cases) and who may call them before writing code. If the request is unclear, ask.

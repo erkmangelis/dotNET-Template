@@ -48,7 +48,7 @@ resolved from a scope of its own for each run, so it can take the database conte
 service in its constructor.
 
 Change a schedule without a deploy through settings, for example
-`Jobs__Schedules__purge-deleted-notes="0 4 * * *"`. Five fields: minute, hour, day of month, month,
+`Jobs__Schedules__purge-deleted-notes="0 4 * * *"`.
 day of week.
 
 ### Running a job's effect once
@@ -126,7 +126,7 @@ a cookie session; with bearer tokens only, use the admin endpoints instead or ke
 
 `src/Acme.Notes.Worker` runs the jobs; the API only queues them (its `Jobs:RunServer` is `false`). The
 worker is a small app that references the API project and registers the services jobs need (the
-database, jobs, notes) without the HTTP endpoints. It serves `/health/live` and `/health/ready` only.
+database, jobs, notes) without the HTTP endpoints.
 
 - Locally: `dotnet run --project src/Acme.Notes.Worker` next to the API. It reads the same user
   secrets as the API.

@@ -36,11 +36,10 @@ A job is work that runs outside the request that asked for it: an import, a repo
 service. The app has two kinds, both in `src/Acme.Notes.Api/Infrastructure/Jobs`:
 
 - **Queued jobs** implement `IJob<TArgs>` and are queued with `IJobQueue.EnqueueAsync<TJob, TArgs>(args)`.
-  `ImportNotesJob` is the example: `POST /v1/notes/imports` answers 202 with the job's id, and the job
-  creates the notes.
+  An endpoint that starts one answers 202 with the job's id.
 - **Recurring jobs** implement `IRecurringJob` and run on a cron schedule in UTC. Register one with
-  `services.AddRecurringJob<TJob>(name, cron)`. `PurgeDeletedNotesJob` is the example: every day at
-  03:00 it removes notes deleted more than 30 days ago.
+  `services.AddRecurringJob<TJob>(name, cron)`, for example a job that removes expired records
+  every day at 03:00.
 
 Arguments must survive a round trip through JSON: records of ids and values, with arrays rather than
 interface-typed lists. Never pass an entity or a service; look it up in the job. A job class is
@@ -48,26 +47,25 @@ resolved from a scope of its own for each run, so it can take the database conte
 service in its constructor.
 
 Change a schedule without a deploy through settings, for example
-`Jobs__Schedules__purge-deleted-notes="0 4 * * *"`. Five fields: minute, hour, day of month, month,
+`Jobs__Schedules__<name>="0 4 * * *"`, with the name the job was registered under.
 day of week.
 
 ### Running a job's effect once
 
 Any job can run more than once: a retry after it failed half-way, a second delivery after a crash, a
 requeue. Some work is naturally safe to repeat (delete what is expired). For the rest, wrap it in
-`JobIdempotency.RunOnceAsync(jobName, key, work)` with a key that names this piece of work, the way
-`ImportNotesJob` uses the import's id:
+`JobIdempotency.RunOnceAsync(jobName, key, work)` with a key that names this piece of work, such as
+the id of the import the job was queued for:
 
 ```csharp
-await idempotency.RunOnceAsync(nameof(ImportNotesJob), import.ImportId.ToString(), token => ImportAsync(import, token), cancellationToken);
+await idempotency.RunOnceAsync(nameof(ImportOrdersJob), import.ImportId.ToString(), token => ImportAsync(import, token), cancellationToken);
 ```
 
 A run with a key that already finished does nothing and returns false.
 The key and the work's database changes commit in one transaction, so a crash in the middle leaves
 neither, and the retry starts clean. Effects outside the database (an email, a payment) are not part
 of that transaction: pass the key on to the service that does them if it accepts one.
-`JobIdempotencyTests` proves that running an import twice creates its notes once, even when one was
-deleted in between.
+`JobIdempotencyTests` proves that a run that throws leaves the key free, so the retry runs the work.
 
 ### Retries and failed jobs
 
@@ -126,7 +124,7 @@ a cookie session; with bearer tokens only, use the admin endpoints instead or ke
 
 `src/Acme.Notes.Worker` runs the jobs; the API only queues them (its `Jobs:RunServer` is `false`). The
 worker is a small app that references the API project and registers the services jobs need (the
-database, jobs, notes) without the HTTP endpoints. It serves `/health/live` and `/health/ready` only.
+database, jobs and the services your jobs use) without the HTTP endpoints.
 
 - Locally: `dotnet run --project src/Acme.Notes.Worker` next to the API. It reads the same user
   secrets as the API.

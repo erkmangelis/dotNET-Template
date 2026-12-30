@@ -93,7 +93,7 @@ pieces do not, so look for them in your own code before you change the database:
   rules follow the database's collation, and SQL Server treats `[` as a pattern character.
 - **Hand-written SQL.** Dapper queries, `FromSql` and `ExecuteSql` use one dialect: quoting
   (`"name"` or `[name]`), `LIMIT` or `TOP`, `RETURNING` or `OUTPUT`, `now()` or `SYSUTCDATETIME()`.
-- **Column types.** `jsonb`, arrays, `citext`, PostGIS and vector columns exist only on PostgreSQL.
+- **Column types.** `jsonb`, arrays, `citext`, map and vector columns exist only on PostgreSQL.
 - **Migrations.** They are generated for one provider. A change of database means a fresh
   `InitialCreate` for each context, not the old ones.
 

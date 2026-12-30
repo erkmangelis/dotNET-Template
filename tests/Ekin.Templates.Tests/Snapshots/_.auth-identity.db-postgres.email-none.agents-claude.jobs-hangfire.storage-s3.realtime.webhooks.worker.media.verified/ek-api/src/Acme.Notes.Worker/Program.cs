@@ -15,7 +15,7 @@ builder.Services.AddScoped<IIdempotencyStore, EfIdempotencyStore>();
 // Jobs run outside a request, so changes they save have no actor.
 builder.Services.AddHttpContextAccessor();
 builder.Services.TryAddSingleton<ICurrentActor, HttpCurrentActor>();
-// Jobs that change notes publish the change; here only search listens (see Common/AppEvents.cs).
+// Jobs that change data publish the change; here only search listens (see Common/AppEvents.cs).
 builder.Services.AddScoped<AppEvents>();
 builder.Services.AddNotes();
 // Conversions run here, so this image has ffmpeg (see the Dockerfile's worker stage).

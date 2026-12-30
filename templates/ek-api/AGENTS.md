@@ -318,7 +318,8 @@ fits the task instead of improvising:
 <!--#else -->
 - The project started without a sample feature. Give each feature a service that every write goes
   through (limits, ownership, cache entries, events), and keep endpoints to turning its result
-  into an answer. `.ai/workflows/add-feature.md` lists what each new feature needs.
+  into an answer. `.ai/workflows/add-feature.md` lists what each new feature needs, and
+  `docs/add-a-feature.md` shows the code.
 <!--#endif -->
 <!--#if (UseGrpc) -->
 - `notes.proto` is a public contract: add fields with new numbers, never renumber or reuse one

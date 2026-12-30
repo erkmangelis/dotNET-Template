@@ -166,6 +166,11 @@ internal static class Commands
         if (result.Conflicts > 0)
         {
             Console.WriteLine($"{result.Conflicts} file(s) have conflict markers (<<<<<<< your project ... >>>>>>> template {result.ToVersion}). Resolve them, build, test and commit.");
+            if (!request.DryRun && !arguments.Flag("no-build"))
+            {
+                Console.WriteLine("The build is skipped until the markers are resolved: a file with markers never compiles.");
+            }
+
             return 1;
         }
 
@@ -175,8 +180,42 @@ internal static class Commands
             Console.WriteLine($"{checks} merged file(s) need a look: the notes under each say what.");
         }
 
-        Console.WriteLine(request.DryRun ? "Nothing was written." : "Review the changes with 'git diff', then build, test and commit.");
-        return 0;
+        if (request.DryRun)
+        {
+            Console.WriteLine("Nothing was written.");
+            return 0;
+        }
+
+        if (arguments.Flag("no-build"))
+        {
+            Console.WriteLine("Review the changes with 'git diff', then build, test and commit.");
+            return 0;
+        }
+
+        Console.WriteLine("Building the updated project (dotnet build; --no-build skips this)...");
+        var build = await ProjectBuild.RunAsync(Path.GetFullPath(request.ProjectDirectory), cancellationToken);
+        if (build.Succeeded)
+        {
+            Console.WriteLine("The build passed. Review the changes with 'git diff', then test and commit.");
+            return 0;
+        }
+
+        Console.WriteLine("The build failed after the merge. Fix these, then build, test and commit:");
+        foreach (var error in build.Errors.Take(ProjectBuild.ShownErrors))
+        {
+            Console.WriteLine($"  {error}");
+        }
+
+        if (build.Errors.Count > ProjectBuild.ShownErrors)
+        {
+            Console.WriteLine($"  ...and {build.Errors.Count - ProjectBuild.ShownErrors} more: run 'dotnet build' to see them all.");
+        }
+        else if (build.Errors.Count == 0)
+        {
+            Console.WriteLine("  (no compiler error lines; run 'dotnet build' to see what failed)");
+        }
+
+        return 1;
     }
 
     public static int Check(Catalog catalog, CommandLine arguments)
@@ -298,11 +337,12 @@ internal static class Commands
                 and the equivalent dotnet new command instead. The template is ek-api unless
                 --template (or a spec) names another; asked when nothing else is given.
             ek update [<project dir>] [--to <version|nupkg>] [--from <version|nupkg>] [--source <dir>]
-                      [--dry-run] [--allow-dirty]
+                      [--dry-run] [--allow-dirty] [--no-build]
                 Three-way merges the template's changes since the project's version (from its
                 template-origin.json) into the project. Conflicts get markers; nothing you changed
                 is overwritten. Needs a clean git working tree. The project's template comes
-                from its template-origin.json.
+                from its template-origin.json. Without conflicts it then runs dotnet build and
+                lists the compiler errors, if any (--no-build skips that).
             ek check <spec> [--<option> <value>]...   Validates a spec and prints the resolved options.
             ek templates                              The templates: ek-api, ek-session.
             ek list [-t <template>]                   Options, rules and presets of a template.

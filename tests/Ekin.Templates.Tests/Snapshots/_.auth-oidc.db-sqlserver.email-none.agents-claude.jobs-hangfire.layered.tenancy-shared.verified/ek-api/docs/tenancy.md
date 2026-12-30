@@ -76,7 +76,8 @@ to the others. Never check the role by hand in the handler.
   matches **nothing**, so code that forgets to name one reads no one's data rather than everyone's.
 - **Writes.** On save, a new tenant-owned row gets the current organization. A row of another
   organization, or one moved to another organization, throws instead of saving.
-- **Cache.** Note cache keys include the organization, because the cache sits in front of the filter.
+- **Cache.** Cache keys for tenant data include the organization, because the cache sits in front
+  of the filter.
 - **Jobs.** A job has no request, so its arguments carry the organization id and it calls
   `TenantContext.Enter` before it touches data (see `ImportNotesJob`).
 - **Files.** File records are tenant-owned, so another organization's files answer 404 like any row.

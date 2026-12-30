@@ -30,6 +30,10 @@ Server trial and the example apps asked for. The learning doc is
   email and display name.
 - `RequireOrganizationRole(...)` and `RequireOrganizationManager()` endpoint filters for roles inside
   an organization.
+- `docs/add-a-feature.md` in every `ek-api` project: one small feature built step by step (entity,
+  table, contracts, endpoints, rules, tests) with the code and why, showing only the parts the
+  project's options use. CI writes its code into each `--example none` project and builds and tests
+  it, so the guide cannot go stale.
 - `GET /v1/organizations/current`: the organization a request works in (the one named in
   `X-Organization-Id`, or the caller's personal one), with the caller's role and its language and
   time zone settings.
@@ -42,6 +46,8 @@ Server trial and the example apps asked for. The learning doc is
 - `ek update` checks every file it merged without conflict markers and lists the ones that need a
   look: a type or a line both sides added and the merge kept twice, or a doc whose text the
   template replaced.
+- `ek update` builds the project after a merge without conflicts and lists the compiler errors, so
+  a merge that no longer compiles shows at once (exit code 1). `--no-build` skips it.
 - `docs/database.md`: the code that depends on the database provider, to check when switching, and
   how to run with a login that is not `sa` on SQL Server.
 
@@ -52,6 +58,11 @@ Server trial and the example apps asked for. The learning doc is
 - `scripts/backup.sh` backs up SQL Server Express without `COMPRESSION`, which Express does not
   support.
 - With OpenID Connect, accepting an invitation needs the token's `email_verified` claim.
+
+### Fixed
+
+- `ek update --to` a release older than the `ek` tool no longer passes options that release does
+  not have (1.7.0's `--example` broke updates to 1.6.0).
 
 ## [1.6.0] - 2026-12-30
 

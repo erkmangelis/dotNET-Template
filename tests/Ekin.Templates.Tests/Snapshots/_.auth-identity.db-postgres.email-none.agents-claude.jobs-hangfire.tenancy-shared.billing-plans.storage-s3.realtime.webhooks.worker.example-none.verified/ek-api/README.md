@@ -75,8 +75,8 @@ Outside Development the app needs `DataProtection:Certificate`
 (`bash scripts/dataprotection-certificate.sh`). Security events go to the `Acme.Notes.Security` log
 category. All of it: [docs/account-security.md](docs/account-security.md).
 
-To get a confirmed `dev@example.com` user with sample notes, set a password in user secrets before
-the first run: `dotnet user-secrets set DevelopmentSeed:UserPassword "<password>" --project src/Acme.Notes.Api`.
+To get a confirmed `dev@example.com` admin, set a password in user secrets before the first run:
+`dotnet user-secrets set DevelopmentSeed:UserPassword "<password>" --project src/Acme.Notes.Api`.
 
 No email provider is set up (the template's `--email smtp` option adds one), so outside Development
 confirmation emails are dropped and logged as a warning. Until you add one, either confirm users in
@@ -86,7 +86,7 @@ the database or set `Identity__SignIn__RequireConfirmedEmail=false`.
 
 Endpoints check permissions; roles grant them. `src/Acme.Notes.Api/Features/Auth/Permissions.cs`
 lists both: `admin` can do everything, `auditor` can read everything. Admin endpoints live under
-`/v1/admin`, for example `GET /v1/admin/notes`.
+`/v1/admin`, for example `GET /v1/admin/audit`.
 The roles are seeded by the migrations. Admins change a user's roles with
 `PUT /v1/admin/users/{id}/roles`; the change applies from the user's next sign-in. To make the first
 admin, add the role in the database:
@@ -106,12 +106,12 @@ creates one, and the response shows the key once:
 
 ```http
 POST /v1/api-keys
-{ "name": "Nightly export", "scopes": ["notes:read"], "expiresInDays": 90 }
+{ "name": "Nightly export", "scopes": ["files:read"], "expiresInDays": 90 }
 ```
 
-Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes
-(`notes:read`, `notes:write`), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
-hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
+Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes (the ones
+named in `ApiKeyScopes`: add one for each group of endpoints a key may call), and it never
+reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256 hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
 for `overlapHours` (default 0), and `DELETE /v1/api-keys/{id}` revokes it.
 A key carries its owner's roles, so an endpoint whose policy also asks for a permission
 (`AddUserOrKeyPolicy(name, scope, permission)`) takes the key only while its owner holds that
@@ -139,6 +139,9 @@ container and runs the k6 load test in `loadtest/` against it ([docs/load-testin
 and code flaws ([docs/security-scanning.md](docs/security-scanning.md)).
 
 ## Layout
+
+To add your own feature, [docs/add-a-feature.md](docs/add-a-feature.md) builds one step by step,
+with the code and why each part is written that way.
 
 ```text
 src/Acme.Notes.Api/

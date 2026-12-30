@@ -77,4 +77,4 @@ All settings can be set as environment variables with `__` between sections.
 | `ForwardedHeaders__KnownNetworks__0` | none | Proxy networks trusted for `X-Forwarded-*` |
 | `RateLimiting__Enabled` | `true` | Rate limiting; `RATE_LIMITING_ENABLED=false` in `.env` turns it off for a load test |
 | `Localization__Languages__0` | `en`, `tr` | Languages the API answers in; see [localization.md](localization.md) |
-| `FeatureManagement__NoteExport` | `true` | Feature flags; see [feature-flags.md](feature-flags.md) |
+| `FeatureManagement__<Flag>` | per flag | Feature flags; see [feature-flags.md](feature-flags.md) |

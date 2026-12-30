@@ -17,9 +17,9 @@ pricing page and your code, so it changes with a release, not with a click.
 "Billing": {
   "DefaultPlan": "free",
   "Plans": {
-    "free": { "Name": "Free", "Limits": { "notes": 100, "members": 3 } },
-    "pro": { "Name": "Pro", "Features": [ "note-export" ], "Limits": { "notes": 10000, "members": 50 } },
-    "enterprise": { "Name": "Enterprise", "Features": [ "note-export" ] }
+    "free": { "Name": "Free", "Limits": { "members": 3 } },
+    "pro": { "Name": "Pro", "Limits": { "members": 50 } },
+    "enterprise": { "Name": "Enterprise" }
   }
 }
 ```
@@ -27,8 +27,8 @@ pricing page and your code, so it changes with a release, not with a click.
 - A plan id is lower case with dashes. Organizations with no subscription are on `DefaultPlan`.
 - `Features` lists what a plan includes. The names are constants in `PlanFeatures`.
 - `Limits` sets a number per meter. A meter a plan does not name has no limit. The meters are
-  constants in `Meters`: `notes` counts notes created per calendar month (UTC), and `members` counts
-  the organization's members and open invitations.
+  constants in `Meters`: `members` counts the organization's members and open invitations. Add a
+  meter there for each thing your plans limit.
 - A feature or meter the code does not know stops the app at startup, so a typo cannot quietly
   give a plan everything.
 
@@ -37,10 +37,11 @@ pricing page and your code, so it changes with a release, not with a click.
 ### Gating a feature
 
 Add the feature's name to `PlanFeatures`, list it in the plans that include it, and put
-`.RequireEntitlement(PlanFeatures.X)` on the endpoint. Note export is the example:
+`.RequireEntitlement(PlanFeatures.X)` on the endpoint, for example an order export only some plans
+include:
 
 ```csharp
-notes.MapGet("/export", Export).RequireEntitlement(PlanFeatures.NoteExport);
+orders.MapGet("/export", Export).RequireEntitlement(PlanFeatures.OrderExport);
 ```
 
 The endpoint must run in an organization (`RequireOrganization()`); the filter reads the plan of the
@@ -54,9 +55,9 @@ requests at the same moment cannot pass the limit together. Give the usage back 
 when the work does not happen after all:
 
 ```csharp
-if (!await entitlements.TryUseAsync(Meters.Notes, 1, cancellationToken))
+if (!await entitlements.TryUseAsync(Meters.Orders, 1, cancellationToken))
 {
-    return PlanProblems.LimitReached(Meters.Notes, (await entitlements.PlanAsync(cancellationToken)).LimitFor(Meters.Notes));
+    return PlanProblems.LimitReached(Meters.Orders, (await entitlements.PlanAsync(cancellationToken)).LimitFor(Meters.Orders));
 }
 ```
 
@@ -70,8 +71,8 @@ meter's number. (Before 1.6.0 the page showed the seat count for every meter tha
 Both 402 answers carry the reason as extensions, so a client knows what to offer:
 
 ```json
-{ "status": 402, "title": "Plan limit reached", "meter": "notes", "limit": 100 }
-{ "status": 402, "title": "Not in your plan", "feature": "note-export" }
+{ "status": 402, "title": "Plan limit reached", "meter": "members", "limit": 3 }
+{ "status": 402, "title": "Not in your plan", "feature": "order-export" }
 ```
 
 ### Feature flags by plan

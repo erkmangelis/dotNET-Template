@@ -44,7 +44,7 @@ provider: see [docs/enterprise-sso.md](docs/enterprise-sso.md).
 
 Endpoints check permissions; roles grant them. `src/Acme.Notes.Api/Features/Auth/Permissions.cs`
 lists both: `admin` can do everything, `auditor` can read everything. Admin endpoints live under
-`/v1/admin`, for example `GET /v1/admin/notes`.
+`/v1/admin`, for example `GET /v1/admin/audit`.
 Roles come from the provider's tokens (`Oidc:RoleClaim`). Create realm or app roles named `admin`
 and `auditor` there and assign them to users.
 
@@ -55,12 +55,12 @@ creates one, and the response shows the key once:
 
 ```http
 POST /v1/api-keys
-{ "name": "Nightly export", "scopes": ["notes:read"], "expiresInDays": 90 }
+{ "name": "Nightly export", "scopes": ["orders:read"], "expiresInDays": 90 }
 ```
 
-Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes
-(`notes:read`, `notes:write`), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
-hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
+Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes (the ones
+named in `ApiKeyScopes`: add one for each group of endpoints a key may call), and it never
+reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256 hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
 for `overlapHours` (default 0), and `DELETE /v1/api-keys/{id}` revokes it.
 The provider owns the accounts, so the API cannot see that a person was removed or blocked there:
 their keys keep working until they expire (365 days at most). Revoke a leaving person's keys
@@ -89,6 +89,9 @@ container and runs the k6 load test in `loadtest/` against it ([docs/load-testin
 and code flaws ([docs/security-scanning.md](docs/security-scanning.md)).
 
 ## Layout
+
+To add your own feature, [docs/add-a-feature.md](docs/add-a-feature.md) builds one step by step,
+with the code and why each part is written that way.
 
 ```text
 src/Acme.Notes.Api/

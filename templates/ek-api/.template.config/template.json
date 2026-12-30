@@ -1006,6 +1006,12 @@
           ]
         },
         {
+          "condition": "(!UseNotes)",
+          "rename": {
+            "loadtest/notes.js": "loadtest/api.js"
+          }
+        },
+        {
           "condition": "(UseLayered)",
           "rename": {
             "src/MyProject.Api/Common/RecordMetadata.cs": "src/MyProject.Domain/Common/RecordMetadata.cs",

@@ -7,11 +7,12 @@ secrets can all set them, and a change to `appsettings.json` applies without a r
 
 ```json
 "FeatureManagement": {
-  "NoteExport": true
+  "NewCheckout": false
 }
 ```
 
-In compose, override one with an environment variable: `FeatureManagement__NoteExport: "false"`.
+In compose, override one with an environment variable: `FeatureManagement__NewCheckout: "true"`.
+The project starts with no flags; `NewCheckout` here and below stands for one you add.
 
 ## Use a flag
 
@@ -19,7 +20,7 @@ Names live in `Infrastructure/FeatureFlags.cs`. Gate a whole endpoint, which ans
 flag is off:
 
 ```csharp
-notes.MapGet("/export", Export).WithFeatureGate(FeatureFlags.NoteExport);
+orders.MapPost("/checkout", CheckoutAsync).WithFeatureGate(FeatureFlags.NewCheckout);
 ```
 
 Or branch inside a handler:
@@ -28,8 +29,6 @@ Or branch inside a handler:
 if (await features.IsEnabledAsync(FeatureFlags.NewPricing)) { ... }   // IFeatureManager features
 ```
 
-`NoteExport` is the example: an operations switch for `GET /v1/notes/export`, which streams every
-matching note. It is on; turn it off if exports ever slow the database down.
 
 ## On for some callers
 
@@ -53,5 +52,6 @@ A flag can be on for part of the traffic instead of on or off:
 ## Keep flags few and short-lived
 
 A flag is a branch to test both ways. Remove a release flag, and the code for its losing side, once
-the feature is fully on. Keep long-lived flags for operations switches like `NoteExport`, and name
+the feature is fully on. Keep long-lived flags for operations switches (turning off an export that slows the database
+down, say), and name
 each one in `FeatureFlags` with a comment saying what it is for and who turns it off.

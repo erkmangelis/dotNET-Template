@@ -13,7 +13,7 @@ public sealed class MonitoringTests(ApiFactory api)
             .UseSetting("Monitoring:Prometheus:Port", "9464"));
         using var client = factory.CreateClient();
         await client.GetAsync("/health/live", TestContext.Current.CancellationToken);
-        await client.GetAsync($"/v1/notes/{Guid.NewGuid()}", TestContext.Current.CancellationToken);
+        await client.GetAsync("/v1/not-a-route", TestContext.Current.CancellationToken);
 
         var onApiPort = await client.GetAsync("/metrics", TestContext.Current.CancellationToken);
         using var scraper = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("http://localhost:9464") });

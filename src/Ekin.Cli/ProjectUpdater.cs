@@ -71,7 +71,7 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
             var before = await GenerateAsync(fromPackage, name, Path.Combine(work, "before"),
                 origin.Options.SelectMany(pair => new[] { $"--{pair.Key}", pair.Value }), cancellationToken);
             var after = await GenerateAsync(toPackage, name, Path.Combine(work, "after"),
-                resolved.Spec!.TemplateArguments(catalog), cancellationToken);
+                ArgumentsFor(toPackage, toVersion, resolved.Spec!), cancellationToken);
 
             byte[]? Project(string path)
             {
@@ -92,6 +92,31 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
         {
             Directory.Delete(work, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// The new version's arguments. This tool's catalog can be newer than the package it updates to
+    /// (<c>--to</c> an older release), so options that package does not take are left out: at their
+    /// default they change nothing, and any other value is reported.
+    /// </summary>
+    private List<string> ArgumentsFor(string package, string version, ResolvedSpec spec)
+    {
+        var takes = DotnetNew.ParametersOf(package, catalog.Template.ShortName);
+        var arguments = new List<string>();
+        foreach (var option in catalog.Options)
+        {
+            var value = spec.Options[option.Name];
+            if (takes is null || takes.Contains(option.Name))
+            {
+                arguments.AddRange([$"--{option.Name}", value]);
+            }
+            else if (value != option.Default)
+            {
+                log.WriteLine($"warning: {version} has no option '{option.Name}', so '{value}' is left out.");
+            }
+        }
+
+        return arguments;
     }
 
     private async Task<Dictionary<string, GeneratedFile>> GenerateAsync(

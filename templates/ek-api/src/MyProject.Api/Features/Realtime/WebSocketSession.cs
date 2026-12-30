@@ -10,7 +10,11 @@ namespace MyProject.Api.Features.Realtime;
 /// <code>
 /// client: {"type":"hello","versions":[1]}
 /// server: {"type":"welcome","version":1,"connectionId":"…"}
+#if (UseNotes)
 /// server: {"type":"event","id":"…","event":"note.created","occurredAt":"…","data":{…}}
+#else
+/// server: {"type":"event","id":"…","event":"order.created","occurredAt":"…","data":{…}}
+#endif
 /// client: {"type":"ping"}             server: {"type":"pong"}
 /// </code>
 /// The server picks the highest version both sides know. A client that offers none it knows gets an

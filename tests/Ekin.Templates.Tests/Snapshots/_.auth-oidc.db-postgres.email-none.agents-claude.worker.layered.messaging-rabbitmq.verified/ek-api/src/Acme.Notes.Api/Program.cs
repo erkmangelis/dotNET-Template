@@ -13,7 +13,7 @@ builder.AddMessaging();
 var app = builder.Build();
 
 // Before anything that opens a connection: on an empty SQL Server the migration creates the
-// database, and a connection tried before that (Hangfire's storage, mapped below) fails the start.
+// database, and a connection tried before that (a job store's, for one) fails the start.
 await app.PrepareDatabaseAsync();
 
 app.UseApiDefaults();

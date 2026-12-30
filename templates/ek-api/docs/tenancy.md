@@ -99,9 +99,14 @@ to the others. Never check the role by hand in the handler.
   matches **nothing**, so code that forgets to name one reads no one's data rather than everyone's.
 - **Writes.** On save, a new tenant-owned row gets the current organization. A row of another
   organization, or one moved to another organization, throws instead of saving.
-- **Cache.** Note cache keys include the organization, because the cache sits in front of the filter.
+- **Cache.** Cache keys for tenant data include the organization, because the cache sits in front
+  of the filter.
 - **Jobs.** A job has no request, so its arguments carry the organization id and it calls
+<!--#if (UseNotes) -->
   `TenantContext.Enter` before it touches data (see `ImportNotesJob`).
+<!--#else -->
+  `TenantContext.Enter` before it touches data.
+<!--#endif -->
 - **Files.** File records are tenant-owned, so another organization's files answer 404 like any row.
 - **Idempotency keys** belong to the caller within one organization.
 - **Cross-tenant work** (cleanup, purges, platform admin lists) turns the filter off by name,
@@ -142,7 +147,11 @@ targeting group `organization:<id>`, so a flag can be on for named organizations
 
 ```json
 "FeatureManagement": {
+<!--#if (UseNotes) -->
   "NoteExport": {
+<!--#else -->
+  "NewCheckout": {
+<!--#endif -->
     "EnabledFor": [
       { "Name": "Microsoft.Targeting", "Parameters": { "Audience": { "Groups": [ { "Name": "organization:0193c7a8-5b1e-7c4d-9f2a-6e8d1b3c4a5f", "RolloutPercentage": 100 } ] } } }
     ]
@@ -160,7 +169,11 @@ no database; an organization someone creates, typically a customer, gets its own
 | Database | Holds |
 | --- | --- |
 | Main (`ConnectionStrings:Default`) | accounts, roles, API keys, organizations, memberships, invitations, settings, support sessions, background jobs, and the data of personal organizations |
+<!--#if (UseNotes) -->
 | An organization's own | its notes, files, audit history and idempotency records |
+<!--#else -->
+| An organization's own | its feature data, files, audit history and idempotency records |
+<!--#endif -->
 
 <!--#if (UseModuleContexts || UseMarten) -->
 **What stays in the main database.** Only `AppDbContext` is routed to an organization's database.
@@ -242,10 +255,17 @@ database that is gone: an organization's database is made before its row and dro
 is removed, so a listed organization without one is being erased. Before 1.6.0, an instance that
 started while another erased an organization could bring back its database, empty.
 
+<!--#if (UseNotes) -->
 **Work across organizations.** The note purge and file cleanup run once per database through
 `TenantDatabases.ForEachDatabaseAsync`, and the orphan sweep only deletes an object no database has a
 record of. `GET /v1/admin/notes` lists one database's notes: the main one, or with `organizationId`,
-that organization's. The audit history of an organization with its own database is in that database.
+that organization's.
+<!--#else -->
+**Work across organizations.** Cleanup jobs (the file cleanup, for one) run once per database
+through `TenantDatabases.ForEachDatabaseAsync`, and the orphan sweep only deletes an object no
+database has a record of. An admin list over tenant data reads one database: the main one, or with
+`organizationId`, that organization's.
+<!--#endif --> The audit history of an organization with its own database is in that database.
 
 **Backups.** Each database is backed up and restored on its own: that is the point of the model.
 `scripts/backup.sh` covers the main database; add one line per organization's database, or back up

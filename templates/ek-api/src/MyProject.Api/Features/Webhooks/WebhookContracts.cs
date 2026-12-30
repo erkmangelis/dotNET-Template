@@ -9,7 +9,11 @@ public sealed record CreateWebhookSubscriptionRequest
     [StringLength(WebhookSubscription.UrlMaxLength)]
     public string Url { get; init; } = string.Empty;
 
+#if (UseNotes)
     /// <summary>The event types to deliver, such as <c>note.created</c>.</summary>
+#else
+    /// <summary>The event types to deliver, from <c>AppEventTypes</c>.</summary>
+#endif
     [Required]
     [MinLength(1)]
     public string[] EventTypes { get; init; } = [];

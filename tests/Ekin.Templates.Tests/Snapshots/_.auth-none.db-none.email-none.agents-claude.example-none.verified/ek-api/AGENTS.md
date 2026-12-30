@@ -57,7 +57,8 @@ fits the task instead of improvising:
   timer. See `docs/background-work.md`.
 - The project started without a sample feature. Give each feature a service that every write goes
   through (limits, ownership, cache entries, events), and keep endpoints to turning its result
-  into an answer. `.ai/workflows/add-feature.md` lists what each new feature needs.
+  into an answer. `.ai/workflows/add-feature.md` lists what each new feature needs, and
+  `docs/add-a-feature.md` shows the code.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

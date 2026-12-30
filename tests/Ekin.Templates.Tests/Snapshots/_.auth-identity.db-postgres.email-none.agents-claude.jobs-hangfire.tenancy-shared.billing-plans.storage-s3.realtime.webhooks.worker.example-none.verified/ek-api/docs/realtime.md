@@ -12,7 +12,7 @@ events; pick the one that suits the client.
 Every event has the same shape:
 
 ```json
-{ "id": "…", "type": "note.created", "occurredAt": "2026-10-31T09:00:00Z", "data": { … } }
+{ "id": "…", "type": "order.created", "occurredAt": "2026-10-31T09:00:00Z", "data": { … } }
 ```
 
 A user hears only about their own records. Events with no user (system-wide events) go to everyone
@@ -20,10 +20,11 @@ connected.
 
 ## Publishing an event
 
-Endpoints publish through `AppEvents` after the change is saved, as the notes endpoints do:
+Endpoints publish through `AppEvents` after the change is saved. For an `orders` feature you might
+add, with `OrderCreated = "order.created"` in `AppEventTypes`:
 
 ```csharp
-await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, userId, NoteResponse.From(note)), cancellationToken);
+await events.PublishAsync(new AppEvent(AppEventTypes.OrderCreated, userId, OrderResponse.From(order)), cancellationToken);
 ```
 
 Add the type to `AppEventTypes` first. `AppEvents` hands the event to every `IAppEventSink`; the
@@ -48,7 +49,7 @@ await connection.start();
 
 ```js
 const events = new EventSource(`/v1/realtime/events?access_token=${accessToken}`);
-events.addEventListener("note.created", event => console.log(JSON.parse(event.data)));
+events.addEventListener("order.created", event => console.log(JSON.parse(event.data)));
 ```
 
 The stream starts with a `connected` event and sends a `heartbeat` event when it has been quiet for
@@ -62,7 +63,7 @@ versions it understands; the server picks one:
 ```text
 client: {"type":"hello","versions":[1]}
 server: {"type":"welcome","version":1,"connectionId":"…"}
-server: {"type":"event","id":"…","event":"note.created","occurredAt":"…","data":{…}}
+server: {"type":"event","id":"…","event":"order.created","occurredAt":"…","data":{…}}
 client: {"type":"ping"}        server: {"type":"pong","serverTime":"…"}
 ```
 

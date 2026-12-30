@@ -78,7 +78,8 @@ to the others. Never check the role by hand in the handler.
   matches **nothing**, so code that forgets to name one reads no one's data rather than everyone's.
 - **Writes.** On save, a new tenant-owned row gets the current organization. A row of another
   organization, or one moved to another organization, throws instead of saving.
-- **Cache.** Note cache keys include the organization, because the cache sits in front of the filter.
+- **Cache.** Cache keys for tenant data include the organization, because the cache sits in front
+  of the filter.
 - **Jobs.** A job has no request, so its arguments carry the organization id and it calls
   `TenantContext.Enter` before it touches data (see `ImportNotesJob`).
 - **Files.** File records are tenant-owned, so another organization's files answer 404 like any row.
@@ -181,7 +182,7 @@ started while another erased an organization could bring back its database, empt
 **Work across organizations.** The note purge and file cleanup run once per database through
 `TenantDatabases.ForEachDatabaseAsync`, and the orphan sweep only deletes an object no database has a
 record of. `GET /v1/admin/notes` lists one database's notes: the main one, or with `organizationId`,
-that organization's. The audit history of an organization with its own database is in that database.
+that organization's.
 
 **Backups.** Each database is backed up and restored on its own: that is the point of the model.
 `scripts/backup.sh` covers the main database; add one line per organization's database, or back up
