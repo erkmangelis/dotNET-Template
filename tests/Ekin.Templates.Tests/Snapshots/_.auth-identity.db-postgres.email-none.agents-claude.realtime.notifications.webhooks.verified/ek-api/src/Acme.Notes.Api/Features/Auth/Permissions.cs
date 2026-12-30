@@ -26,6 +26,9 @@ internal static class Permissions
     public const string AuditRead = "audit.read";
     public const string UsersRead = "users.read";
     public const string UsersManageRoles = "users.roles.manage";
+
+    /// <summary>Add a person by email: the account is made and they get a code to choose a password.</summary>
+    public const string UsersCreate = "users.create";
     public const string WebhooksManage = "webhooks.manage";
     public const string NotificationsSend = "notifications.send";
 
@@ -37,6 +40,7 @@ internal static class Permissions
             AuditRead,
             UsersRead,
             UsersManageRoles,
+            UsersCreate,
             WebhooksManage,
             NotificationsSend,
         ],

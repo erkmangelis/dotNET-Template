@@ -3,6 +3,17 @@
 What protects the accounts in this API beyond passwords and MFA, and what a client and an operator
 need to do about it. Each section names the OWASP ASVS 5.0 Level 2 requirement it meets.
 
+## Who may make an account (ASVS 6.4)
+
+`SignUp:Mode` decides it, in `SignUpPolicy`, for `POST /v1/auth/register` and for the first sign-in
+with an external provider alike: `Open` (the default) lets anyone register,
+and `Closed` nobody. A refused sign-up answers 403 with the code `sign_up_closed`; it says nothing
+about whether the email already has an account.
+
+In every mode an admin with `users.create` adds a person with `POST /v1/admin/users`. The account is
+made with the email confirmed, and the person gets a reset code by email to choose their own
+password: no admin ever knows it, and nothing is sent in a link that could be forwarded.
+
 ## Breached passwords are refused (ASVS 6.2.12)
 
 Every new password (registration, password change, reset) is checked against the

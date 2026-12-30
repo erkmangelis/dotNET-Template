@@ -59,7 +59,9 @@ fits the task instead of improvising:
 - Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
   timer. See `docs/background-work.md`.
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
-  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. Seed data and imports that
+  need past times save inside `RecordMetadata.AsOf(time)` instead. Mark a property that must not be
+  kept in the history or exports (a secret's hash, a token) `[NotAudited]`. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
 - Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:

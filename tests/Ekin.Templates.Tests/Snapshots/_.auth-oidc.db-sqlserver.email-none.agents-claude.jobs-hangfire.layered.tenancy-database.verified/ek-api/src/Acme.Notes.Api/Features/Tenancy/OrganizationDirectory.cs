@@ -7,6 +7,36 @@ internal sealed class OrganizationDirectory(AppDbContext db, TimeProvider time)
 {
     public const string PersonalName = "Personal";
 
+    /// <summary>
+    /// An organization's members, first to join first, with what the app knows of each: the email
+    /// their invitation went to (the provider keeps accounts, so someone who made the organization has none)
+    /// and the display name in their profile.
+    /// </summary>
+    public static async Task<MemberResponse[]> MembersAsync(AppDbContext db, Guid organizationId, CancellationToken cancellationToken)
+    {
+        var members = await db.Memberships.AsNoTracking()
+            .Where(membership => membership.OrganizationId == organizationId)
+            .OrderBy(membership => membership.JoinedAt).ThenBy(membership => membership.UserId)
+            .ToListAsync(cancellationToken);
+        var ids = members.Select(member => member.UserId).ToList();
+        var emails = (await db.Invitations.AsNoTracking()
+                .Where(invitation => invitation.OrganizationId == organizationId && invitation.AcceptedBy != null && ids.Contains(invitation.AcceptedBy))
+                .Select(invitation => new { invitation.AcceptedBy, invitation.Email, invitation.AcceptedAt })
+                .ToListAsync(cancellationToken))
+            .GroupBy(invitation => invitation.AcceptedBy!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => (string?)group.MaxBy(invitation => invitation.AcceptedAt)!.Email, StringComparer.Ordinal);
+        var names = await db.UserProfiles.AsNoTracking()
+            .Where(profile => ids.Contains(profile.UserId) && profile.DisplayName != null)
+            .ToDictionaryAsync(profile => profile.UserId, profile => profile.DisplayName, StringComparer.Ordinal, cancellationToken);
+
+        return [.. members.Select(member => new MemberResponse(
+            member.UserId,
+            member.Role,
+            member.JoinedAt,
+            emails.GetValueOrDefault(member.UserId),
+            names.GetValueOrDefault(member.UserId)))];
+    }
+
     public Task<Membership?> FindMembershipAsync(Guid organizationId, string userId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking()
             .FirstOrDefaultAsync(membership => membership.OrganizationId == organizationId && membership.UserId == userId, cancellationToken);

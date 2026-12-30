@@ -1,6 +1,6 @@
 ﻿// k6 load test for the session server: docs/load-testing.md.
 // Each virtual user opens a session, joins one of a few rooms, steers its dot ten times a second
-// and chats once a second, then leaves and starts again. It measures how long a chat message takes
+// and chats once a second, then leaves and starts again.
 // to come back through the room, and counts any reliable message that went missing.
 import { WebSocket } from "k6/websockets";
 import { setInterval, setTimeout, clearInterval } from "k6/timers";

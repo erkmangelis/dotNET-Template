@@ -67,7 +67,9 @@ fits the task instead of improvising:
   in `JobIdempotency.RunOnceAsync` with a key for that piece of work.
 - Work that only one instance may do at a time takes an `IDistributedLock` and skips when it is held.
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
-  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. Seed data and imports that
+  need past times save inside `RecordMetadata.AsOf(time)` instead. Mark a property that must not be
+  kept in the history or exports (a secret's hash, a token) `[NotAudited]`. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
 - Call models only through the injected `IChatClient` (and `IEmbeddingGenerator`), never a

@@ -86,7 +86,7 @@ func _receive(message: Dictionary) -> void:
 		"error":
 			push_warning(message["code"] + ": " + message["message"])
 
-# Steering the dots sample: send({"type": "input", "room": "lobby", "data": {"dx": 1, "dy": 0}})
+# An input for the room's game, for example: send({"type": "input", "room": "lobby", "data": {"dx": 1, "dy": 0}})
 ```
 
 ## Unity (C#, WebSocket)

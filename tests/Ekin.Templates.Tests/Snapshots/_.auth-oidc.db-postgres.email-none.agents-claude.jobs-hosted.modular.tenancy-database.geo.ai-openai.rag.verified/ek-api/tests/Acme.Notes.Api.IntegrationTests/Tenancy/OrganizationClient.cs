@@ -42,7 +42,7 @@ internal static class OrganizationClient
     public static async Task<Guid> PersonalOrganizationIdAsync(this HttpClient client)
     {
         // The first request that needs an organization makes it.
-        (await client.GetAsync("/v1/notes?pageSize=1", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        (await client.GetAsync("/v1/organizations/current", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
         var organizations = await client.GetFromJsonAsync<OrganizationResponse[]>("/v1/organizations", TestContext.Current.CancellationToken);
         return organizations!.Single(organization => organization.Personal).Id;
     }

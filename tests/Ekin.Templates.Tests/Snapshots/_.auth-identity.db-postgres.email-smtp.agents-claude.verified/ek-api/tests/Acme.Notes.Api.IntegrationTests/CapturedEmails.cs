@@ -17,6 +17,9 @@ public sealed partial class CapturedEmails : IEmailTransport
     internal string ConfirmationLinkFor(string email) =>
         new Uri(LinkPattern().Match(LastMessageTo(email).TextBody).Value).PathAndQuery;
 
+    internal string ResetCodeFor(string email) =>
+        CodePattern().Match(LastMessageTo(email).TextBody).Groups[1].Value;
+
     Task IEmailTransport.SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         _messages.Enqueue(message);
@@ -25,4 +28,7 @@ public sealed partial class CapturedEmails : IEmailTransport
 
     [GeneratedRegex(@"https?://\S+")]
     private static partial Regex LinkPattern();
+
+    [GeneratedRegex(@"code(?: is|:) (\S+?)\.?(?:\s|$)")]
+    private static partial Regex CodePattern();
 }

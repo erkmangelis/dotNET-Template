@@ -1,0 +1,71 @@
+﻿name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore
+      - name: Build (warnings are errors)
+        run: dotnet build --no-restore -c Release -warnaserror
+      - name: Format check
+        run: dotnet format --verify-no-changes --no-restore
+      - name: Test, with code coverage
+        run: dotnet test --no-build -c Release --coverlet --coverlet-output-format cobertura --results-directory "$RUNNER_TEMP/coverage"
+      # A report in the run's summary, not a gate: see docs/security-scanning.md.
+      - name: Coverage summary
+        if: always()
+        run: |
+          dotnet tool install --global dotnet-reportgenerator-globaltool --version 5.6.4
+          reportgenerator -reports:"$RUNNER_TEMP/coverage/**/*.cobertura*.xml" -targetdir:"$RUNNER_TEMP/coverage-report" -reporttypes:MarkdownSummaryGithub
+          cat "$RUNNER_TEMP/coverage-report/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Start with docker compose
+        run: |
+          # One machine opens every connection, so allow more than the production limit per address.
+          echo "MAX_CONNECTIONS_PER_ADDRESS=1000" > .env
+          docker compose up -d --build
+      - name: Wait for /health/ready
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:8080/health/ready && exit 0
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Scan the image for known vulnerabilities (Trivy)
+        # Fails on high and critical findings that have a fixed version; see docs/security-scanning.md.
+        run: |
+          for image in $(docker compose config --format json | jq -r '.services[] | select(.build) | .image' | sort -u); do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.77.0 \
+              image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore --no-progress --skip-version-check "$image"
+          done
+      - name: Load test with k6 (fails when its thresholds are missed)
+        run: docker run --rm -i --network host -e VUS=20 -e DURATION=20s grafana/k6:2.4.0 run - < loadtest/sessions.js
+      - name: Logs
+        if: failure()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down -v

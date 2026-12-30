@@ -78,8 +78,8 @@ public sealed class OrganizationSettingsTests(ApiFactory api)
         var organization = await alice.Client.CreateOrganizationAsync();
         (await alice.Client.PutAsJsonAsync($"/v1/organizations/{organization.Id}/settings", new { language = "tr" }, Token)).EnsureSuccessStatusCode();
 
-        var unasked = await alice.Client.GetInAsync(organization.Id, "/v1/notes");
-        using var asked = new HttpRequestMessage(HttpMethod.Get, "/v1/notes");
+        var unasked = await alice.Client.GetInAsync(organization.Id, "/v1/organizations/current");
+        using var asked = new HttpRequestMessage(HttpMethod.Get, "/v1/organizations/current");
         asked.Headers.Add(TenantResolution.HeaderName, organization.Id.ToString());
         asked.Headers.AcceptLanguage.ParseAdd("en");
         var askedResponse = await alice.Client.SendAsync(asked, Token);

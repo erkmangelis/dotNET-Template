@@ -158,23 +158,27 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActo
         foreach (var property in entry.Properties)
         {
             var metadata = property.Metadata;
-            if (_unaudited.Contains(metadata.Name) || metadata.IsConcurrencyToken || metadata.IsShadowProperty())
+            if (_unaudited.Contains(metadata.Name) || metadata.IsConcurrencyToken || metadata.IsShadowProperty()
+                || metadata.PropertyInfo?.IsDefined(typeof(NotAuditedAttribute), inherit: true) == true)
             {
                 continue;
             }
 
             if (action == AuditAction.Created)
             {
-                changes[metadata.Name] = new AuditChange(null, property.CurrentValue);
+                changes[metadata.Name] = new AuditChange(null, Value(property.CurrentValue));
             }
             else if (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue))
             {
-                changes[metadata.Name] = new AuditChange(property.OriginalValue, property.CurrentValue);
+                changes[metadata.Name] = new AuditChange(Value(property.OriginalValue), Value(property.CurrentValue));
             }
         }
 
         return changes;
     }
+
+    /// <summary>A value as the history keeps it: a geometry as WKT text (<c>POINT (28.97 41.01)</c>), not its object graph.</summary>
+    private static object? Value(object? value) => value is NetTopologySuite.Geometries.Geometry geometry ? geometry.AsText() : value;
 }
 
 /// <summary>

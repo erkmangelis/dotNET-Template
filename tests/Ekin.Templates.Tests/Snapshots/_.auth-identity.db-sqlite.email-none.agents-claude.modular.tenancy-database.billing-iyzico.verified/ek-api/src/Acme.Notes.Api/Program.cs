@@ -13,6 +13,10 @@ builder.Services.AddNoteApi();
 
 var app = builder.Build();
 
+// Before anything that opens a connection: on an empty SQL Server the migration creates the
+// database, and a connection tried before that (Hangfire's storage, mapped below) fails the start.
+await app.PrepareDatabaseAsync();
+
 app.UseApiDefaults();
 app.MapHealthEndpoints();
 
@@ -37,5 +41,4 @@ admin.MapBillingAdminEndpoints();
 admin.MapImpersonationAdminEndpoints();
 admin.MapUserAdminEndpoints();
 
-await app.PrepareDatabaseAsync();
 await app.RunAsync();

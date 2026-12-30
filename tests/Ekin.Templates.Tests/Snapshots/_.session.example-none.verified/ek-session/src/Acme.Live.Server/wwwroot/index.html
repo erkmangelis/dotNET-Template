@@ -1,0 +1,37 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acme.Live session test page</title>
+  <link rel="stylesheet" href="client.css">
+  <script type="module" src="client.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Acme.Live</h1>
+    <p>Development test page. Open it in two windows, join the same room, and move with the arrow keys or WASD.</p>
+  </header>
+  <main>
+    <section class="controls">
+      <form id="connect">
+        <label>Name <input id="name" maxlength="32" value="Guest" autocomplete="off"></label>
+        <button type="submit" id="connect-button">Connect</button>
+      </form>
+      <form id="join">
+        <label>Room <input id="room" maxlength="32" value="lobby" pattern="[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?" autocomplete="off"></label>
+        <button type="submit" disabled>Join</button>
+      </form>
+      <p id="status" role="status">Not connected.</p>
+    </section>
+    <canvas id="field" width="500" height="500" aria-label="Dots in the room"></canvas>
+    <section class="chat">
+      <ol id="log" aria-live="polite"></ol>
+      <form id="say">
+        <input id="text" maxlength="500" placeholder="Say something" autocomplete="off">
+        <button type="submit" disabled>Send</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

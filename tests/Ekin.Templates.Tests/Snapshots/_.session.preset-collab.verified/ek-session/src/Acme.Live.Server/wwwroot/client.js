@@ -79,7 +79,7 @@ function receive(message) {
       room = message.room;
       members.clear();
       for (const member of message.members) members.set(member.id, member.name);
-      if (message.state) dots = message.state.dots;
+      if (message.state) dots = message.state.dots ?? [];
       log(`You are in ${room} with ${members.size - 1} others.`, true);
       break;
     case "member-joined":
@@ -94,7 +94,7 @@ function receive(message) {
       if (message.room === room) { room = null; dots = []; }
       break;
     case "state":
-      if (message.room === room) dots = message.data.dots;
+      if (message.room === room) dots = message.data?.dots ?? [];
       break;
     case "chat":
       log(`${message.from.name}: ${message.text}`);

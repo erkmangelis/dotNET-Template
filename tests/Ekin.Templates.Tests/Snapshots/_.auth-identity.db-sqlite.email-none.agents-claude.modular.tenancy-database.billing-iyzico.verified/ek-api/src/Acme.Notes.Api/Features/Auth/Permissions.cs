@@ -44,6 +44,9 @@ internal static class Permissions
     public const string UsersRead = "users.read";
     public const string UsersManageRoles = "users.roles.manage";
 
+    /// <summary>Add a person by email: the account is made and they get a code to choose a password.</summary>
+    public const string UsersCreate = "users.create";
+
     public static readonly IReadOnlyDictionary<string, string[]> ByRole = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         [Roles.Admin] =
@@ -58,6 +61,7 @@ internal static class Permissions
             UsersImpersonate,
             UsersRead,
             UsersManageRoles,
+            UsersCreate,
         ],
         [Roles.Auditor] = [NotesReadAll, AuditRead, OrganizationsRead, UsersRead],
     };

@@ -1,0 +1,109 @@
+﻿using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Acme.Notes.Api.IntegrationTests.Tenancy;
+
+/// <summary>
+/// Organizations people create keep their data in a database of their own; personal organizations,
+/// accounts and organizations themselves stay in the main one. Every path that reaches data must
+/// find the right database: requests, jobs, cleanup and platform admins.
+/// </summary>
+public sealed class TenantDatabaseTests(ApiFactory api)
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_new_organization_gets_a_migrated_database_of_its_own()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var database = await scope.ServiceProvider.GetRequiredService<TenantDatabases>().ForOrganizationAsync(organization.Id, Token);
+        var db = scope.ServiceProvider.ForOrganization(organization.Id).GetRequiredService<AppDbContext>();
+
+        Assert.NotNull(database.Name);
+        Assert.Contains(organization.Id.ToString("N"), database.Name, StringComparison.Ordinal);
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync(Token));
+        alice.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Platform_admins_see_each_database_and_its_migrations()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        var admin = await TestUsers.SignInNewUserAsync(api, Roles.Admin);
+
+        var databases = await admin.Client.GetFromJsonAsync<TenantDatabaseStatus[]>("/v1/admin/organizations/databases", Token);
+        var migrated = await admin.Client.PostAsync("/v1/admin/organizations/databases/migrate", null, Token);
+
+        var own = Assert.Single(databases!, status => status.OrganizationId == organization.Id);
+        Assert.True(own.Applied > 0);
+        Assert.Empty(own.Pending);
+        Assert.Null(own.Error);
+        Assert.Equal(HttpStatusCode.OK, migrated.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await alice.Client.GetAsync("/v1/admin/organizations/databases", Token)).StatusCode);
+        alice.Client.Dispose();
+        admin.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Work_over_every_database_skips_one_dropped_while_its_organization_is_erased()
+    {
+        // Erasing an organization drops its database a moment before the organization row goes, so
+        // work over every database can find a name that no longer has a database behind it.
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        await using var scope = api.Services.CreateAsyncScope();
+        var databases = scope.ServiceProvider.GetRequiredService<TenantDatabases>();
+        await databases.DropAsync(organization.Id, await databases.ForOrganizationAsync(organization.Id, Token), Token);
+
+        var counts = await databases.ForEachDatabaseAsync(
+            (services, cancellationToken) => services.GetRequiredService<AppDbContext>().AuditEntries.IgnoreQueryFilters().CountAsync(cancellationToken),
+            Token);
+
+        Assert.NotEmpty(counts);
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.Where(stored => stored.Id == organization.Id).ExecuteDeleteAsync(Token);
+        alice.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Two_runs_dropping_the_same_database_at_once_both_succeed()
+    {
+        // Two instances' cleanup loops can erase the same organization side by side; whichever drops
+        // the database second must not fail because it is already gone.
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        await using var scope = api.Services.CreateAsyncScope();
+        var databases = scope.ServiceProvider.GetRequiredService<TenantDatabases>();
+        var database = await databases.ForOrganizationAsync(organization.Id, Token);
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => databases.DropAsync(organization.Id, database, Token)));
+        await databases.DropAsync(organization.Id, database, Token);
+
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.Where(stored => stored.Id == organization.Id).ExecuteDeleteAsync(Token);
+        alice.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Migrating_every_database_does_not_make_one_that_erasing_dropped()
+    {
+        // Erasing drops the database first and removes the organization's row after; another
+        // instance starting in between migrates every organization it still sees.
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        await using var scope = api.Services.CreateAsyncScope();
+        var databases = scope.ServiceProvider.GetRequiredService<TenantDatabases>();
+        var database = await databases.ForOrganizationAsync(organization.Id, Token);
+        await databases.DropAsync(organization.Id, database, Token);
+
+        await databases.MigrateAllAsync(Token);
+
+        Assert.False(await databases.ExistsAsync(database, Token));
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.Where(stored => stored.Id == organization.Id).ExecuteDeleteAsync(Token);
+        alice.Client.Dispose();
+    }
+}

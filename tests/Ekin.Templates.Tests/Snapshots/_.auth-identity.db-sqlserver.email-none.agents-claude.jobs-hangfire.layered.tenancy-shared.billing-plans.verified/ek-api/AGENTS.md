@@ -70,7 +70,9 @@ fits the task instead of improvising:
   in `JobIdempotency.RunOnceAsync` with a key for that piece of work.
 - Work that only one instance may do at a time takes an `IDistributedLock` and skips when it is held.
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
-  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. Seed data and imports that
+  need past times save inside `RecordMetadata.AsOf(time)` instead. Mark a property that must not be
+  kept in the history or exports (a secret's hash, a token) `[NotAudited]`. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
 - Every entity an organization owns implements `ITenantOwned`, and its endpoints' group calls
@@ -81,6 +83,8 @@ fits the task instead of improvising:
   keys for tenant data include the organization. See `docs/tenancy.md`.
 - Per-organization settings live in `OrganizationSettings` and reach code as `ITenantContext.Settings`.
   Add a setting to the entity, `TenantSettings` and the settings endpoints together.
+- An endpoint only some roles of an organization may use calls `.RequireOrganizationRole(...)`
+  (`.RequireOrganizationManager()` for owners and admins); never compare `ITenantContext.Role` by hand.
 - Organization and account data leave through `DataExport` and go through `DataDeletion`, never by
   hand. Tenant-owned tables are exported and erased by themselves; data kept anywhere else (object
   storage, another context, rows keyed by user id) gets an `IOrganizationData` or `IAccountData`
@@ -123,10 +127,12 @@ fits the task instead of improvising:
   Every sign-in goes through `AppSignInManager` and every credential change through `AppUserManager`,
   which keep sessions and the security log right: never sign in or write credentials around them.
   Log security events through `SecurityLog`, never with a user's email. See `docs/account-security.md`.
+- Who may make an account is `SignUp:Mode` (`SignUpPolicy`), for registration and a first external
+  sign-in alike; admins add people with `POST /v1/admin/users`. Never create accounts around them.
 - Guard admin endpoints with `.RequirePermission(Permissions.X)`, never with role names. Roles map
   to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.
 - Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`,
-  see `AddNotes`) with a scope from `ApiKeyScopes`. Everything else stays user-only, so keys never
+  see `AddNotes`) with a scope from `ApiKeyScopes`.
   manage keys or reach admin endpoints. Shared data guarded by a permission takes keys only with
   `AddUserOrKeyPolicy(name, scope, permission)`, which a key passes only when its owner holds the
   permission. Never write "the user has the permission, or the key has the scope": anyone can make a key.
@@ -134,7 +140,7 @@ fits the task instead of improvising:
   not 403, for another user's resource.
 - Add an integration test proving one user cannot read or change another user's data.
 - Add an integration test proving one organization cannot read or change another's data, with the
-  same user in both (`TenantIsolationTests` is the example). Another organization's organization
+  same user in both (a `TenantIsolationTests` class). Another organization's organization
   endpoints answer 404, and so does another organization's resource. Naming an organization the
   caller is not a member of in `X-Organization-Id` answers 403 ("Not a member"), before any endpoint runs.
 - Support sessions (`Features/Auth/Impersonation.cs`) act as a user. Mark every endpoint that changes

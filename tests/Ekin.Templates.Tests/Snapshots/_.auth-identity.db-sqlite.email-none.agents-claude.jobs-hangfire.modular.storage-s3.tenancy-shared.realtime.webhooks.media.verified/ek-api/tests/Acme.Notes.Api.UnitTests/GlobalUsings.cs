@@ -5,6 +5,7 @@ global using Acme.Notes.Api.Features.Auth;
 global using Acme.Notes.Api.Features.Compliance;
 global using Acme.Notes.Api.Features.Files;
 global using Acme.Notes.Api.Features.Media;
+global using Acme.Notes.Api.Features.Tenancy;
 global using Acme.Notes.Api.Features.Webhooks;
 global using Acme.Notes.Api.Infrastructure;
 global using Acme.Notes.Api.Infrastructure.Http;

@@ -57,6 +57,13 @@ Browser frontends on the same site (for example a Next.js app on `app.example.co
 If the frontend calls the API from another origin, list it in `Cors:AllowedOrigins` and set
 `Cors:AllowCredentials` to `true`. A frontend that proxies the API under its own origin needs neither.
 
+Who may sign up is `SignUp:Mode`: `Open` (the default) lets anyone register,
+`InviteOnly` only an email an organization invited and that has not joined yet,
+and `Closed` nobody. The mode covers a first sign-in with an external provider too. In every mode
+an admin can add a person with `POST /v1/admin/users` `{ "email": "...", "roles": [] }` (permission
+`users.create`): the account is made and the person gets an email with a code to choose a password
+at `POST /v1/auth/resetPassword`. An app for one team usually runs `Closed`.
+
 Account security: passwords found in data breaches are refused; `GET /v1/auth/sessions` lists the
 signed-in devices and `DELETE /v1/auth/sessions/{id}` ends one; changing the email, two-factor
 settings, passkeys or API keys more than five minutes after signing in answers 403

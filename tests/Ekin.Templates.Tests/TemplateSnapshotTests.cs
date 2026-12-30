@@ -416,6 +416,26 @@ public sealed partial class TemplateSnapshotTests
             auth, db, "none", "claude", "hangfire", worker: worker, storage: "s3", realtime: events, webhooks: events,
             architecture: architecture, tenancy: tenancy, media: true);
 
+    /// <summary>
+    /// <c>--example none</c>: no sample feature, bare and with accounts, organizations, plans, files,
+    /// events and a worker, the options whose code the sample used to show.
+    /// </summary>
+    public static TheoryData<string, string, string, string, bool> BlankCombinations => new()
+    {
+        { "none", "none", "none", "none", false },
+        { "identity", "postgres", "shared", "plans", true },
+        { "oidc", "sqlserver", "database", "none", false },
+    };
+
+    [Theory]
+    [MemberData(nameof(BlankCombinations))]
+    public Task Starting_without_the_sample_matches_its_snapshots(string auth, string db, string tenancy, string billing, bool platform) =>
+        VerifyAsync(
+            Scenario(auth, db, "none", "claude", platform ? "hangfire" : "none") + (tenancy == "none" ? "" : $".tenancy-{tenancy}")
+                + (billing == "none" ? "" : $".billing-{billing}") + (platform ? ".storage-s3.realtime.webhooks.worker" : "") + ".example-none",
+            auth, db, "none", "claude", platform ? "hangfire" : "none", worker: platform, storage: platform ? "s3" : "none",
+            realtime: platform, webhooks: platform, tenancy: tenancy, billing: billing, example: "none");
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -466,7 +486,8 @@ public sealed partial class TemplateSnapshotTests
         bool graphql = false,
         bool helm = false,
         string iac = "none",
-        bool media = false)
+        bool media = false,
+        string example = "notes")
     {
         string[] templateArgs =
         [
@@ -479,7 +500,7 @@ public sealed partial class TemplateSnapshotTests
             "--grpc", grpc ? "true" : "false", "--graphql", graphql ? "true" : "false",
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
             "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false",
-            "--helm", helm ? "true" : "false", "--iac", iac, "--media", media ? "true" : "false", "--agents", agents,
+            "--helm", helm ? "true" : "false", "--iac", iac, "--media", media ? "true" : "false", "--example", example, "--agents", agents,
         ];
         var options = new TemplateVerifierOptions(templateName: "ek-api")
         {

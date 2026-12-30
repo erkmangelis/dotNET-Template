@@ -7,13 +7,13 @@ the state and its rules. `src/Acme.Live.Server/Rooms/Dots/DotsGame.cs` is the sa
 1. **Name the state and the input.** Write records for the input a member sends (the `data` of an
    `input` message) and the state everyone receives, in a folder `Rooms/<Game>/`. Add both to a
    `JsonSerializerContext` for that game, with `UnmappedMemberHandling.Disallow` so unknown fields
-   are refused, like `DotsJson`.
+   are refused.
 2. **Write the game.** A class that implements `IRoomGame`:
    - `Join` and `Leave` add and remove the member's part of the state.
    - `Input` checks the input (types, ranges, whose turn it is) and stores it. Return false for
      anything invalid; the room answers with a `bad-input` error. Never trust the client's numbers.
    - `Tick` advances the state by the elapsed time it is given and returns the state to send, or
-     null when nothing changed. Cap the elapsed time, as `DotsGame` does, so a pause does not jump.
+     null when nothing changed. Cap the elapsed time (for example at a quarter second) so a pause does not jump.
    - `Snapshot` returns the whole state for someone who just joined.
    - `CanJoin` (optional) refuses a member: players chosen beforehand, no late joiners. The room
      answers `join-refused`.
@@ -30,7 +30,8 @@ the state and its rules. `src/Acme.Live.Server/Rooms/Dots/DotsGame.cs` is the sa
 5. **Test it.** Unit tests call the game's methods directly with chosen elapsed times
    (`tests/Acme.Live.Server.UnitTests/DotsGameTests.cs`): movement or rules, bad inputs refused,
    null from `Tick` when nothing changed. Add one integration test that joins two clients and sees
-   a state change, like `Members_of_a_room_see_each_other_join_chat_and_move`.
+   a state change, like `Members_of_a_room_see_each_other_join_chat_and_move`. Then register your
+   factory in the tests' `ServerFactory` or drop the tests' own `EchoGame` if it is there.
 6. **Docs.** Describe the input and state in `docs/rooms.md`, and update the test page in
    `wwwroot/` if the sample game goes away.
 7. **Check.** Run the commands in the root `AGENTS.md`.

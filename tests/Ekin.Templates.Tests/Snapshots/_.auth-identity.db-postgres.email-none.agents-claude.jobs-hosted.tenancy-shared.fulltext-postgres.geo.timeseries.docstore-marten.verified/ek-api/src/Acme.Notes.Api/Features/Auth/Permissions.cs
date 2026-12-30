@@ -39,6 +39,9 @@ internal static class Permissions
     public const string UsersImpersonate = "users.impersonate";
     public const string UsersRead = "users.read";
     public const string UsersManageRoles = "users.roles.manage";
+
+    /// <summary>Add a person by email: the account is made and they get a code to choose a password.</summary>
+    public const string UsersCreate = "users.create";
     public const string JobsManage = "jobs.manage";
     /// <summary>Rebuild the search table and index from the notes. Admins only.</summary>
     public const string SearchManage = "search.manage";
@@ -55,6 +58,7 @@ internal static class Permissions
             UsersImpersonate,
             UsersRead,
             UsersManageRoles,
+            UsersCreate,
             JobsManage,
             SearchManage,
         ],

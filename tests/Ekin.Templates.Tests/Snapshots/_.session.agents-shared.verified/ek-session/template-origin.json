@@ -2,7 +2,7 @@
   "specVersion": 1,
   "template": "Ekin.Templates.Session",
   "package": "Ekin.Templates",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "name": "Acme.Live",
   "options": {
     "transport": "websocket",
@@ -10,6 +10,7 @@
     "auth": "none",
     "db": "none",
     "presence": "none",
+    "example": "dots",
     "aspire": false,
     "agents": "shared"
   }

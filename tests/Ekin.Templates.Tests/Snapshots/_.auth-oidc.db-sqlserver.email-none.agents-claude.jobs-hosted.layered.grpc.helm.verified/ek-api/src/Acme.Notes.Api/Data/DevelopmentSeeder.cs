@@ -28,20 +28,22 @@ internal sealed partial class DevelopmentSeeder(
 
         var now = time.GetUtcNow();
         string[] titles = ["Welcome", "Try the API reference at /scalar", "Delete this seed data when you start"];
-        for (var i = 0; i < titles.Length; i++)
+        for (var i = titles.Length - 1; i >= 0; i--)
         {
+            // Sample data with a past: every save inside AsOf is stamped with that time, the audit too.
             var createdAt = now.AddMinutes(-i);
-            db.Notes.Add(new Note
+            using (RecordMetadata.AsOf(createdAt))
             {
-                Id = Guid.CreateVersion7(createdAt),
-                OwnerId = ownerId,
-                Title = titles[i],
-                Content = "Development seed data.",
-                CreatedAt = createdAt,
-            });
+                db.Notes.Add(new Note
+                {
+                    Id = Guid.CreateVersion7(createdAt),
+                    OwnerId = ownerId,
+                    Title = titles[i],
+                    Content = "Development seed data.",
+                });
+                await db.SaveChangesAsync(cancellationToken);
+            }
         }
-
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Development seed skipped: set DevelopmentSeed:Subject in user secrets to your provider's sub claim to get sample notes.")]

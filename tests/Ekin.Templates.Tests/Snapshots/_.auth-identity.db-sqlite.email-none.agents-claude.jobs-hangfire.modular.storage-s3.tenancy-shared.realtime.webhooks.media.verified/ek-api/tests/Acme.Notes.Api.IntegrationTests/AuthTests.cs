@@ -11,7 +11,7 @@ public sealed class AuthTests(ApiFactory api)
     {
         using var anonymous = api.CreateClient();
 
-        var response = await anonymous.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var response = await anonymous.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -75,7 +75,7 @@ public sealed class AuthTests(ApiFactory api)
     public async Task Logs_never_contain_passwords_or_tokens()
     {
         var user = await TestUsers.SignInNewUserAsync(api);
-        await user.Client.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        await user.Client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
 
         foreach (var record in api.Logs.GetSnapshot())
         {

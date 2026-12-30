@@ -19,3 +19,10 @@ internal static class SoftDelete
 
 /// <summary>Entities whose every change is written to the audit history. Set their keys before saving, for example with <see cref="Guid.CreateVersion7()"/>.</summary>
 internal interface IAudited;
+
+/// <summary>
+/// Keeps a property's values out of the audit history and out of data exports: a secret's hash, a
+/// token, a position that must not be kept forever. The audit entry still says the entity changed.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+internal sealed class NotAuditedAttribute : Attribute;

@@ -87,7 +87,7 @@ global using MyProject.Api.IntegrationTests.Files;
 #if (UseMessaging)
 global using MyProject.Api.IntegrationTests.Messaging;
 #endif
-#if (UseTenancy)
+#if (UseTenancy && (UseNotes || UseIdentity || UseStorage || UseBilling || UseGeo || UseTimeseries || UseMarten || UseSearch || UseAi))
 global using MyProject.Api.IntegrationTests.Tenancy;
 #endif
 #if (UseWebhooks)

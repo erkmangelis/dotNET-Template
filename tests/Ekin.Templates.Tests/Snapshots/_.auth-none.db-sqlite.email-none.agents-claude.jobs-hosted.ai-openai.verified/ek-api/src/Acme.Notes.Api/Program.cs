@@ -10,6 +10,10 @@ builder.AddAi();
 
 var app = builder.Build();
 
+// Before anything that opens a connection: on an empty SQL Server the migration creates the
+// database, and a connection tried before that (Hangfire's storage, mapped below) fails the start.
+await app.PrepareDatabaseAsync();
+
 app.UseApiDefaults();
 app.MapHealthEndpoints();
 
@@ -20,5 +24,4 @@ api.MapVersionedGroup(ApiVersions.V1, ApiVersions.V2).MapNoteEndpoints();
 var v1 = api.MapVersionedGroup(ApiVersions.V1);
 v1.MapAiEndpoints();
 
-await app.PrepareDatabaseAsync();
 await app.RunAsync();

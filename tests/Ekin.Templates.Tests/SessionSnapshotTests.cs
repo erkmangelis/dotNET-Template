@@ -18,6 +18,7 @@ public sealed partial class SessionSnapshotTests
     [InlineData("agents-claude", "--agents", "claude")]
     [InlineData("agents-copilot", "--agents", "copilot")]
     [InlineData("agents-all", "--agents", "all")]
+    [InlineData("example-none", "--example", "none")]
     [InlineData("preset-game", "--transport", "udp", "--codec", "messagepack", "--auth", "token")]
     [InlineData("preset-collab", "--auth", "token", "--db", "postgres", "--presence", "redis", "--aspire", "true")]
     public async Task Generated_files_match_the_snapshot(string scenario, params string[] arguments)
