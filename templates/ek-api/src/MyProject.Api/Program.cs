@@ -204,6 +204,11 @@ app.MapGraphQLApi();
 app.MapJobsDashboard();
 
 #endif
+#if (UseWeb)
+// Last: index.html for every other path that is not the API's (docs/web.md).
+app.MapWebAppFallback();
+
+#endif
 #if (UseStorage)
 await app.PrepareStorageAsync();
 #endif

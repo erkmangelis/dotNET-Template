@@ -36,6 +36,30 @@ jobs:
           reportgenerator -reports:"$RUNNER_TEMP/coverage/**/*.cobertura*.xml" -targetdir:"$RUNNER_TEMP/coverage-report" -reporttypes:MarkdownSummaryGithub
           cat "$RUNNER_TEMP/coverage-report/SummaryGithub.md" >> "$GITHUB_STEP_SUMMARY"
 
+#if (UseWeb)
+  web:
+    # The web app in web/: installs exactly what package-lock.json lists, type-checks and builds it.
+    # The container job builds it again inside the image.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Type-check and build
+        run: npm run build
+      - name: Known vulnerabilities in production packages
+        run: npm audit --omit=dev --audit-level=high
+
+#endif
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 20

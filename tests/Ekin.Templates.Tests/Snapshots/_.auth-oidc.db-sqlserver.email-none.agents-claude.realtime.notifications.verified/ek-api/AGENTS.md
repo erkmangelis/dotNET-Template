@@ -72,6 +72,10 @@ fits the task instead of improvising:
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Publish changes with `AppEvents.PublishAsync` after saving, with a type from `AppEventTypes`;
   real-time clients and webhook subscribers both get it from there.
+- A real-time event goes to the audience its `AppEvent` names (a user, an organization, a
+  permission) and to everyone when it names none: never leave them empty for data that only some
+  may see. Listeners are checked when they connect, so events carry ids and summaries, and clients
+  load details through the API. See `docs/realtime.md`.
 - Notify users through `INotifier` with a type from `NotificationTypes`. Never call a push or SMS
   provider directly. See `docs/notifications.md`.
 - Client-facing text in problem responses is English in code with a matching entry in

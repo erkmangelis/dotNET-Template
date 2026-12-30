@@ -109,6 +109,13 @@
       ]
     },
     {
+      "name": "web",
+      "type": "bool",
+      "default": false,
+      "question": "Serve a web app (a Vite and TypeScript starter in web/) from the server?",
+      "description": "Serve a web app from the server: a Vite and TypeScript starter in web/ (the test page, made into an app) that builds into wwwroot, served in every environment, index.html for every path that is not the server's, a Content-Security-Policy for the page and a Node stage in the Dockerfile."
+    },
+    {
       "name": "aspire",
       "type": "bool",
       "default": false,

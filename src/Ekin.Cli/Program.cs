@@ -17,11 +17,13 @@ try
     {
         "new" => await Commands.NewAsync(catalogs, catalog, templateNamed, arguments, cancellation.Token),
         "update" => await Commands.UpdateAsync(catalog, arguments, cancellation.Token),
+        "remove-example" => await Commands.RemoveExampleAsync(catalog, arguments, cancellation.Token),
         "check" => Commands.Check(catalog, arguments),
         "list" => Commands.List(catalogs, catalog, templateNamed),
         "templates" => Commands.Templates(catalogs),
         "schema" => Commands.Schema(catalog),
         "matrix" => Commands.Matrix(catalog, arguments),
+        "feedback" => await Commands.FeedbackAsync(arguments, cancellation.Token),
         "version" => Commands.Version(),
         "help" => Commands.Help(),
         var unknown => throw new UsageException($"Unknown command '{unknown}'."),
@@ -41,6 +43,23 @@ catch (SpecException exception)
 catch (OperationCanceledException)
 {
     return 130;
+}
+catch (Exception exception)
+{
+    // A crash is ek's fault by definition: say what broke and how to tell us, without the stack
+    // unless asked for (EK_DEBUG=1), since it means nothing to most people.
+    Console.Error.WriteLine($"error: ek stopped unexpectedly: {exception.GetType().Name}: {exception.Message}");
+    if (Environment.GetEnvironmentVariable("EK_DEBUG") is "1" or "true")
+    {
+        Console.Error.WriteLine(exception);
+    }
+    else
+    {
+        Console.Error.WriteLine("Set EK_DEBUG=1 to see the full stack trace.");
+    }
+
+    Console.Error.WriteLine(Feedback.Hint);
+    return 70;
 }
 
 internal static class Commands
@@ -150,6 +169,53 @@ internal static class Commands
         }
 
         Console.WriteLine($"{(request.DryRun ? "Would update" : "Updated")} from {result.FromVersion} to {result.ToVersion}:");
+        return await FinishAsync(result, request.ProjectDirectory, request.DryRun, arguments, $"template {result.ToVersion}", cancellationToken);
+    }
+
+    public static async Task<int> RemoveExampleAsync(Catalog catalog, CommandLine arguments, CancellationToken cancellationToken)
+    {
+        var packages = new TemplatePackages(catalog, arguments.Values("source"), Console.Out);
+        var request = new RemoveExampleRequest(
+            arguments.Value("project") ?? arguments.Positional.ElementAtOrDefault(0) ?? ".",
+            arguments.Flag("dry-run"),
+            arguments.Flag("allow-dirty"));
+        var result = await new ProjectUpdater(catalog, packages, Console.Out).RemoveExampleAsync(request, cancellationToken);
+        Console.WriteLine($"{(request.DryRun ? "Would remove" : "Removed")} the example:");
+        var exitCode = await FinishAsync(result, request.ProjectDirectory, request.DryRun, arguments, "template without", cancellationToken);
+        if (result.KeptMigrationsProject is not { } project)
+        {
+            return exitCode;
+        }
+
+        var command = $"dotnet ef migrations add RemoveExample --project {project} --context AppDbContext --output-dir Data/Migrations";
+        if (exitCode != 0 || request.DryRun || arguments.Flag("no-build"))
+        {
+            Console.WriteLine("Your migrations were kept as they are. Once the project builds, add one that drops the example's tables:");
+            Console.WriteLine($"  dotnet tool restore && {command}");
+            return exitCode;
+        }
+
+        Console.WriteLine("Adding a migration that drops the example's tables (your existing migrations stay as they are)...");
+        var migration = await ProjectBuild.AddMigrationAsync(Path.GetFullPath(request.ProjectDirectory), project, "RemoveExample", cancellationToken);
+        if (!migration.Succeeded)
+        {
+            Console.WriteLine("Adding the migration failed. Run it yourself to see why:");
+            Console.WriteLine($"  dotnet tool restore && {command}");
+            foreach (var error in migration.Errors.Take(ProjectBuild.ShownErrors))
+            {
+                Console.WriteLine($"  {error}");
+            }
+
+            return 1;
+        }
+
+        Console.WriteLine($"Added {project}/Data/Migrations/*_RemoveExample.cs. Read it before you apply it: it drops the example's tables and their data.");
+        return 0;
+    }
+
+    /// <summary>Lists what a merge changed, then builds the project unless told not to. Shared by update and remove-example.</summary>
+    private static async Task<int> FinishAsync(UpdateResult result, string projectDirectory, bool dryRun, CommandLine arguments, string theirs, CancellationToken cancellationToken)
+    {
         foreach (var group in result.Changes.GroupBy(change => change.Kind).OrderBy(group => group.Key))
         {
             Console.WriteLine($"  {Describe(group.Key)}:");
@@ -165,8 +231,8 @@ internal static class Commands
 
         if (result.Conflicts > 0)
         {
-            Console.WriteLine($"{result.Conflicts} file(s) have conflict markers (<<<<<<< your project ... >>>>>>> template {result.ToVersion}). Resolve them, build, test and commit.");
-            if (!request.DryRun && !arguments.Flag("no-build"))
+            Console.WriteLine($"{result.Conflicts} file(s) have conflict markers (<<<<<<< your project ... >>>>>>> {theirs}). Resolve them, build, test and commit.");
+            if (!dryRun && !arguments.Flag("no-build"))
             {
                 Console.WriteLine("The build is skipped until the markers are resolved: a file with markers never compiles.");
             }
@@ -180,7 +246,7 @@ internal static class Commands
             Console.WriteLine($"{checks} merged file(s) need a look: the notes under each say what.");
         }
 
-        if (request.DryRun)
+        if (dryRun)
         {
             Console.WriteLine("Nothing was written.");
             return 0;
@@ -192,8 +258,8 @@ internal static class Commands
             return 0;
         }
 
-        Console.WriteLine("Building the updated project (dotnet build; --no-build skips this)...");
-        var build = await ProjectBuild.RunAsync(Path.GetFullPath(request.ProjectDirectory), cancellationToken);
+        Console.WriteLine("Building the project (dotnet build; --no-build skips this)...");
+        var build = await ProjectBuild.RunAsync(Path.GetFullPath(projectDirectory), cancellationToken);
         if (build.Succeeded)
         {
             Console.WriteLine("The build passed. Review the changes with 'git diff', then test and commit.");
@@ -215,6 +281,8 @@ internal static class Commands
             Console.WriteLine("  (no compiler error lines; run 'dotnet build' to see what failed)");
         }
 
+        // Most failures are the project's own code meeting a template change, but not all of them.
+        Console.WriteLine(Feedback.Hint);
         return 1;
     }
 
@@ -319,6 +387,40 @@ internal static class Commands
         return 0;
     }
 
+    public static async Task<int> FeedbackAsync(CommandLine arguments, CancellationToken cancellationToken)
+    {
+        var suggestion = arguments.Flag("suggest");
+        var project = arguments.Value("project") ?? arguments.Positional.ElementAtOrDefault(0) ?? ".";
+        var report = Feedback.Build(suggestion, project, suggestion ? null : await Feedback.DotnetVersionAsync(cancellationToken));
+        var url = Feedback.Url(report);
+        Console.WriteLine(suggestion
+            ? "This opens the 'Suggest something' form on GitHub with this filled in:"
+            : "This opens the 'Report a bug' form on GitHub with this filled in:");
+        foreach (var (field, value) in report.Fields)
+        {
+            Console.WriteLine($"  {field}: {value.Replace("\n", "\n    ", StringComparison.Ordinal)}");
+        }
+
+        if (!suggestion && !report.Fields.Any(field => field.Key == "options"))
+        {
+            Console.WriteLine("  (no template-origin.json here, so no options: run it in your project's folder to add them)");
+        }
+
+        Console.WriteLine("Nothing is sent until you submit the form, and you can change or remove any of it there.");
+        Console.WriteLine("Paste error output yourself, after checking it for private code, paths and secrets.");
+        if (arguments.Flag("print") || !Feedback.TryOpen(url))
+        {
+            Console.WriteLine("Open this link to fill it in:");
+        }
+        else
+        {
+            Console.WriteLine("Opened in your browser. If nothing appeared, open this link:");
+        }
+
+        Console.WriteLine(url);
+        return 0;
+    }
+
     public static int Version()
     {
         Console.WriteLine(TemplatePackages.ToolVersion);
@@ -343,6 +445,15 @@ internal static class Commands
                 is overwritten. Needs a clean git working tree. The project's template comes
                 from its template-origin.json. Without conflicts it then runs dotnet build and
                 lists the compiler errors, if any (--no-build skips that).
+            ek remove-example [<project dir>] [--source <dir>] [--dry-run] [--allow-dirty] [--no-build]
+                Takes the sample out of a project that started with it (notes in ek-api, dots in
+                ek-session), as if it had been made with --example none at the same version. Files
+                you changed are kept and listed. Your migrations stay; a new RemoveExample migration
+                drops the sample's tables. Needs a clean git working tree, like ek update.
+            ek feedback [<project dir>] [--suggest] [--print]
+                Opens a bug report (or with --suggest, a suggestion) on GitHub in your browser, with
+                the Ekin and .NET versions, the operating system and the project's options filled in.
+                Nothing is sent until you submit it there. --print shows the link without opening it.
             ek check <spec> [--<option> <value>]...   Validates a spec and prints the resolved options.
             ek templates                              The templates: ek-api, ek-session.
             ek list [-t <template>]                   Options, rules and presets of a template.

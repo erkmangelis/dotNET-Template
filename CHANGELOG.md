@@ -4,6 +4,45 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-31
+
+A web app served by the project, live updates to one group, a way to drop the sample later, and a
+way to report a problem. The learning doc is
+[docs/learning/v1.8-web-and-groups.md](docs/learning/v1.8-web-and-groups.md).
+
+### Added
+
+- `--web` (`ek-api` and `ek-session`): a web app in `web/` (Vite and TypeScript, no framework) that
+  builds into `wwwroot` and is served from the project's own origin, with hashed assets cached for
+  good, `index.html` for the app's own routes, a same-origin Content-Security-Policy for pages, and
+  the project's own paths (`/v{n}`, `/health`, `/openapi`; `/ws`, `/presence` in `ek-session`)
+  never answered with the page. The Dockerfile builds it in a Node stage, CI builds it and runs
+  `npm audit`, Dependabot updates its packages. In `ek-session` it replaces the Development test
+  page and is served in every environment; a `/play/<room>` link opens it with the room filled in.
+  See `docs/web.md` in the project.
+- Real-time audiences (`ek-api --realtime` with accounts): an `AppEvent` with `OrganizationId`
+  (with `--tenancy`) reaches the members connected to that organization, with `Permission` only
+  those who hold it; `IRealtimePublisher.PublishAsync(RealtimeAudience, ...)` sends to one audience.
+  Clients name the organization with `?organization=<id>`; SignalR clients join one group per
+  audience, so a backplane carries group sends.
+- `ek-session`: `IRoomGame.TakeDirectMessages()` sends a message to one member only (`direct`),
+  for what must not be in the shared state; `Rooms:AnnounceMembers=false` leaves out
+  `member-joined` and `member-left` in big rooms.
+- `ek remove-example`: removes the sample feature from a project made with it, as a merge at the
+  project's own version, keeping the migrations and adding a `RemoveExample` migration that drops
+  the sample's table.
+- `ek feedback` (`--suggest` for an idea): opens the GitHub issue form with Ekin's and .NET's
+  versions, the operating system and the project's options filled in, for you to read and submit.
+  `ek` points to it when it stops on an unexpected error or when `ek update` leaves a project that
+  does not build. No error text goes into the form, and nothing is sent automatically.
+
+### Fixed
+
+- The database's compose health check asks over TCP (`pg_isready -h 127.0.0.1`). On a first start
+  the PostgreSQL image runs its init scripts on a server that listens only on its socket, so a
+  socket check passed before TCP clients could connect and the migrator sometimes failed (seen in
+  CI with the PostGIS image).
+
 ## [1.7.0] - 2026-12-30
 
 Start a project without the sample code, decide who may make an account, and the fixes the SQL

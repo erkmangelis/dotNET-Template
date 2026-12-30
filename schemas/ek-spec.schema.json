@@ -233,6 +233,11 @@
           "type": "boolean",
           "default": false
         },
+        "web": {
+          "description": "Serve a web app from the API: a Vite and TypeScript starter in web/ that builds into wwwroot, static files with long caching for hashed assets, index.html for every path that is not the API\u0027s, a Content-Security-Policy for app pages and a Node stage in the Dockerfile.",
+          "type": "boolean",
+          "default": false
+        },
         "example": {
           "description": "The sample feature the project starts with. \u0027notes\u0027 is a small notes API that every option shows itself on; \u0027none\u0027 starts with no feature of your own: the platform, its tests and an empty place for your first feature.",
           "enum": [

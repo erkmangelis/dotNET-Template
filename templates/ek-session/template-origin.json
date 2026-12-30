@@ -11,6 +11,7 @@
     "db": "EK_DB",
     "presence": "EK_PRESENCE",
     "example": "EK_EXAMPLE",
+    "web": "EK_WEB",
     "aspire": "EK_ASPIRE",
     "agents": "EK_AGENTS"
   }

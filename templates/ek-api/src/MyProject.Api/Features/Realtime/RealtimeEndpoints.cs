@@ -23,7 +23,11 @@ internal static class RealtimeEndpoints
 #if (UseAuth)
         realtime.RequireAuthorization(RealtimePolicies.Connect);
 #endif
+#if (UseAuth)
+        realtime.MapGet("/events", EventsAsync)
+#else
         realtime.MapGet("/events", Events)
+#endif
             .WithName("RealtimeEvents")
             .WithSummary("A server-sent event stream of everything published to you");
         realtime.MapGet("/ws", ConnectAsync)
@@ -33,7 +37,11 @@ internal static class RealtimeEndpoints
         return realtime;
     }
 
+#if (UseAuth)
+    private static async Task<Results<ServerSentEventsResult<RealtimeMessage>, ProblemHttpResult>> EventsAsync(
+#else
     private static Results<ServerSentEventsResult<RealtimeMessage>, ProblemHttpResult> Events(
+#endif
         HttpContext http,
         RealtimeConnections connections,
         IOptions<RealtimeOptions> options,
@@ -51,22 +59,28 @@ internal static class RealtimeEndpoints
         // Tells proxies such as nginx not to buffer the stream.
         http.Response.Headers["X-Accel-Buffering"] = "no";
 #if (UseAuth)
-        var stream = StreamAsync(connections, user.GetUserId(), TimeSpan.FromSeconds(options.Value.KeepAliveSeconds), time, http.RequestAborted);
+        var (listener, refusal) = await RealtimeListeners.ForAsync(http, user, http.RequestAborted);
+        if (listener is null)
+        {
+            return Refused(refusal!);
+        }
+
+        var stream = StreamAsync(connections, listener, TimeSpan.FromSeconds(options.Value.KeepAliveSeconds), time, http.RequestAborted);
 #else
-        var stream = StreamAsync(connections, userId: null, TimeSpan.FromSeconds(options.Value.KeepAliveSeconds), time, http.RequestAborted);
+        var stream = StreamAsync(connections, RealtimeListener.Anonymous, TimeSpan.FromSeconds(options.Value.KeepAliveSeconds), time, http.RequestAborted);
 #endif
         return TypedResults.ServerSentEvents(stream);
     }
 
     private static async IAsyncEnumerable<SseItem<RealtimeMessage>> StreamAsync(
         RealtimeConnections connections,
-        string? userId,
+        RealtimeListener listener,
         TimeSpan keepAlive,
         TimeProvider time,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         // Subscribed before the first event, so everything published after "connected" arrives.
-        using var subscription = connections.Subscribe(userId);
+        using var subscription = connections.Subscribe(listener);
         yield return Item(new RealtimeMessage(subscription.Id.ToString(), ConnectedEvent, time.GetUtcNow(), new { }));
 
         while (!cancellationToken.IsCancellationRequested)
@@ -126,17 +140,30 @@ internal static class RealtimeEndpoints
             return CrossSiteRefused();
         }
 
-        using var socket = await http.WebSockets.AcceptWebSocketAsync();
 #if (UseAuth)
-        using var subscription = connections.Subscribe(user.GetUserId());
+        // Checked before the upgrade, so a refusal is a plain problem response.
+        var (listener, refusal) = await RealtimeListeners.ForAsync(http, user, http.RequestAborted);
+        if (listener is null)
+        {
+            return Refused(refusal!);
+        }
+
+        using var socket = await http.WebSockets.AcceptWebSocketAsync();
+        using var subscription = connections.Subscribe(listener);
 #else
-        using var subscription = connections.Subscribe(userId: null);
+        using var socket = await http.WebSockets.AcceptWebSocketAsync();
+        using var subscription = connections.Subscribe(RealtimeListener.Anonymous);
 #endif
         using var session = new WebSocketSession(socket, subscription, options.Value, time, logger);
         await session.RunAsync(http.RequestAborted);
         return TypedResults.Empty;
     }
 
+#if (UseAuth)
+    private static ProblemHttpResult Refused(RealtimeRefusal refusal) =>
+        TypedResults.Problem(statusCode: refusal.Status, title: refusal.Title, detail: refusal.Detail);
+
+#endif
     private static ProblemHttpResult CrossSiteRefused() => TypedResults.Problem(
         statusCode: StatusCodes.Status403Forbidden,
         title: "Origin not allowed",

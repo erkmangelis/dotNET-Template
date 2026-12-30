@@ -14,5 +14,10 @@ backups/
 .vs/
 .vscode/
 .idea/
+#if (UseWeb)
+# The web app's packages and its build, which lands in the API's wwwroot (npm run build in web/).
+node_modules/
+src/MyProject.Api/wwwroot/
+#endif
 # Local secrets for docker compose. Copy .env.example to .env and fill it in.
 .env

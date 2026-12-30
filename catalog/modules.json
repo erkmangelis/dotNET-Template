@@ -367,6 +367,13 @@
       "description": "Add media processing: an uploaded video or audio file becomes a job that runs FFmpeg, making an MP4, HLS in up to three sizes and a poster, or a loudness-normalised AAC file. Implies --storage s3 and --jobs hangfire."
     },
     {
+      "name": "web",
+      "type": "bool",
+      "default": false,
+      "question": "Serve a web app (a Vite and TypeScript starter in web/) from the API?",
+      "description": "Serve a web app from the API: a Vite and TypeScript starter in web/ that builds into wwwroot, static files with long caching for hashed assets, index.html for every path that is not the API's, a Content-Security-Policy for app pages and a Node stage in the Dockerfile."
+    },
+    {
       "name": "example",
       "type": "choice",
       "default": "notes",

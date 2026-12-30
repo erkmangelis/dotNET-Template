@@ -11,8 +11,9 @@ shared whiteboards, live quizzes and anything else where several people see the 
 dotnet run --project src/Acme.Live.Server
 ```
 
-Open <http://localhost:5090> in two browser windows, join the same room and move your dot with the
-arrow keys or WASD. That page is only served in Development.
+open <http://localhost:5090> in two browser windows, join the same room and move your dot with the
+arrow keys or WASD.
+That page is only served in Development.
 `/presence`.
 
 - [docs/protocol.md](docs/protocol.md): the messages, resuming after a drop, errors and close codes.

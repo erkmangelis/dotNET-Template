@@ -5,6 +5,9 @@ namespace Acme.Live.Server.Rooms;
 /// <summary>Someone in a room, as the game sees them.</summary>
 internal sealed record RoomMember(string Id, string Name);
 
+/// <summary>A message for one member only (their own score, a private hint, why an answer was wrong), sent as <c>direct</c>.</summary>
+internal sealed record DirectMessage(string MemberId, JsonElement Data);
+
 /// <summary>
 /// The rules of one room. A room calls these from its own loop, one at a time, so a game keeps
 /// plain fields and needs no locks. Never block or await in them: the whole room waits.
@@ -31,6 +34,14 @@ internal interface IRoomGame
 
     /// <summary>The whole current state, for a member who just joined.</summary>
     JsonElement? Snapshot();
+
+    /// <summary>
+    /// Messages for one member each, collected since the last call: the room asks after every join,
+    /// leave, input and tick, and sends each as a reliable <c>direct</c> message to that member alone.
+    /// Room state is the same bytes for everyone; put what only one member may see here instead.
+    /// A message for someone who already left is dropped. None by default.
+    /// </summary>
+    IReadOnlyList<DirectMessage> TakeDirectMessages() => [];
 }
 
 /// <summary>

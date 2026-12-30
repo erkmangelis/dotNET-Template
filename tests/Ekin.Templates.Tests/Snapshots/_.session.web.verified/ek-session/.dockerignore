@@ -1,0 +1,18 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/.vs/
+**/.vscode/
+**/.idea/
+**/*.user
+.git/
+.github/
+backups/
+docs/
+tests/
+.env
+compose.yaml
+Dockerfile
+**/node_modules/
+# Built inside the image from web/, never copied from the machine that builds it.
+src/Acme.Live.Server/wwwroot/

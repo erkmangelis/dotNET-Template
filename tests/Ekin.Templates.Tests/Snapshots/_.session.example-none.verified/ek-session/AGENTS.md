@@ -51,6 +51,9 @@ task instead of improvising:
   keeps a few addresses from filling the server. Do that before going live wherever rooms are
   made on purpose, and keep `Rooms:ListNames` off wherever a room name lets someone in. A game
   refuses a member in `IRoomGame.CanJoin`. See `docs/rooms.md`.
+- The room's state is the same bytes for every member. What only one member may see (their hand,
+  their own score, why their answer was wrong) goes out as a `DirectMessage` from
+  `IRoomGame.TakeDirectMessages`, never in the state.
 - Nothing on a connection's receive loop may wait on another client or room. Sends go into the
   connection's bounded queue with `TrySend`; a client whose queue is full is closed, never waited for.
 - Messages are records in `Protocol/` with a `type` discriminator in `ProtocolJson`. Only add

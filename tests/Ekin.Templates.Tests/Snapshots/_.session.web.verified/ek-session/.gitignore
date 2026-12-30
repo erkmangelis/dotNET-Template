@@ -1,0 +1,15 @@
+﻿bin/
+obj/
+artifacts/
+TestResults/
+backups/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+# The web app's packages and its build, which lands in the server's wwwroot (npm run build in web/).
+node_modules/
+src/Acme.Live.Server/wwwroot/
+# Local secrets for docker compose. Copy .env.example to .env and fill it in.
+.env

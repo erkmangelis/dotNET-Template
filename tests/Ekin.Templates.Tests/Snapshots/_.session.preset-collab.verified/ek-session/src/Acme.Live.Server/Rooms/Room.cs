@@ -169,9 +169,11 @@ internal sealed partial class Room : IDisposable
                 break;
             case RoomWork.JoinRoom join:
                 Join(join.Session);
+                SendDirectMessages();
                 break;
             case RoomWork.LeaveRoom leave:
                 Leave(leave.Session, leave.Notify);
+                SendDirectMessages();
                 break;
             case RoomWork.GameInput input when _members.TryGetValue(input.Session.Id, out var entry):
                 if (!_game.Input(entry.Member, input.Data))
@@ -179,6 +181,7 @@ internal sealed partial class Room : IDisposable
                     input.Session.Reply(new ErrorMessage(ErrorCodes.BadInput, "That input is not valid in this room.", input.ReplyTo));
                 }
 
+                SendDirectMessages();
                 break;
             case RoomWork.SendChat chat when _members.TryGetValue(chat.Session.Id, out _):
                 Broadcast(new ChatMessage(Name, chat.Session.Member, chat.Text));
@@ -208,7 +211,11 @@ internal sealed partial class Room : IDisposable
                 return;
             }
 
-            Broadcast(new MemberJoined(Name, session.Member));
+            if (_options.AnnounceMembers)
+            {
+                Broadcast(new MemberJoined(Name, session.Member));
+            }
+
             _members[session.Id] = (session, member);
             Volatile.Write(ref _memberCount, _members.Count);
             session.AddRoom(Name);
@@ -250,7 +257,11 @@ internal sealed partial class Room : IDisposable
             session.SendReliable(new Left(Name));
         }
 
-        Broadcast(new MemberLeft(Name, session.Id));
+        if (_options.AnnounceMembers)
+        {
+            Broadcast(new MemberLeft(Name, session.Id));
+        }
+
         if (_members.Count == 0)
         {
             _emptySince = _time.GetTimestamp();
@@ -275,6 +286,7 @@ internal sealed partial class Room : IDisposable
         }
 
         var state = _game.Tick(elapsed);
+        SendDirectMessages();
         if (_game.TakeResult() is { } result)
         {
             _archive.Result(Name, result);
@@ -298,6 +310,18 @@ internal sealed partial class Room : IDisposable
         }
 
         _metrics.Tick(_time.GetElapsedTime(started), _period);
+    }
+
+    /// <summary>Sends what the game left for single members; a member who is gone gets nothing.</summary>
+    private void SendDirectMessages()
+    {
+        foreach (var direct in _game.TakeDirectMessages())
+        {
+            if (_members.TryGetValue(direct.MemberId, out var entry))
+            {
+                entry.Session.SendReliable(new Direct(Name, direct.Data));
+            }
+        }
     }
 
     private void Broadcast(ServerMessage message)

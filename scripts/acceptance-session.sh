@@ -18,13 +18,13 @@
 #
 # Usage:
 #   scripts/acceptance-session.sh [--transport websocket|udp] [--codec json|messagepack] \
-#       [--auth none|token] [--db none|postgres] [--presence none|redis] [--example dots|none] [--aspire true|false] \
+#       [--auth none|token] [--db none|postgres] [--presence none|redis] [--example dots|none] [--web false|true] [--aspire true|false] \
 #       [--agents none|shared|claude|copilot|all] \
 #       [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Ekin.Templates.*.nupkg]
 set -euo pipefail
 
-TRANSPORT=websocket CODEC=json AUTH=none DB=none PRESENCE=none EXAMPLE=dots ASPIRE=false AGENTS=shared
+TRANSPORT=websocket CODEC=json AUTH=none DB=none PRESENCE=none EXAMPLE=dots WEB=false ASPIRE=false AGENTS=shared
 PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -34,6 +34,7 @@ while [[ $# -gt 0 ]]; do
     --db) DB="$2"; shift 2 ;;
     --presence) PRESENCE="$2"; shift 2 ;;
     --example) EXAMPLE="$2"; shift 2 ;;
+    --web) WEB="$2"; shift 2 ;;
     --aspire) ASPIRE="$2"; shift 2 ;;
     --agents) AGENTS="$2"; shift 2 ;;
     --package) PACKAGE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
@@ -67,7 +68,7 @@ if [[ -z "$PACKAGE" ]]; then
   PACKAGE="$(ls "$WORK"/package/Ekin.Templates.*.nupkg)"
 fi
 
-OPTIONS=(--transport "$TRANSPORT" --codec "$CODEC" --auth "$AUTH" --db "$DB" --presence "$PRESENCE" --example "$EXAMPLE" --aspire "$ASPIRE" --agents "$AGENTS")
+OPTIONS=(--transport "$TRANSPORT" --codec "$CODEC" --auth "$AUTH" --db "$DB" --presence "$PRESENCE" --example "$EXAMPLE" --web "$WEB" --aspire "$ASPIRE" --agents "$AGENTS")
 if [[ -z "$UPDATE_FROM" ]]; then
   step "Install $(basename "$PACKAGE") into an isolated template hive"
   dotnet new install "$PACKAGE" --debug:custom-hive "$HIVE" >/dev/null
@@ -81,7 +82,7 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-session --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=()
-  for pair in "transport $TRANSPORT" "codec $CODEC" "auth $AUTH" "db $DB" "presence $PRESENCE" "example $EXAMPLE" "aspire $ASPIRE" "agents $AGENTS"; do
+  for pair in "transport $TRANSPORT" "codec $CODEC" "auth $AUTH" "db $DB" "presence $PRESENCE" "example $EXAMPLE" "web $WEB" "aspire $ASPIRE" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
     if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS+=("--${pair%% *}" "${pair#* }"); else [[ "${pair#* }" =~ ^(none|false|websocket|json|dots)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
@@ -119,7 +120,7 @@ esac
 
 step "template-origin.json records the template and options"
 grep -q '"template": "Ekin.Templates.Session"' template-origin.json || fail "template-origin.json does not record the template"
-for pair in transport="\"$TRANSPORT\"" codec="\"$CODEC\"" auth="\"$AUTH\"" db="\"$DB\"" presence="\"$PRESENCE\"" example="\"$EXAMPLE\"" aspire="$ASPIRE" agents="\"$AGENTS\""; do
+for pair in transport="\"$TRANSPORT\"" codec="\"$CODEC\"" auth="\"$AUTH\"" db="\"$DB\"" presence="\"$PRESENCE\"" example="\"$EXAMPLE\"" web="$WEB" aspire="$ASPIRE" agents="\"$AGENTS\""; do
   grep -q "\"${pair%%=*}\": ${pair#*=}" template-origin.json || fail "template-origin.json does not record ${pair%%=*}"
 done
 
@@ -134,6 +135,13 @@ if [[ "$DB" == postgres ]]; then has "$SERVER/Data/Migrations" "--db postgres"; 
 if [[ "$PRESENCE" == redis ]]; then has "$SERVER/Presence/RedisPresence.cs" "--presence redis"; else lacks "$SERVER/Presence/RedisPresence.cs" "--presence none"; fi
 if [[ "$EXAMPLE" == dots ]]; then has "$SERVER/Rooms/Dots/DotsGame.cs" "--example dots"; lacks "$SERVER/Rooms/BlankGame.cs" "--example dots"; else has "$SERVER/Rooms/BlankGame.cs" "--example none"; lacks "$SERVER/Rooms/Dots" "--example none"; fi
 if [[ "$ASPIRE" == true ]]; then has "src/$NAME.AppHost/AppHost.cs" "--aspire"; else lacks "src/$NAME.AppHost" "no --aspire"; fi
+if [[ "$WEB" == true ]]; then has web/package.json "--web"; has "$SERVER/Infrastructure/WebApp.cs" "--web"; has docs/web.md "--web"; lacks "$SERVER/wwwroot/client.js" "--web"; else lacks web "no --web"; lacks "$SERVER/Infrastructure/WebApp.cs" "no --web"; lacks docs/web.md "no --web"; fi
+
+if [[ "$WEB" == true ]]; then
+  step "The web app installs, type-checks and builds into wwwroot"
+  (cd web && npm ci --no-audit --no-fund && npm run build) || fail "the web app does not build"
+  has "$SERVER/wwwroot/index.html" "the web app build"
+fi
 
 step "Restore"
 dotnet restore --nologo

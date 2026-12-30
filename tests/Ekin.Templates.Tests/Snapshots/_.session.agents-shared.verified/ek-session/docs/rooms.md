@@ -51,7 +51,7 @@ shown on a projector): `chat` is then refused with `chat-off`, and no history is
 
 ## Writing a game
 
-`IRoomGame` has five methods, and a sixth with a default, all called from the room's loop:
+`IRoomGame` has five methods, and two more with defaults, all called from the room's loop:
 
 | method | does |
 | --- | --- |
@@ -61,9 +61,15 @@ shown on a projector): `chat` is then refused with `chat-off`, and no history is
 | `Input(member, data)` | Checks and stores a member's input; false refuses it (`bad-input`). |
 | `Tick(elapsed)` | Advances the state; returns state to send, or null when nothing changed. |
 | `Snapshot()` | The whole state, sent in `joined`. |
+| `TakeDirectMessages()` | Messages for one member each, sent as `direct` after every join, leave, input and tick. None by default. |
 
 Keep a game free of I/O, awaits, locks and the clock: it gets the elapsed time as
-an argument, so a unit test can play a whole match in a few lines. The step by step recipe is
+an argument, so a unit test can play a whole match in a few lines.
+
+The state is the same bytes for everyone in the room, so it must never hold what only one member may
+see: a player's hand, their own score before the reveal, why their answer was wrong. Queue those as
+`DirectMessage(member.Id, data)` and hand them over in `TakeDirectMessages`; the room sends each to
+its member alone, and drops it when the member has left. The step by step recipe is
 `.ai/workflows/add-room-game.md`.
 
 Some shapes this core fits:
@@ -93,4 +99,5 @@ Every number a client can grow has a limit in `appsettings.json`:
 | `Rooms:MaxOpenedPerAddress` | 10 | a few addresses filling `MaxRooms` (`too-many-rooms`); raise it where many share one address, 0 for no limit |
 | `Rooms:AllowChat` | true | chat where rooms should have none (`chat-off`) |
 | `Rooms:ListNames` | false | room names on `/presence` for anyone to read |
+| `Rooms:AnnounceMembers` | true | `member-joined` and `member-left` going to every member; turn it off in big rooms where the game's state already says who is there |
 | `Server:MaxRoomsPerSession` | 4 | one session in every room |

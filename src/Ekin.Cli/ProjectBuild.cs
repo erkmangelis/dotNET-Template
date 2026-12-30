@@ -36,6 +36,40 @@ public static partial class ProjectBuild
         return new BuildOutcome(process.ExitCode == 0, ErrorsIn(text, root));
     }
 
+    /// <summary>
+    /// Restores the project's local tools and adds an EF Core migration for the app's own context,
+    /// as docs/database.md tells people to. Used by <c>ek remove-example</c>.
+    /// </summary>
+    public static async Task<BuildOutcome> AddMigrationAsync(string root, string project, string name, CancellationToken cancellationToken)
+    {
+        var restore = await RunDotnetAsync(root, ["tool", "restore"], cancellationToken);
+        if (!restore.Succeeded)
+        {
+            return restore;
+        }
+
+        return await RunDotnetAsync(root,
+            ["ef", "migrations", "add", name, "--project", project, "--context", "AppDbContext", "--output-dir", "Data/Migrations"],
+            cancellationToken);
+    }
+
+    private static async Task<BuildOutcome> RunDotnetAsync(string root, string[] arguments, CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo("dotnet", arguments) { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
+        using var process = Process.Start(start) ?? throw new SpecException($"Could not start dotnet {arguments[0]}.");
+        var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var error = process.StandardError.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        var text = await output + "\n" + await error;
+        var errors = ErrorsIn(text, root);
+        if (process.ExitCode != 0 && errors.Count == 0)
+        {
+            errors = [.. text.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).TakeLast(ShownErrors)];
+        }
+
+        return new BuildOutcome(process.ExitCode == 0, errors);
+    }
+
     /// <summary>The distinct error lines of a build's output, with paths relative to the project and no project suffix.</summary>
     public static IReadOnlyList<string> ErrorsIn(string output, string root)
     {

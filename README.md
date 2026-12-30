@@ -34,6 +34,8 @@ dotnet tool install --global Ekin
 ek new Acme.Notes --preset saas-api
 ek new Acme.Arena --template session
 ek update        # later, inside the project: merge a newer template version's changes
+ek remove-example  # inside a project: drop the sample feature once you no longer need it
+ek feedback      # open a bug report with your versions filled in
 ```
 
 Before 0.17 the packages were called `Erkmangelis.Templates` and `Erkmangelis.Ek`. Projects made
@@ -81,6 +83,7 @@ New here? Follow [docs/getting-started.md](https://github.com/erkmangelis/dotNET
 | `--monitoring` | `false`, `true` | `false` | A `monitoring` compose profile: an OpenTelemetry Collector, Prometheus scraping `/metrics` on a separate port, Alertmanager with four tested alert rules, Tempo for traces, Loki for logs and Grafana with the data sources and an API dashboard provisioned. |
 | `--worker` | `false`, `true` | `false` | A worker project and image that runs the jobs while the API only queues them. Means `--jobs hangfire`. |
 | `--example` | `notes`, `none` | `notes` | The sample feature the project starts with. `notes`: a small notes API that every option shows itself on. `none`: no sample feature, only the platform, its tests and a marked place for your first feature; it needs `--architecture compact` and `documents`, `messaging`, `fulltext`, `ai`, `rag`, `grpc` and `graphql` off, which show themselves on the notes. `ek-session` has `--example dots|none` too. |
+| `--web` | `false`, `true` | `false` | A web app in `web/` (Vite and TypeScript, no framework) built into the API's `wwwroot` and served from its own origin: hashed assets cached for good, `index.html` for the app's routes but never for an API path, a same-origin Content-Security-Policy for pages, a Node stage in the Dockerfile, a CI job with `npm audit`, and Dependabot for npm. `ek-session` has `--web` too, where the page is the browser client served in every environment. |
 | `--aspire` | `false`, `true` | `false` | A .NET Aspire AppHost (MIT) that starts the database, the API and the worker for local development, with the Aspire dashboard. |
 | `--helm` | `false`, `true` | `false` | A Helm chart for Kubernetes: the API, the worker, migrations as a Job before each install and upgrade, Service, Ingress (with a gRPC host), autoscaling, a disruption budget, a NetworkPolicy, a ServiceMonitor and `helm test`, all pods under the restricted security standard. `scripts/kind-deploy.sh` and a CI job install it on a throwaway kind cluster; the Container workflow publishes it to GHCR. Not with `--db sqlite`. |
 | `--iac` | `none`, `hetzner` | `none` | An OpenTofu (MPL-2.0) recipe that creates one Hetzner Cloud server with a firewall and a volume, and on first boot k3s, PostgreSQL through CloudNativePG and the app's chart with Let's Encrypt certificates. Means `--helm`; needs `--db postgres` (set for you when `--db` is `none`). |

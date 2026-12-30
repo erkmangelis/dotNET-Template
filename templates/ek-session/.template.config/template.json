@@ -154,6 +154,12 @@
       ],
       "defaultValue": "dots"
     },
+    "web": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Serve a web app from the server: a Vite and TypeScript starter in web/ (the test page, made into an app) that builds into wwwroot, served in every environment, index.html for every path that is not the server's, a Content-Security-Policy for the page and a Node stage in the Dockerfile.",
+      "defaultValue": "false"
+    },
     "aspire": {
       "type": "parameter",
       "datatype": "bool",
@@ -373,6 +379,23 @@
       "type": "computed",
       "value": "(aspire)"
     },
+    "UseWeb": {
+      "type": "computed",
+      "value": "(web)"
+    },
+    "WebValue": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"EK_WEB\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(UseWeb)", "value": "true" },
+          { "condition": "(true)", "value": "false" }
+        ]
+      }
+    },
     "AspireValue": {
       "type": "generated",
       "generator": "switch",
@@ -397,7 +420,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.7.0"
+        "value": "1.8.0"
       }
     },
     "AppSlug": {
@@ -597,6 +620,21 @@
           ]
         },
         {
+          "condition": "(!UseWeb)",
+          "exclude": [
+            "web/**",
+            "src/MyProject.Server/Infrastructure/WebApp.cs",
+            "tests/MyProject.Server.IntegrationTests/WebAppTests.cs",
+            "docs/web.md"
+          ]
+        },
+        {
+          "condition": "(UseWeb)",
+          "exclude": [
+            "src/MyProject.Server/wwwroot/**"
+          ]
+        },
+        {
           "condition": "(!UseAgents)",
           "exclude": [
             "AGENTS.md",
@@ -624,6 +662,7 @@
             "**/bin/**",
             "**/obj/**",
             "**/TestResults/**",
+            "**/node_modules/**",
             "**/*.user",
             ".env"
           ]

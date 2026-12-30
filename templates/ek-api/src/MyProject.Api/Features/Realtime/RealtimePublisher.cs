@@ -20,6 +20,9 @@ internal interface IRealtimePublisher
     /// <summary>Sends to every connected client. <paramref name="userId"/> is for apps with sign-in; leave it null.</summary>
 #endif
     Task PublishAsync(string? userId, string type, object data, CancellationToken cancellationToken);
+
+    /// <summary>Sends to <paramref name="audience"/>: one user, a group (see <see cref="RealtimeAudience"/>) or everyone.</summary>
+    Task PublishAsync(RealtimeAudience audience, string type, object data, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -31,16 +34,44 @@ internal sealed class RealtimePublisher(IHubContext<RealtimeHub> hub, RealtimeCo
     : IRealtimePublisher, IAppEventSink
 {
     public Task PublishAsync(string? userId, string type, object data, CancellationToken cancellationToken) =>
-        SendAsync(userId, type, data, time.GetUtcNow(), cancellationToken);
+        SendAsync(userId is null ? RealtimeAudience.Everyone : RealtimeAudience.User(userId), type, data, time.GetUtcNow(), cancellationToken);
+
+    public Task PublishAsync(RealtimeAudience audience, string type, object data, CancellationToken cancellationToken) =>
+        SendAsync(audience, type, data, time.GetUtcNow(), cancellationToken);
 
     public Task HandleAsync(AppEvent appEvent, DateTimeOffset occurredAt, CancellationToken cancellationToken) =>
-        SendAsync(appEvent.UserId, appEvent.Type, appEvent.Data, occurredAt, cancellationToken);
+        SendAsync(AudienceOf(appEvent), appEvent.Type, appEvent.Data, occurredAt, cancellationToken);
 
-    private async Task SendAsync(string? userId, string type, object data, DateTimeOffset occurredAt, CancellationToken cancellationToken)
+    /// <summary>
+    /// A group the event names wins over its user: the user says whose it is (webhooks deliver by
+    /// it), the group who should hear it now.
+    /// </summary>
+    internal static RealtimeAudience AudienceOf(AppEvent appEvent)
+    {
+#if (UseTenancy)
+        if (appEvent.OrganizationId is { } organization)
+        {
+            return RealtimeAudience.Organization(organization, appEvent.Permission);
+        }
+
+#endif
+#if (UseAuth)
+        if (appEvent.Permission is { } permission)
+        {
+            return RealtimeAudience.WithPermission(permission);
+        }
+
+#endif
+        return appEvent.UserId is { } userId ? RealtimeAudience.User(userId) : RealtimeAudience.Everyone;
+    }
+
+    private async Task SendAsync(RealtimeAudience audience, string type, object data, DateTimeOffset occurredAt, CancellationToken cancellationToken)
     {
         var message = new RealtimeMessage(Guid.CreateVersion7(occurredAt).ToString(), type, occurredAt, data);
-        connections.Publish(userId, message);
-        var clients = userId is null ? hub.Clients.All : hub.Clients.User(userId);
+        connections.Publish(audience, message);
+        var clients = audience.UserId is { } userId ? hub.Clients.User(userId)
+            : audience.Group is { } group ? hub.Clients.Group(group)
+            : hub.Clients.All;
         await clients.SendAsync(RealtimeHub.EventMethod, message, cancellationToken);
     }
 }
@@ -52,19 +83,19 @@ internal sealed class RealtimeConnections(IOptions<RealtimeOptions> options)
 
     public int Count => _subscriptions.Count;
 
-    /// <summary>Starts queueing messages for <paramref name="userId"/> (or for everyone's, when null). Dispose it when the connection ends.</summary>
-    public Subscription Subscribe(string? userId)
+    /// <summary>Starts queueing the messages <paramref name="listener"/> hears. Dispose it when the connection ends.</summary>
+    public Subscription Subscribe(RealtimeListener listener)
     {
-        var subscription = new Subscription(this, userId, options.Value.MaxQueuedMessages);
+        var subscription = new Subscription(this, listener, options.Value.MaxQueuedMessages);
         _subscriptions[subscription.Id] = subscription;
         return subscription;
     }
 
-    public void Publish(string? userId, RealtimeMessage message)
+    public void Publish(RealtimeAudience audience, RealtimeMessage message)
     {
         foreach (var subscription in _subscriptions.Values)
         {
-            if (userId is null || subscription.UserId == userId)
+            if (audience.Includes(subscription.Listener))
             {
                 subscription.Offer(message);
             }
@@ -76,16 +107,16 @@ internal sealed class RealtimeConnections(IOptions<RealtimeOptions> options)
         private readonly RealtimeConnections _owner;
         private readonly Channel<RealtimeMessage> _queue;
 
-        public Subscription(RealtimeConnections owner, string? userId, int capacity)
+        public Subscription(RealtimeConnections owner, RealtimeListener listener, int capacity)
         {
             _owner = owner;
-            UserId = userId;
+            Listener = listener;
             _queue = Channel.CreateBounded<RealtimeMessage>(new BoundedChannelOptions(capacity) { SingleReader = true });
         }
 
         public Guid Id { get; } = Guid.NewGuid();
 
-        public string? UserId { get; }
+        public RealtimeListener Listener { get; }
 
         /// <summary>Completes with an error when the client fell too far behind; the connection then ends.</summary>
         public ChannelReader<RealtimeMessage> Reader => _queue.Reader;

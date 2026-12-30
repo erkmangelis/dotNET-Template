@@ -132,6 +132,14 @@ internal sealed class RoomOptions
     /// PIN, an invite code) never leaks.
     /// </summary>
     public bool ListNames { get; set; }
+
+    /// <summary>
+    /// Whether everyone in a room hears <c>member-joined</c> and <c>member-left</c>. Off, a join or a
+    /// leave sends nothing to the others (<c>joined</c> still lists who was there), so a lobby of 200
+    /// costs 200 messages rather than about 20,000. Turn it off where the game's own state says who
+    /// is playing.
+    /// </summary>
+    public bool AnnounceMembers { get; set; } = true;
 }
 
 /// <summary>Which proxies may set X-Forwarded-For and X-Forwarded-Proto, bound from the <c>ForwardedHeaders</c> section.</summary>

@@ -67,7 +67,7 @@ jobs:
     # Every preset, plus combinations that cover every pair of option values that can occur
     # together, computed from catalog/ by `ek matrix`. Anything the catalog's rules accept is
     # supported; the rules reject the rest with a reason.
-    name: Acceptance (${{ matrix.name }}, architecture ${{ matrix.architecture }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, email ${{ matrix.email }}, jobs ${{ matrix.jobs }}, storage ${{ matrix.storage }}, documents ${{ matrix.documents }}, realtime ${{ matrix.realtime }}, notifications ${{ matrix.notifications }}, webhooks ${{ matrix.webhooks }}, messaging ${{ matrix.messaging }}, tenancy ${{ matrix.tenancy }}, billing ${{ matrix.billing }}, fulltext ${{ matrix.fulltext }}, geo ${{ matrix.geo }}, timeseries ${{ matrix.timeseries }}, docstore ${{ matrix.docstore }}, ai ${{ matrix.ai }}, rag ${{ matrix.rag }}, grpc ${{ matrix.grpc }}, graphql ${{ matrix.graphql }}, cache ${{ matrix.cache }}, monitoring ${{ matrix.monitoring }}, worker ${{ matrix.worker }}, aspire ${{ matrix.aspire }}, helm ${{ matrix.helm }}, iac ${{ matrix.iac }}, media ${{ matrix.media }}, example ${{ matrix.example }}, agents ${{ matrix.agents }})
+    name: Acceptance (${{ matrix.name }}, architecture ${{ matrix.architecture }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, email ${{ matrix.email }}, jobs ${{ matrix.jobs }}, storage ${{ matrix.storage }}, documents ${{ matrix.documents }}, realtime ${{ matrix.realtime }}, notifications ${{ matrix.notifications }}, webhooks ${{ matrix.webhooks }}, messaging ${{ matrix.messaging }}, tenancy ${{ matrix.tenancy }}, billing ${{ matrix.billing }}, fulltext ${{ matrix.fulltext }}, geo ${{ matrix.geo }}, timeseries ${{ matrix.timeseries }}, docstore ${{ matrix.docstore }}, ai ${{ matrix.ai }}, rag ${{ matrix.rag }}, grpc ${{ matrix.grpc }}, graphql ${{ matrix.graphql }}, cache ${{ matrix.cache }}, monitoring ${{ matrix.monitoring }}, worker ${{ matrix.worker }}, aspire ${{ matrix.aspire }}, helm ${{ matrix.helm }}, iac ${{ matrix.iac }}, media ${{ matrix.media }}, web ${{ matrix.web }}, example ${{ matrix.example }}, agents ${{ matrix.agents }})
     needs: pack
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -93,12 +93,12 @@ jobs:
           scripts/acceptance.sh
           --package "$(ls artifacts/Ekin.Templates.*.nupkg)"
           --architecture ${{ matrix.architecture }} --auth ${{ matrix.auth }} --db ${{ matrix.db }} --email ${{ matrix.email }} --jobs ${{ matrix.jobs }}
-          --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --ai ${{ matrix.ai }} --rag ${{ matrix.rag }} --grpc ${{ matrix.grpc }} --graphql ${{ matrix.graphql }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --helm ${{ matrix.helm }} --iac ${{ matrix.iac }} --media ${{ matrix.media }} --example ${{ matrix.example }} --agents ${{ matrix.agents }}
+          --storage ${{ matrix.storage }} --documents ${{ matrix.documents }} --realtime ${{ matrix.realtime }} --notifications ${{ matrix.notifications }} --webhooks ${{ matrix.webhooks }} --messaging ${{ matrix.messaging }} --tenancy ${{ matrix.tenancy }} --billing ${{ matrix.billing }} --fulltext ${{ matrix.fulltext }} --geo ${{ matrix.geo }} --timeseries ${{ matrix.timeseries }} --docstore ${{ matrix.docstore }} --ai ${{ matrix.ai }} --rag ${{ matrix.rag }} --grpc ${{ matrix.grpc }} --graphql ${{ matrix.graphql }} --cache ${{ matrix.cache }} --monitoring ${{ matrix.monitoring }} --worker ${{ matrix.worker }} --aspire ${{ matrix.aspire }} --helm ${{ matrix.helm }} --iac ${{ matrix.iac }} --media ${{ matrix.media }} --web ${{ matrix.web }} --example ${{ matrix.example }} --agents ${{ matrix.agents }}
           --compose
 
   session-acceptance:
     # The ek-session template: every preset and every value of its options, from catalog/session/.
-    name: Session acceptance (${{ matrix.name }}, transport ${{ matrix.transport }}, codec ${{ matrix.codec }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, presence ${{ matrix.presence }}, example ${{ matrix.example }}, aspire ${{ matrix.aspire }}, agents ${{ matrix.agents }})
+    name: Session acceptance (${{ matrix.name }}, transport ${{ matrix.transport }}, codec ${{ matrix.codec }}, auth ${{ matrix.auth }}, db ${{ matrix.db }}, presence ${{ matrix.presence }}, example ${{ matrix.example }}, web ${{ matrix.web }}, aspire ${{ matrix.aspire }}, agents ${{ matrix.agents }})
     needs: pack
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -120,7 +120,7 @@ jobs:
           scripts/acceptance-session.sh
           --package "$(ls artifacts/Ekin.Templates.*.nupkg)"
           --transport ${{ matrix.transport }} --codec ${{ matrix.codec }} --auth ${{ matrix.auth }} --db ${{ matrix.db }}
-          --presence ${{ matrix.presence }} --example ${{ matrix.example }} --aspire ${{ matrix.aspire }} --agents ${{ matrix.agents }}
+          --presence ${{ matrix.presence }} --example ${{ matrix.example }} --web ${{ matrix.web }} --aspire ${{ matrix.aspire }} --agents ${{ matrix.agents }}
           --compose
 
   update:
@@ -160,6 +160,7 @@ jobs:
           - { from: 1.4.0, architecture: compact, auth: external, db: postgres, email: none, jobs: hangfire, storage: s3, documents: false, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: stripe, cache: none, monitoring: false, worker: false, aspire: false, agents: shared, extra: "--media true --docstore marten" }
           - { from: 1.5.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hangfire, storage: none, documents: false, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: database, billing: plans, cache: none, monitoring: false, worker: false, aspire: false, agents: claude, extra: "--ai ollama" }
           - { from: 1.6.0, architecture: compact, auth: identity, db: sqlserver, email: smtp, jobs: hangfire, storage: none, documents: false, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: plans, cache: none, monitoring: false, worker: false, aspire: false, agents: shared }
+          - { from: 1.7.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: none, documents: false, realtime: true, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: none, cache: none, monitoring: false, worker: false, aspire: false, agents: claude, extra: "--example none" }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
@@ -201,6 +202,7 @@ jobs:
           - { from: 1.4.0, transport: websocket, codec: messagepack, auth: token, db: none, presence: none, agents: all }
           - { from: 1.5.0, transport: websocket, codec: json, auth: none, db: postgres, presence: none, agents: claude }
           - { from: 1.6.0, transport: websocket, codec: json, auth: token, db: postgres, presence: none, agents: shared }
+          - { from: 1.7.0, transport: websocket, codec: messagepack, auth: none, db: postgres, presence: redis, agents: claude }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5

@@ -215,6 +215,56 @@ accepts the old identity in `template-origin.json`, and the update rewrites that
 names. Nothing in a generated project's code carries the package name, so the rename itself changes
 no code in your project.
 
+## Remove the example
+
+A project made with the sample feature (`--example notes`, or `dots` for `ek-session`) can drop it
+later, once it has served as a guide, the way Expo's `reset-project` clears a new app:
+
+```bash
+cd Garage
+git status              # must be clean
+ek remove-example --dry-run
+ek remove-example
+git diff                # review, then build, test and commit
+```
+
+It works like `ek update` at the version the project already has: it generates the project with its
+recorded options and again with `example: none`, and applies the difference. Files you never
+changed are removed or replaced, files you changed are merged (conflicts are marked and listed),
+and your own files are never touched. `template-origin.json` then records `example: none`, so later
+updates know.
+
+Migrations stay: the database already has the sample's table, and a migration folder that loses
+migrations no longer matches it. With `ek-api` and a database, `ek remove-example` instead runs
+`dotnet ef migrations add RemoveExample`, which drops the sample's table on the next migrate (or
+prints the command when it cannot run it). Read it before applying it where the table holds data.
+
+The project must be on 1.7.0 or later (the first release with `--example`); run `ek update` first.
+Options that show themselves on the sample (`--documents`, `--messaging`, `--graphql` and others,
+see the catalog rule `no-example-standalone-options`) keep it: `ek` names them and stops.
+
+| Flag | Does |
+| --- | --- |
+| `--dry-run` | List what would change, write nothing. |
+| `--allow-dirty` | Run on a working tree with uncommitted changes, or outside git. |
+| `--no-build` | Do not build the project (and add the migration) afterwards. |
+| `--source <dir>` | A folder of template packages to find the project's version in. |
+
+## Report a problem
+
+```bash
+ek feedback             # a bug report
+ek feedback --suggest   # an idea
+ek feedback --print     # print the link instead of opening a browser
+```
+
+`ek feedback` opens the repository's GitHub issue form in your browser with the versions filled in:
+Ekin's, .NET's, the operating system, and, inside a generated project, the template and the options
+from `template-origin.json` (not the project's name). You read it, add what happened and submit it
+yourself; nothing is sent before that, and `ek` collects no telemetry. When `ek` stops on an
+unexpected error, or `ek update` leaves a project that does not build, it ends with a line pointing
+to `ek feedback`; the error text is not put in the form, so you decide what to paste.
+
 ## Maintainers
 
 - [catalog/templates.json](../catalog/templates.json) lists the templates, the first being the

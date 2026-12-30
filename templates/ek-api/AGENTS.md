@@ -342,6 +342,21 @@ fits the task instead of improvising:
 - Publish changes with `AppEvents.PublishAsync` after saving, with a type from `AppEventTypes`;
   real-time clients and webhook subscribers both get it from there.
 <!--#endif -->
+<!--#if (UseRealtime) -->
+<!--#if (UseAuth) -->
+- A real-time event goes to the audience its `AppEvent` names (a user, an organization, a
+  permission) and to everyone when it names none: never leave them empty for data that only some
+  may see. Listeners are checked when they connect, so events carry ids and summaries, and clients
+  load details through the API. See `docs/realtime.md`.
+<!--#endif -->
+<!--#endif -->
+<!--#if (UseWeb) -->
+- The web app lives in `web/` (Vite, TypeScript) and builds into the API's `wwwroot` (ignored by
+  git). It calls the API with relative paths from the same origin. Every path under `/v{n}`,
+  `/health` and `/openapi` stays the API's (`SecurityHeaders.IsApi`): never let the page fallback
+  answer an API path. Loosen the page's Content-Security-Policy one directive at a time. See
+  `docs/web.md`.
+<!--#endif -->
 <!--#if (UseNotifications) -->
 - Notify users through `INotifier` with a type from `NotificationTypes`. Never call a push or SMS
   provider directly. See `docs/notifications.md`.
