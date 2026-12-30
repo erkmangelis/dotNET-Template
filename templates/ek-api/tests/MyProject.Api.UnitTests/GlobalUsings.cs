@@ -30,6 +30,9 @@ global using MyProject.Api.Features.Notes;
 #if (UseNotifications)
 global using MyProject.Api.Features.Notifications;
 #endif
+#if (UseTenancy)
+global using MyProject.Api.Features.Tenancy;
+#endif
 #if (UseWebhooks)
 global using MyProject.Api.Features.Webhooks;
 #endif

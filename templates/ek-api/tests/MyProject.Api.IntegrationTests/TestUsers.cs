@@ -24,7 +24,7 @@ internal static class TestUsers
         var id = Guid.NewGuid().ToString();
 #if (UseTenancy)
         var email = $"user-{Guid.NewGuid():N}@example.com";
-        var token = TestTokens.Create(TestTokens.Issuer, TestTokens.Audience, new() { ["sub"] = id, ["email"] = email, ["roles"] = roles });
+        var token = TestTokens.Create(TestTokens.Issuer, TestTokens.Audience, new() { ["sub"] = id, ["email"] = email, ["email_verified"] = true, ["roles"] = roles });
 #else
         var token = TestTokens.Create(TestTokens.Issuer, TestTokens.Audience, new() { ["sub"] = id, ["roles"] = roles });
 #endif

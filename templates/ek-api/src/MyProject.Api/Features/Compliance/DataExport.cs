@@ -177,11 +177,7 @@ internal sealed class DataExport(AppDbContext db, OrganizationAuditLog audit, IS
         // The main database first: with a database per organization, a scope that entered it reads only that one.
         var organization = await db.Organizations.AsNoTracking().SingleAsync(organization => organization.Id == organizationId, cancellationToken);
         var settings = await db.OrganizationSettings.AsNoTracking().FirstOrDefaultAsync(settings => settings.OrganizationId == organizationId, cancellationToken);
-        var members = await db.Memberships.AsNoTracking()
-            .Where(membership => membership.OrganizationId == organizationId)
-            .OrderBy(membership => membership.JoinedAt)
-            .Select(membership => new MemberResponse(membership.UserId, membership.Role, membership.JoinedAt))
-            .ToListAsync(cancellationToken);
+        var members = await OrganizationDirectory.MembersAsync(db, organizationId, cancellationToken);
         // Who was invited and when; never the token's hash.
         var invitations = await db.Invitations.AsNoTracking()
             .Where(invitation => invitation.OrganizationId == organizationId)

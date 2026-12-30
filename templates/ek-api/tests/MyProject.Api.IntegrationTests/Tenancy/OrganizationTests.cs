@@ -202,6 +202,81 @@ public sealed class OrganizationTests(ApiFactory api)
         admin.Client.Dispose();
     }
 
+    [Fact]
+    public async Task The_member_list_shows_each_members_email_and_display_name()
+    {
+        var (owner, member, organization) = await OrganizationWithMemberAsync();
+        (await member.Client.PutAsJsonAsync("/v1/me/profile", new { displayName = "Bob B.", timeZone = "UTC", locale = "en", theme = "system" }, Token)).EnsureSuccessStatusCode();
+
+        var members = await owner.Client.MembersAsync(organization.Id);
+
+        var bob = Assert.Single(members, row => row.Role == OrganizationRoles.Member);
+        Assert.Equal((member.Email, "Bob B."), (bob.Email, bob.DisplayName));
+#if (UseIdentity)
+        Assert.Equal(owner.Email, Assert.Single(members, row => row.Role == OrganizationRoles.Owner).Email);
+#endif
+        owner.Client.Dispose();
+        member.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Claiming_joins_every_organization_that_invited_the_verified_email_without_a_token()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var bob = await TestUsers.SignInNewUserAsync(api);
+        var first = await alice.Client.CreateOrganizationAsync("First");
+        var second = await alice.Client.CreateOrganizationAsync("Second");
+        await alice.Client.InviteAsync(first.Id, bob.Email);
+        await alice.Client.InviteAsync(second.Id, bob.Email, OrganizationRoles.Admin);
+
+        var claimed = await bob.Client.PostAsync("/v1/invitations/claim", null, Token);
+        var again = await bob.Client.PostAsync("/v1/invitations/claim", null, Token);
+
+        Assert.Equal(HttpStatusCode.OK, claimed.StatusCode);
+        var joined = await claimed.Content.ReadFromJsonAsync<OrganizationResponse[]>(Token);
+        Assert.Equal([("First", OrganizationRoles.Member), ("Second", OrganizationRoles.Admin)], joined!.Select(row => (row.Name, row.Role)));
+        Assert.Empty((await again.Content.ReadFromJsonAsync<OrganizationResponse[]>(Token))!);
+        alice.Client.Dispose();
+        bob.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Claiming_takes_no_invitation_for_another_email()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var mallory = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        await alice.Client.InviteAsync(organization.Id, $"someone-{Guid.NewGuid():N}@example.com");
+
+        var claimed = await mallory.Client.PostAsync("/v1/invitations/claim", null, Token);
+
+        Assert.Empty((await claimed.Content.ReadFromJsonAsync<OrganizationResponse[]>(Token))!);
+        Assert.Single(await alice.Client.MembersAsync(organization.Id));
+        alice.Client.Dispose();
+        mallory.Client.Dispose();
+    }
+#if (UseOidc)
+
+    [Fact]
+    public async Task An_email_the_provider_did_not_verify_takes_no_invitation()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        var email = $"unverified-{Guid.NewGuid():N}@example.com";
+        var token = await alice.Client.InviteAsync(organization.Id, email);
+        using var unverified = api.CreateClient();
+        unverified.DefaultRequestHeaders.Authorization = new("Bearer", TestTokens.Create(
+            TestTokens.Issuer, TestTokens.Audience, new() { ["sub"] = Guid.NewGuid().ToString(), ["email"] = email, ["email_verified"] = false }));
+
+        var claimed = await unverified.PostAsync("/v1/invitations/claim", null, Token);
+        var accepted = await unverified.AcceptAsync(token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, claimed.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, accepted.StatusCode);
+        alice.Client.Dispose();
+    }
+#endif
+
     private async Task<(TestUser Owner, TestUser Member, OrganizationResponse Organization)> OrganizationWithMemberAsync()
     {
         var owner = await TestUsers.SignInNewUserAsync(api);
