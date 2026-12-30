@@ -89,6 +89,14 @@
           ],
           "default": "none"
         },
+        "example": {
+          "description": "The sample in the rooms. \u0027dots\u0027 is a small game (everyone steers a dot) that shows inputs, ticks and state; \u0027none\u0027 starts with a blank room game to replace with your own.",
+          "enum": [
+            "dots",
+            "none"
+          ],
+          "default": "dots"
+        },
         "aspire": {
           "description": "Add a .NET Aspire AppHost that starts the server and the services it uses (PostgreSQL, Redis) for local development.",
           "type": "boolean",

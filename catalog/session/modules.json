@@ -92,6 +92,23 @@
       ]
     },
     {
+      "name": "example",
+      "type": "choice",
+      "default": "dots",
+      "question": "Start with the dots sample game, or a blank room game?",
+      "description": "The sample in the rooms. 'dots' is a small game (everyone steers a dot) that shows inputs, ticks and state; 'none' starts with a blank room game to replace with your own.",
+      "choices": [
+        {
+          "value": "dots",
+          "description": "The dots sample game, its tests and the test page that plays it."
+        },
+        {
+          "value": "none",
+          "description": "No sample: a blank room game (members only, no input) to replace with your own."
+        }
+      ]
+    },
+    {
       "name": "aspire",
       "type": "bool",
       "default": false,
