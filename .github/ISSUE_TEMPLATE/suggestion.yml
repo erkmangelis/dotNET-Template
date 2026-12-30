@@ -1,0 +1,46 @@
+name: Suggest something
+description: An idea for a new option, a better default, a missing piece or clearer docs.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome, small or large. Tell us the problem first: it helps more than a finished design.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is it about?
+      options:
+        - "A new option or module for a template"
+        - "A change to what a generated project has"
+        - "The ek tool"
+        - "A new template"
+        - "Documentation or getekin.dev"
+        - "Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem or the situation, in your own words. What gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: What you would like Ekin to do. A sketch of the option, command or output is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do now instead
+      description: Workarounds, other templates or libraries you have tried.
+  - type: input
+    id: ek-version
+    attributes:
+      label: Ekin version
+      description: "`ek --version`, if you use it already."
+      placeholder: "1.7.0"

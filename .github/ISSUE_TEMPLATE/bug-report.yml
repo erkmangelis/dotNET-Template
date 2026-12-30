@@ -1,0 +1,94 @@
+name: Report a bug
+description: Something in the ek tool, a template or a generated project does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **A security problem goes privately to
+        [Security > Report a vulnerability](https://github.com/erkmangelis/dotNET-Template/security/advisories/new),
+        not here** ([SECURITY.md](https://github.com/erkmangelis/dotNET-Template/blob/main/SECURITY.md)).
+
+        Before you paste errors, logs or files, remove anything private: your own code, file paths,
+        connection strings, keys and names you would rather not publish. This issue is public.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem?
+      options:
+        - "ek new: creating a project"
+        - "ek update: updating a project"
+        - "Another ek command (list, check, templates, matrix...)"
+        - "A generated project: build, tests or running it"
+        - "Documentation or getekin.dev"
+        - "Not sure"
+    validations:
+      required: true
+  - type: input
+    id: ek-version
+    attributes:
+      label: Ekin version
+      description: "`ek --version`, or `version` in your project's `template-origin.json`."
+      placeholder: "1.7.0"
+    validations:
+      required: true
+  - type: input
+    id: dotnet-version
+    attributes:
+      label: .NET SDK version
+      description: "`dotnet --version`"
+      placeholder: "10.0.100"
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11, macOS 15, Ubuntu 24.04..."
+  - type: input
+    id: ek-template
+    attributes:
+      label: Template
+      description: "`ek-api` or `ek-session`."
+      placeholder: "ek-api"
+  - type: textarea
+    id: options
+    attributes:
+      label: Options you chose
+      description: |
+        The `ek new` command you ran, or the `options` part of your project's `template-origin.json`.
+        Leave out the project name if you would rather not share it.
+      render: shell
+      placeholder: "ek new Shop --auth identity --db postgres --jobs hangfire"
+  - type: textarea
+    id: command
+    attributes:
+      label: What you ran
+      description: The command or steps that led to the problem.
+      placeholder: |
+        1. ek new Shop --preset saas-api -y
+        2. cd Shop && dotnet build
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include the error message, if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output or logs
+      description: Paste the relevant part. Check it for private code, paths and secrets first.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed private code, secrets and paths I do not want to publish.
+          required: true
