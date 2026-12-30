@@ -24,7 +24,7 @@ global using MyProject.Api.Features.Files;
 #if (UseMedia)
 global using MyProject.Api.Features.Media;
 #endif
-#if (UseCompact && (!UseDatabase || UseAuth))
+#if (UseCompact && UseNotes && (!UseDatabase || UseAuth))
 global using MyProject.Api.Features.Notes;
 #endif
 #if (UseNotifications)

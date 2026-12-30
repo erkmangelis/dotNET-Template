@@ -12,7 +12,7 @@ global using MyProject.Api.Features.ApiKeys;
 #if (UseTenancy)
 global using MyProject.Api.Features.Approvals;
 #endif
-#if (UseDatabase)
+#if (UseDatabase && (UseNotes || UseAuth))
 global using MyProject.Api.Features.Audit;
 #endif
 #if (UseAuth)
@@ -42,7 +42,9 @@ global using MyProject.Api.Features.Jobs;
 #if (UseMedia)
 global using MyProject.Api.Features.Media;
 #endif
+#if (UseNotes)
 global using MyProject.Api.Features.Notes;
+#endif
 #if (UseNotifications)
 global using MyProject.Api.Features.Notifications;
 #endif

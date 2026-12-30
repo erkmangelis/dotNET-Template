@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+#if (!UseNotes)
+using Microsoft.Extensions.Caching.Hybrid;
+#endif
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MyProject.Api.IntegrationTests.Caching;
@@ -24,6 +27,7 @@ public sealed class CachingTests(ApiFactory api) : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
+#if (UseNotes)
     [Fact]
     public async Task A_read_note_is_served_from_the_cache()
     {
@@ -47,6 +51,8 @@ public sealed class CachingTests(ApiFactory api) : IAsyncLifetime
         Assert.Equal(note.Title, read!.Title);
     }
 
+#endif
+#if (UseNotes)
     [Fact]
     public async Task An_update_through_the_api_is_read_back_at_once()
     {
@@ -61,6 +67,8 @@ public sealed class CachingTests(ApiFactory api) : IAsyncLifetime
         Assert.Equal(title, read!.Title);
     }
 
+#endif
+#if (UseNotes)
     [Fact]
     public async Task A_deleted_note_is_not_served_from_the_cache()
     {
@@ -86,7 +94,27 @@ public sealed class CachingTests(ApiFactory api) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 #endif
+#endif
 
+#if (!UseNotes)
+    [Fact]
+    public async Task A_cached_value_is_made_once_until_it_is_removed()
+    {
+        using var scope = api.Services.CreateScope();
+        var cache = scope.ServiceProvider.GetRequiredService<HybridCache>();
+        var key = $"test:{Guid.NewGuid():N}";
+        var made = 0;
+        ValueTask<int> MakeAsync(CancellationToken _) => ValueTask.FromResult(++made);
+
+        await cache.GetOrCreateAsync(key, MakeAsync, cancellationToken: TestContext.Current.CancellationToken);
+        var cached = await cache.GetOrCreateAsync(key, MakeAsync, cancellationToken: TestContext.Current.CancellationToken);
+        await cache.RemoveAsync(key, TestContext.Current.CancellationToken);
+        var remade = await cache.GetOrCreateAsync(key, MakeAsync, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal((1, 2), (cached, remade));
+    }
+
+#endif
     [Fact]
     public async Task The_openapi_document_is_output_cached()
     {
@@ -102,6 +130,7 @@ public sealed class CachingTests(ApiFactory api) : IAsyncLifetime
         Assert.NotNull(second.Headers.Age);
         Assert.Equal(await first.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), await second.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
+#if (UseNotes)
 
     private async Task<NoteResponse> CreateAsync()
     {
@@ -109,4 +138,5 @@ public sealed class CachingTests(ApiFactory api) : IAsyncLifetime
         created.EnsureSuccessStatusCode();
         return (await created.Content.ReadFromJsonAsync<NoteResponse>(TestContext.Current.CancellationToken))!;
     }
+#endif
 }

@@ -6,19 +6,31 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
+#if (!UseNotes)
+using Microsoft.Extensions.DependencyInjection;
+#endif
 
 namespace MyProject.Api.IntegrationTests.Realtime;
 
+#if (UseNotes)
 /// <summary>Connected clients on each channel hear about note changes as they happen.</summary>
+#else
+/// <summary>Connected clients on each channel hear about changes as they happen, here a test-only event.</summary>
+#endif
 public sealed class RealtimeTests(ApiFactory api)
 {
+#if (UseNotes)
+    private const string Created = AppEventTypes.NoteCreated;
+#else
+    private const string Created = "test.created";
+#endif
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(15);
     private static readonly int[] _knownVersion = [1];
     private static readonly int[] _knownAndFutureVersions = [1, 99];
     private static readonly int[] _futureVersion = [99];
 
     [Fact]
-    public async Task A_signalr_client_hears_about_a_new_note()
+    public async Task A_signalr_client_hears_about_a_change()
     {
         var (client, token) = await CallerAsync();
         var title = UniqueTitle();
@@ -26,7 +38,7 @@ public sealed class RealtimeTests(ApiFactory api)
         await using var connection = Hub(token);
         connection.On<Received>(RealtimeHub.EventMethod, message =>
         {
-            if (message.Type == AppEventTypes.NoteCreated && message.Data.GetProperty("title").GetString() == title)
+            if (message.Type == Created && message.Data.GetProperty("title").GetString() == title)
             {
                 heard.TrySetResult(message);
             }
@@ -41,7 +53,7 @@ public sealed class RealtimeTests(ApiFactory api)
     }
 
     [Fact]
-    public async Task An_event_stream_hears_about_a_new_note()
+    public async Task An_event_stream_hears_about_a_change()
     {
         var (client, _) = await CallerAsync();
         var title = UniqueTitle();
@@ -54,14 +66,14 @@ public sealed class RealtimeTests(ApiFactory api)
 
         var note = await CreateNoteAsync(client, title);
 
-        var heard = await NextAsync(events, item => item.EventType == AppEventTypes.NoteCreated && Data(item).GetProperty("title").GetString() == title);
+        var heard = await NextAsync(events, item => item.EventType == Created && Data(item).GetProperty("title").GetString() == title);
         Assert.Equal(note.Id, Data(heard).GetProperty("id").GetGuid());
         Assert.False(string.IsNullOrEmpty(heard.EventId));
     }
 #if (UseAuth)
 
     [Fact]
-    public async Task A_user_hears_only_about_their_own_notes()
+    public async Task A_user_hears_only_about_their_own_changes()
     {
         var (other, _) = await CallerAsync();
         var (client, _) = await CallerAsync();
@@ -101,7 +113,7 @@ public sealed class RealtimeTests(ApiFactory api)
 #endif
 
     [Fact]
-    public async Task A_websocket_client_agrees_a_version_and_hears_about_a_new_note()
+    public async Task A_websocket_client_agrees_a_version_and_hears_about_a_change()
     {
         var (client, token) = await CallerAsync();
         var title = UniqueTitle();
@@ -120,7 +132,7 @@ public sealed class RealtimeTests(ApiFactory api)
         var frame = await ReceiveAsync(socket, frame => frame.GetProperty("type").GetString() != "event" || IsNoteCreated(frame, title));
 
         Assert.Equal("event", frame.GetProperty("type").GetString());
-        Assert.Equal(AppEventTypes.NoteCreated, frame.GetProperty("event").GetString());
+        Assert.Equal(Created, frame.GetProperty("event").GetString());
         Assert.Equal(note.Id, frame.GetProperty("data").GetProperty("id").GetGuid());
     }
 
@@ -223,7 +235,7 @@ public sealed class RealtimeTests(ApiFactory api)
         socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(frame), WebSocketMessageType.Text, endOfMessage: true, TestContext.Current.CancellationToken);
 
     private static bool IsNoteCreated(JsonElement frame, string title) =>
-        frame.GetProperty("event").GetString() == AppEventTypes.NoteCreated
+        frame.GetProperty("event").GetString() == Created
         && frame.GetProperty("data").TryGetProperty("title", out var heard)
         && heard.GetString() == title;
 
@@ -280,12 +292,31 @@ public sealed class RealtimeTests(ApiFactory api)
 
     private static JsonElement Data(SseItem<string> item) => JsonSerializer.Deserialize<JsonElement>(item.Data).GetProperty("data");
 
+#if (UseNotes)
     private static async Task<NoteResponse> CreateNoteAsync(HttpClient client, string title)
     {
         var created = await client.PostAsJsonAsync("/v1/notes", new { title, content = "Live" }, TestContext.Current.CancellationToken);
         created.EnsureSuccessStatusCode();
         return (await created.Content.ReadFromJsonAsync<NoteResponse>(TestContext.Current.CancellationToken))!;
     }
+#else
+    /// <summary>Publishes a test-only event for the caller, the way a feature publishes after it saves.</summary>
+    private async Task<Published> CreateNoteAsync(HttpClient client, string title)
+    {
+        var id = Guid.NewGuid();
+#if (UseAuth)
+        var userId = (await client.GetFromJsonAsync<JsonElement>("/v1/me", TestContext.Current.CancellationToken)).GetProperty("id").GetString();
+#else
+        _ = client;
+        string? userId = null;
+#endif
+        await using var scope = api.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<AppEvents>().PublishAsync(new AppEvent(Created, userId, new { id, title }), TestContext.Current.CancellationToken);
+        return new Published(id);
+    }
+
+    private sealed record Published(Guid Id);
+#endif
 
     private static CancellationTokenSource Timeout()
     {

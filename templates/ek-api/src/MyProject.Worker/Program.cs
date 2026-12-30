@@ -39,7 +39,9 @@ builder.Services.AddSearchIndexing();
 #if (UseRag)
 builder.Services.AddRetrievalIndexing();
 #endif
+#if (UseNotes)
 builder.Services.AddNotes();
+#endif
 #if (UseMedia)
 // Conversions run here, so this image has ffmpeg (see the Dockerfile's worker stage).
 builder.AddStorage();

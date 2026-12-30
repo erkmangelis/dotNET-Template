@@ -44,8 +44,10 @@ builder.AddWebhooks();
 #if (UseNotifications)
 builder.AddNotifications();
 #endif
+#if (UseNotes)
 builder.Services.AddNotes();
 builder.Services.AddNoteApi();
+#endif
 #if (UseSearch)
 builder.AddSearch();
 #endif
@@ -91,12 +93,23 @@ app.UseRealtime();
 #endif
 app.MapHealthEndpoints();
 
+#if (UseNotes)
 var api = app.NewVersionedApi();
 // Notes is the first feature with a second version.
 api.MapVersionedGroup(ApiVersions.V1, ApiVersions.V2).MapNoteEndpoints();
 #if (UseAuth || UseStorage || UseRealtime || UseWebhooks || UseGeo || UseTimeseries || UseMarten || UseAi)
 
 var v1 = api.MapVersionedGroup(ApiVersions.V1);
+#endif
+#elif (UseAuth || UseStorage || UseRealtime || UseWebhooks || UseGeo || UseTimeseries || UseMarten || UseAi)
+var api = app.NewVersionedApi();
+var v1 = api.MapVersionedGroup(ApiVersions.V1);
+// Your features go here, each in its own folder under Features/ (see .ai/workflows/add-feature.md):
+// v1.MapOrderEndpoints();
+#else
+// Your features go here, each in its own folder under Features/ (see .ai/workflows/add-feature.md):
+// var v1 = app.NewVersionedApi().MapVersionedGroup(ApiVersions.V1);
+// v1.MapOrderEndpoints();
 #endif
 #if (UseStorage)
 v1.MapFileEndpoints();
@@ -140,7 +153,9 @@ v1.MapBillingEndpoints();
 #endif
 
 var admin = v1.MapGroup("/admin").WithTags("Admin");
+#if (UseNotes)
 admin.MapNoteAdminEndpoints();
+#endif
 admin.MapAuditAdminEndpoints();
 #if (UseTenancy)
 admin.MapOrganizationAdminEndpoints();

@@ -29,7 +29,11 @@ public sealed class PlanTests
                 options.Plans["pro"].Limits["note"] = 5;
                 break;
             case "negative-limit":
+#if (UseNotes)
                 options.Plans["pro"].Limits[Meters.Notes] = -1;
+#else
+                options.Plans["pro"].Limits[Meters.Members] = -1;
+#endif
                 break;
             default:
                 options.Plans["Pro Plan"] = new PlanOptions { Name = "Pro" };
@@ -68,8 +72,13 @@ public sealed class PlanTests
         DefaultPlan = "free",
         Plans = new(StringComparer.Ordinal)
         {
+#if (UseNotes)
             ["free"] = new PlanOptions { Name = "Free", Limits = new(StringComparer.Ordinal) { [Meters.Notes] = 100, [Meters.Members] = 3 } },
             ["pro"] = new PlanOptions { Name = "Pro", Features = [PlanFeatures.NoteExport], Limits = new(StringComparer.Ordinal) { [Meters.Notes] = 10_000 } },
+#else
+            ["free"] = new PlanOptions { Name = "Free", Limits = new(StringComparer.Ordinal) { [Meters.Members] = 3 } },
+            ["pro"] = new PlanOptions { Name = "Pro", Limits = new(StringComparer.Ordinal) { [Meters.Members] = 50 } },
+#endif
         },
     };
 

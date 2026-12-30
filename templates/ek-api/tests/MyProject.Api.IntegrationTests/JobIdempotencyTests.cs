@@ -4,6 +4,7 @@ namespace MyProject.Api.IntegrationTests;
 
 public sealed class JobIdempotencyTests(ApiFactory api)
 {
+#if (UseNotes)
     [Fact]
     public async Task Running_an_import_again_has_no_effect_even_after_its_note_was_deleted()
     {
@@ -50,6 +51,7 @@ public sealed class JobIdempotencyTests(ApiFactory api)
 #endif
     }
 
+#endif
     [Fact]
     public async Task A_run_that_throws_leaves_the_key_free_so_a_retry_runs_the_work()
     {
@@ -64,12 +66,14 @@ public sealed class JobIdempotencyTests(ApiFactory api)
         Assert.False(repeated);
     }
 
+#if (UseNotes)
     private async Task RunImportAsync(NoteImport import)
     {
         await using var scope = api.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<ImportNotesJob>().RunAsync(import, TestContext.Current.CancellationToken);
     }
 
+#endif
     private async Task<bool> RunOnceAsync(string key, Func<CancellationToken, Task> work)
     {
         await using var scope = api.Services.CreateAsyncScope();

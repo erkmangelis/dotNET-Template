@@ -12,6 +12,7 @@ namespace MyProject.Api.Features.Billing;
 /// </summary>
 internal static class PlanFeatures
 {
+#if (UseNotes)
     /// <summary><c>GET /notes/export</c>.</summary>
     public const string NoteExport = "note-export";
 #if (UseAi)
@@ -24,6 +25,11 @@ internal static class PlanFeatures
 
     public static readonly string[] All = [NoteExport];
 #endif
+#else
+    // Name what a plan can include here, for example: public const string Exports = "exports";
+
+    public static readonly string[] All = [];
+#endif
 }
 
 /// <summary>
@@ -32,19 +38,29 @@ internal static class PlanFeatures
 /// </summary>
 internal static class Meters
 {
+#if (UseNotes)
     /// <summary>Notes created in a calendar month (UTC), imports included. Deleting a note does not give it back.</summary>
     public const string Notes = "notes";
 
+#endif
     /// <summary>Members at once, pending invitations included.</summary>
     public const string Members = "members";
 
+#if (UseNotes)
     public static readonly string[] All = [Notes, Members];
+#else
+    public static readonly string[] All = [Members];
+#endif
 
     /// <summary>
     /// Meters counted per calendar month in <see cref="UsageCounter"/>. The others are counted from the
     /// data itself, each by its own <see cref="ICountedMeter"/>.
     /// </summary>
+#if (UseNotes)
     public static readonly string[] Monthly = [Notes];
+#else
+    public static readonly string[] Monthly = [];
+#endif
 }
 
 /// <summary>

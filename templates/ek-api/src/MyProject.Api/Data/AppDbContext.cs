@@ -15,6 +15,7 @@ using Wolverine.EntityFrameworkCore;
 
 namespace MyProject.Api.Data;
 
+#if (UseNotes)
 #if (UseIdentity && UseTenancy)
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
     : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, INotesDbContext, ITenantDbContext
@@ -26,14 +27,29 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
 #else
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), INotesDbContext
 #endif
+#else
+#if (UseIdentity && UseTenancy)
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
+    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, ITenantDbContext
+#elif (UseIdentity)
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext
+#elif (UseTenancy)
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options), ITenantDbContext
+#else
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+#endif
+#endif
 {
 #if (UseTenancy)
     private static readonly MethodInfo _applyTenantFilter =
         typeof(AppDbContext).GetMethod(nameof(ApplyTenantFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
 #endif
+#if (UseNotes)
     public DbSet<Note> Notes => Set<Note>();
 
+#endif
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
@@ -127,7 +143,9 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
 #endif
     }
 
+#if (UseNotes)
     bool INotesDbContext.IsUniqueViolation(DbUpdateException exception) => DatabaseErrors.IsUniqueViolation(exception);
+#endif
 #if (UseTenancy)
 
     /// <summary>Hides rows of every organization but <see cref="OrganizationId"/>. With no organization named, it hides them all.</summary>

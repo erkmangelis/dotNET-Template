@@ -10,6 +10,7 @@ namespace MyProject.Api.IntegrationTests;
 
 public sealed class WorkerTests(ApiFactory api)
 {
+#if (UseNotes)
     [Fact]
     public async Task The_worker_runs_the_jobs_the_api_queues()
     {
@@ -54,6 +55,26 @@ public sealed class WorkerTests(ApiFactory api)
             notes => notes.Count == 1);
     }
 
+#else
+    [Fact]
+    public async Task The_worker_runs_the_jobs_the_api_queues()
+    {
+        // A queue of its own, so the shared test app's server leaves this job alone.
+        var queue = $"worker_{Guid.NewGuid():N}";
+        var key = $"worker_{Guid.NewGuid():N}";
+
+        // The API queues the job and runs no server, as it does when deployed with the worker.
+        await using var queuing = api.WithWebHostBuilder(builder => builder.UseSetting("Jobs:Queue", queue));
+        await queuing.Services.GetRequiredService<IJobQueue>().EnqueueAsync<FlakyJob, string>(key, TestContext.Current.CancellationToken);
+
+        await using var workerApp = new WorkerFactory(api, queue);
+        using var client = workerApp.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready", TestContext.Current.CancellationToken)).StatusCode);
+
+        await Eventually.HoldsAsync(() => Task.FromResult(FlakyJob.Runs.GetValueOrDefault(key)), runs => runs == 1);
+    }
+
+#endif
     private sealed class WorkerFactory(ApiFactory api, string queue) : WebApplicationFactory<worker::Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -70,6 +91,10 @@ public sealed class WorkerTests(ApiFactory api)
             builder.UseSetting("Storage:SecretKey", ApiFactory.StorageSecretKey);
 #endif
             builder.UseSetting("Jobs:PollIntervalSeconds", "1");
+#if (!UseNotes)
+            // The test job, which the worker runs from the shared queue's storage.
+            builder.ConfigureServices(services => services.AddScoped<FlakyJob>());
+#endif
             // Hangfire keeps the retry filter in a static, so the worker's settings would replace the
             // test API's for every job in this process; keep them the same.
             builder.UseSetting("Jobs:MaxAttempts", "2");
