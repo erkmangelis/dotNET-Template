@@ -44,7 +44,7 @@ body:
       label: Operating system
       placeholder: "Windows 11, macOS 15, Ubuntu 24.04..."
   - type: input
-    id: template
+    id: ek-template
     attributes:
       label: Template
       description: "`ek-api` or `ek-session`."
