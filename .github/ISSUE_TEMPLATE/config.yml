@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/erkmangelis/dotNET-Template/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue. See SECURITY.md.
+  - name: Read the documentation
+    url: https://getekin.dev
+    about: Getting started, every option and how to update a project.
