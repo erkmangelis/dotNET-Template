@@ -45,6 +45,30 @@ public sealed class RoomGateTests(ServerFactory factory)
     }
 
     [Fact]
+    public async Task One_address_opens_only_so_many_rooms_but_may_join_running_ones()
+    {
+        var (first, second) = (Room(), Room());
+        var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Rooms:MaxOpenedPerAddress", "2"));
+        await using var ana = await ServerFactory.ConnectAsync(limited, "Ana");
+        await using var ben = await ServerFactory.ConnectAsync(limited, "Ben");
+        await ana.ReceiveAsync("welcome");
+        await ben.ReceiveAsync("welcome");
+
+        await ana.SendAsync(new { type = "join", room = first });
+        await ana.ReceiveAsync("joined");
+        await ana.SendAsync(new { type = "join", room = second });
+        await ana.ReceiveAsync("joined");
+        await ana.SendAsync(new { type = "join", room = Room(), id = 3 });
+        var refused = await ana.ReceiveAsync("error");
+        await ben.SendAsync(new { type = "join", room = first });
+        var joined = await ben.ReceiveAsync("joined");
+
+        Assert.Equal("too-many-rooms", refused.GetProperty("code").GetString());
+        Assert.Equal(3, refused.GetProperty("replyTo").GetInt32());
+        Assert.Equal(first, joined.GetProperty("room").GetString());
+    }
+
+    [Fact]
     public async Task With_chat_off_a_chat_line_is_refused()
     {
         var room = Room();

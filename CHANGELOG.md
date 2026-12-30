@@ -19,6 +19,8 @@ where the docs or defaults led people wrong; this release fixes all thirteen. Th
   allows every name as before), and `IRoomGame.CanJoin` lets a game refuse a member. New error codes
   `no-such-room`, `join-refused` and `chat-off`. `Rooms:AllowChat` (default `true`) turns chat off,
   and `Rooms:ListNames` (default `false`) decides whether `/presence` lists room names.
+  `Rooms:MaxOpenedPerAddress` (default 10, 0 for no limit) caps the running rooms clients from one
+  address have opened; past it, a join that would open a room answers `too-many-rooms`.
 - `ek-session` projects with `--db postgres` get the `dotnet-ef` tool manifest
   (`.config/dotnet-tools.json`), and the deployment doc says how to add a migration.
 - `AddUserOrKeyPolicy` takes an optional permission that the key's owner must hold.

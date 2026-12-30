@@ -25,7 +25,7 @@ internal sealed class MessageDispatcher(RoomRegistry rooms, IOptions<ServerOptio
                 session.Reply(Error(ErrorCodes.TooManyRooms, $"A session can be in {server.Value.MaxRoomsPerSession} rooms at most.", join));
                 break;
             case Join join:
-                Reply(session, rooms.PostOrStart(join.Room, new RoomWork.JoinRoom(session)), join);
+                Reply(session, rooms.PostOrStart(join.Room, new RoomWork.JoinRoom(session), session.Connection?.RemoteAddress), join);
                 break;
             case Leave leave:
                 Reply(session, rooms.Post(leave.Room, new RoomWork.LeaveRoom(session, Notify: true)), leave);
@@ -68,6 +68,7 @@ internal sealed class MessageDispatcher(RoomRegistry rooms, IOptions<ServerOptio
         ErrorCodes.NotInRoom => "You are not in that room.",
         ErrorCodes.ServerFull => "The server runs as many rooms as it may. Try another time.",
         ErrorCodes.NoSuchRoom => "There is no room by that name.",
+        ErrorCodes.TooManyRooms => "Your address has opened as many rooms as it may. Join a running room, or wait for one to close.",
         ErrorCodes.Busy => "The room is busy. Send less, or try again shortly.",
         _ => code,
     };

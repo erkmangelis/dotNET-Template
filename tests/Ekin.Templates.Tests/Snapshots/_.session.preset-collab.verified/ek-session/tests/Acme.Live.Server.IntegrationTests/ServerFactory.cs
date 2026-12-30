@@ -78,6 +78,9 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Every test client comes from the same address, like people behind one NAT, and the tests
+        // open many rooms at once; RoomGateTests turns the limit back on where it is the subject.
+        builder.UseSetting("Rooms:MaxOpenedPerAddress", "0");
         builder.UseSetting("ConnectionStrings:Database", _database.GetConnectionString());
         builder.UseSetting("ConnectionStrings:Presence", _presence.GetConnectionString());
         builder.UseSetting("Presence:HeartbeatSeconds", "1");
