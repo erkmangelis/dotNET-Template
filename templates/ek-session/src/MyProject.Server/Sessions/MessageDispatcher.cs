@@ -33,6 +33,9 @@ internal sealed class MessageDispatcher(RoomRegistry rooms, IOptions<ServerOptio
             case Input input:
                 Reply(session, rooms.Post(input.Room, new RoomWork.GameInput(session, input.Data, input.Id)), input);
                 break;
+            case Chat chat when !roomOptions.Value.AllowChat:
+                session.Reply(Error(ErrorCodes.ChatOff, "Chat is turned off on this server.", chat));
+                break;
             case Chat chat when !IsValidText(chat.Text):
                 session.Reply(Error(ErrorCodes.InvalidText, $"Chat is 1 to {roomOptions.Value.MaxChatLength} characters of text, with no control characters.", chat));
                 break;
@@ -64,6 +67,7 @@ internal sealed class MessageDispatcher(RoomRegistry rooms, IOptions<ServerOptio
     {
         ErrorCodes.NotInRoom => "You are not in that room.",
         ErrorCodes.ServerFull => "The server runs as many rooms as it may. Try another time.",
+        ErrorCodes.NoSuchRoom => "There is no room by that name.",
         ErrorCodes.Busy => "The room is busy. Send less, or try again shortly.",
         _ => code,
     };

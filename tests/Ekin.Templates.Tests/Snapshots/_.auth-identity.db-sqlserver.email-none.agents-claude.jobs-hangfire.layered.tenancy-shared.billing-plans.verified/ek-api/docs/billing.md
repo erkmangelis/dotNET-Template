@@ -61,7 +61,11 @@ if (!await entitlements.TryUseAsync(Meters.Notes, 1, cancellationToken))
 ```
 
 A limit on how many of something exist at once (like `members`) is a count, not a counter: count the
-rows and compare with `Plan.LimitFor`, as the invitation endpoints do.
+rows and compare with `Plan.LimitFor`, as the invitation endpoints do. Give each such meter an
+`ICountedMeter` that counts it (`MemberSeats` in `Plans.cs` is the one for `members`) and register
+it with `services.AddScoped<ICountedMeter, YourMeter>()`: the billing page reports its usage from
+there, and asking for the usage of a meter without one fails loudly instead of showing another
+meter's number. (Before 1.6.0 the page showed the seat count for every meter that is not monthly.)
 
 Both 402 answers carry the reason as extensions, so a client knows what to offer:
 

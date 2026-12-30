@@ -4,11 +4,29 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
+A fixes release: no new options. Six example apps built with Ekin found seven bugs and six places
+where the docs or defaults led people wrong; this release fixes all thirteen. The learning doc is
+[docs/learning/v1.6-fixes.md](docs/learning/v1.6-fixes.md).
+
 ### Added
 
 - This repository runs CodeQL on its own code (the `ek` CLI and the workflows) on every pull request
   and push to `main`, for Scorecard's SAST check. `docs/supply-chain.md` explains the remaining
   Scorecard findings and what clears each one.
+- `ek-session`: an `IRoomGate` decides which room names may be opened (`OpenRoomGate`, the default,
+  allows every name as before), and `IRoomGame.CanJoin` lets a game refuse a member. New error codes
+  `no-such-room`, `join-refused` and `chat-off`. `Rooms:AllowChat` (default `true`) turns chat off,
+  and `Rooms:ListNames` (default `false`) decides whether `/presence` lists room names.
+- `ek-session` projects with `--db postgres` get the `dotnet-ef` tool manifest
+  (`.config/dotnet-tools.json`), and the deployment doc says how to add a migration.
+- `AddUserOrKeyPolicy` takes an optional permission that the key's owner must hold.
+- `MessageScope.RunAsync` (with `--messaging`) resolves internal services for a message handler.
+- `ICountedMeter` for billing meters that are counted, not taken monthly (`MemberSeats` is the one
+  shipped).
+- Unit tests: `ErasureOrderTests`, and `Settings_files_name_each_setting_once` for every
+  `appsettings*.json`.
 
 ### Changed
 
@@ -17,6 +35,37 @@ All notable changes to the template package. Versions follow [Semantic Versionin
   docker/metadata v6, docker/build-push v7, attest-build-provenance v4, setup-helm v5,
   setup-opentofu v2. GitHub already runs them on Node.js 24 with a deprecation warning; the new
   releases remove the warning.
+- Enums are written by name in JSON responses and in audit changes (`JsonStringEnumConverter`);
+  requests accept a name or a number. Clients that read enums as numbers must read names.
+- `/presence` on `ek-session` gives counts only (`online`, `roomCount`, `servers`); room names come
+  back only with `Rooms:ListNames=true`.
+- With `--messaging`, startup fails when a message has both a saga and a plain handler
+  (`AssertNoCombinedHandlers`): Wolverine used to give it to the saga alone without saying so.
+- Generated CI writes every secret `compose.yaml` needs to `.env` for the selected options (storage
+  keys, OIDC authority and audience, email sender and SMTP host, Meilisearch key, AI key, RabbitMQ
+  password; on `ek-session` the Postgres and Redis passwords and a test signing key and token). This
+  repository's acceptance runs that same step and checks `docker compose config` for every tested
+  combination.
+- Generated Dependabot ignores major versions of the `dotnet-ef` tool, like the EF packages.
+- Docs: what stays in the main database under `--tenancy database` and how connections grow with the
+  number of databases (`docs/tenancy.md`); the Wolverine rules for handlers (`docs/messaging.md`);
+  `AGENTS.md` now matches the code (403 for an `X-Organization-Id` you are not a member of, where
+  validation does not run, where generated code needs public types); the README lists Identity's
+  full password rules and, with `--auth oidc`, that a removed person's API keys must be revoked.
+
+### Fixed
+
+- Erasing an organization deletes its tenant tables in foreign-key order, in one transaction, so a
+  table another tenant table points at no longer blocks the erasure (it was name order, and retried
+  forever).
+- `--tenancy database`: startup migrations skip an organization whose database is gone and never
+  create one, so an organization erased while an instance starts no longer comes back empty.
+- API keys carry their owner's roles (and so permissions) with `--auth identity` and `external`, so a
+  key can never pass a permission check its owner would fail.
+- The billing page counts each meter that is not monthly from its own source; every such meter used
+  to show the member count.
+- The generated `appsettings.json` named `OutboundHttp` twice with `--auth identity` and
+  `--fulltext meilisearch` or `--ai`, so the second block silently replaced the first.
 
 ## [1.5.0] - 2026-12-27
 

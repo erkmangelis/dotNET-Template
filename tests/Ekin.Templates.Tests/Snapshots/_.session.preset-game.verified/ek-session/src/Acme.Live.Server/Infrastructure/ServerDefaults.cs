@@ -70,6 +70,8 @@ internal static class ServerDefaults
         services.AddSingleton<MessageDispatcher>();
         services.AddSingleton<RoomRegistry>();
         services.AddSingleton<IRoomGameFactory, DotsGameFactory>();
+        // Register your own IRoomGate (before or after this) when clients must not open rooms by name.
+        services.TryAddSingleton<IRoomGate, OpenRoomGate>();
         services.AddSingleton<DrainState>();
         services.AddHostedService<SessionReaper>();
         services.AddOptions<UdpOptions>()

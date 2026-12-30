@@ -58,11 +58,18 @@ internal sealed partial class ApiKeyAuthenticationHandler(
                 .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.LastUsedAt, now), Context.RequestAborted);
         }
 
+        // The owner's roles come along (and with them the owner's permissions, which PermissionClaims
+        // adds), so a key never does more than its owner may: a policy that takes keys can ask for a
+        // permission as well as a scope. A role taken from the owner stops working for the key at once.
+        var roles = await db.UserRoles.Where(userRole => userRole.UserId == key.OwnerId)
+            .Join(db.Roles, userRole => userRole.RoleId, role => role.Id, (_, role) => role.Name!)
+            .ToListAsync(Context.RequestAborted);
         var identity = new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.NameIdentifier, key.OwnerId),
                 new Claim(KeyIdClaimType, key.Id.ToString()),
                 .. key.Scopes.Select(scope => new Claim(ApiKeyScopes.ClaimType, scope)),
+                .. roles.Select(role => new Claim(ClaimTypes.Role, role)),
             ],
             SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
@@ -76,16 +83,25 @@ internal static class ApiKeyPolicies
 {
     /// <summary>
     /// Adds a policy for endpoints that accept both signed-in users and API keys. Users pass as they are;
-    /// keys pass only with <paramref name="scope"/>.
+    /// keys pass only with <paramref name="scope"/>. With <paramref name="permission"/>, users and keys
+    /// both need it too: a key carries its owner's roles, so it passes only when its owner would.
+    /// Never write "the user needs the permission, or a key needs the scope": anyone can make a key.
     /// </summary>
-    public static IServiceCollection AddUserOrKeyPolicy(this IServiceCollection services, string policyName, string scope)
+    public static IServiceCollection AddUserOrKeyPolicy(this IServiceCollection services, string policyName, string scope, string? permission = null)
     {
         services.AddOptions<AuthorizationOptions>()
             .Configure<IOptions<AuthenticationOptions>>((authorization, authentication) =>
-                authorization.AddPolicy(policyName, policy => policy
-                    .AddAuthenticationSchemes(authentication.Value.DefaultScheme!, ApiKeyAuthenticationHandler.SchemeName)
-                    .RequireAuthenticatedUser()
-                    .RequireAssertion(context => !IsApiKey(context.User) || context.User.HasClaim(ApiKeyScopes.ClaimType, scope))));
+                authorization.AddPolicy(policyName, policy =>
+                {
+                    policy
+                        .AddAuthenticationSchemes(authentication.Value.DefaultScheme!, ApiKeyAuthenticationHandler.SchemeName)
+                        .RequireAuthenticatedUser()
+                        .RequireAssertion(context => !IsApiKey(context.User) || context.User.HasClaim(ApiKeyScopes.ClaimType, scope));
+                    if (permission is not null)
+                    {
+                        policy.RequireClaim(Permissions.ClaimType, permission);
+                    }
+                }));
 
         return services;
     }

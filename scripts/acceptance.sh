@@ -117,6 +117,15 @@ trap cleanup EXIT
 
 step() { echo; echo "==> $*"; }
 fail() { echo "FAILED: $*" >&2; exit 1; }
+# Writes the generated CI's "Start with docker compose" step, without its compose up, to $1.
+ci_start_step() {
+  awk '/- name: Start with docker compose/ { found = 1; next }
+       found && /run: \|/ { inside = 1; next }
+       inside && /^      - / { exit }
+       inside { print }' .github/workflows/ci.yml \
+    | sed 's/^          //' | grep -v '^docker compose .*up -d' > "$1"
+  [[ -s "$1" ]] || fail "no \"Start with docker compose\" step in .github/workflows/ci.yml"
+}
 
 if [[ -z "$PACKAGE" ]]; then
   step "Pack the template"
@@ -471,43 +480,15 @@ if [[ "$COMPOSE" == true ]]; then
     -c 'git config --global --add safe.directory /repo && gitleaks git /repo --config /repo/.gitleaks.toml --redact --no-banner' \
     || fail "gitleaks found secrets"
 
-  step "docker compose up and /health/ready"
-  # The load test below comes from one address, which the rate limit would mostly answer with 429.
-  echo "RATE_LIMITING_ENABLED=false" > .env
-  # The ZAP scan below reads the routes from the OpenAPI document.
-  echo "EXPOSE_OPENAPI=true" >> .env
-  case "$EFFECTIVE_DB" in
-    postgres) echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env ;;
-    # Upper and lower case, digits and a symbol, as SQL Server's password policy needs.
-    sqlserver) printf 'MSSQL_ACCEPT_EULA=Y\nMSSQL_SA_PASSWORD=Acc-%s\n' "$(openssl rand -hex 16)" >> .env ;;
-  esac
-  if [[ "$AUTH" == oidc ]]; then
-    # Tokens are only checked on requests, so the provider need not exist for the API to start.
-    printf 'OIDC_AUTHORITY=https://auth.example.com/realms/acme\nOIDC_AUDIENCE=acme-notes-api\n' >> .env
-  fi
-  if [[ "$STORAGE" == s3 ]]; then
-    printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 10)" "$(openssl rand -hex 20)" >> .env
-  fi
-  if [[ "$MESSAGING" == rabbitmq ]]; then
-    echo "RABBITMQ_PASSWORD=$(openssl rand -hex 24)" >> .env
-  fi
-  if [[ "$CACHE" == redis ]]; then
-    echo "CACHE_PASSWORD=$(openssl rand -hex 24)" >> .env
-  fi
-  if [[ "$FULLTEXT" == meilisearch ]]; then
-    echo "MEILI_MASTER_KEY=$(openssl rand -hex 24)" >> .env
-  fi
-  if [[ -f scripts/dataprotection-certificate.sh ]]; then
-    # Projects with accounts refuse to start in Production without it.
-    echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env
-  fi
-  if [[ "$AI" == openai ]]; then
-    # Never called here: the checks below make no model call.
-    echo "AI_KEY=acceptance-$(openssl rand -hex 12)" >> .env
-  fi
+  step "docker compose up and /health/ready, with the .env the generated CI writes"
+  # The project's own CI job writes every secret compose.yaml needs before it starts the containers.
+  # Run that step here (all but its compose up, which comes below with the profiles this script
+  # needs), so a CI job that would fail on a new project fails this test first.
+  ci_start_step "$WORK/ci-env.sh"
+  GITHUB_ENV="$WORK/github-env" bash -euo pipefail "$WORK/ci-env.sh"
+  docker compose --profile '*' config -q || fail "the generated CI leaves a variable compose.yaml needs unset"
   PROFILES=()
   if [[ "$EMAIL" == smtp ]]; then
-    printf 'EMAIL_FROM=noreply@example.com\nSMTP_HOST=mailpit\nSMTP_PORT=1025\nSMTP_SECURITY=None\n' >> .env
     PROFILES+=(--profile mail)
   fi
   if [[ "$MONITORING" == true ]]; then

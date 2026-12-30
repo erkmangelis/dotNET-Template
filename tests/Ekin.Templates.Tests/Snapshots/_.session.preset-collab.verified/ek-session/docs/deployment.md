@@ -30,6 +30,10 @@ The ones to look at before going live:
 | `Database:MigrateOnStartup` | Applies migrations at start (on). With several servers, migrate from your pipeline instead. |
 | `ConnectionStrings:Presence` | Redis or Valkey for shared presence. compose runs Valkey and sets it. |
 
+A schema change is a migration: `dotnet tool restore` once (the repository pins `dotnet-ef` in
+`.config/dotnet-tools.json`), then
+`dotnet ef migrations add <Name> --project src/Acme.Live.Server --output-dir Data/Migrations`.
+
 Settings are checked at start; a bad value stops the server with a message instead of running wrong.
 
 ## TLS and proxies

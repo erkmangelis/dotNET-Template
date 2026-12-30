@@ -192,18 +192,20 @@ if [[ "$COMPOSE" == true ]]; then
     || fail "gitleaks found secrets"
 
   step "docker compose up and /health/ready"
-  # Every connection of the load test comes from this machine, so allow more than the production limit.
-  echo "MAX_CONNECTIONS_PER_ADDRESS=1000" > .env
-  [[ "$DB" == postgres ]] && echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> .env
-  [[ "$PRESENCE" == redis ]] && echo "PRESENCE_PASSWORD=$(openssl rand -hex 16)" >> .env
+  # The project's own CI job writes every secret compose.yaml needs before it starts the containers:
+  # run that step here, so a CI job that would fail on a new project fails this test first.
+  awk '/- name: Start with docker compose/ { found = 1; next }
+       found && /run: \|/ { inside = 1; next }
+       inside && /^      - / { exit }
+       inside { print }' .github/workflows/ci.yml | sed 's/^          //' > "$WORK/ci-start.sh"
+  [[ -s "$WORK/ci-start.sh" ]] || fail "no \"Start with docker compose\" step in .github/workflows/ci.yml"
+  GITHUB_ENV="$WORK/github-env" bash -euo pipefail "$WORK/ci-start.sh"
   AUTH_ENV=()
   if [[ "$AUTH" == token ]]; then
-    # A shared signing key stands in for an identity provider; the scripts below sign their own tokens.
-    AUTH_KEY="$(openssl rand -base64 32)"
-    printf 'AUTH_SIGNING_KEY=%s\nAUTH_ISSUER=https://id.example.com\nAUTH_AUDIENCE=acme-live\n' "$AUTH_KEY" >> .env
-    AUTH_ENV=(-e "AUTH_KEY=$AUTH_KEY" -e AUTH_ISSUER=https://id.example.com -e AUTH_AUDIENCE=acme-live)
+    # The scripts below sign their own tokens with the key the CI step wrote.
+    AUTH_KEY="$(sed -n 's/^AUTH_SIGNING_KEY=//p' .env)"
+    AUTH_ENV=(-e "AUTH_KEY=$AUTH_KEY" -e AUTH_ISSUER=https://id.example.com -e AUTH_AUDIENCE=ci)
   fi
-  docker compose up -d --build
   ready=false
   for _ in $(seq 1 60); do
     if curl -fsS http://localhost:8080/health/ready > /dev/null 2>&1; then ready=true; break; fi

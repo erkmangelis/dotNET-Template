@@ -43,9 +43,16 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Start with docker compose
         run: |
-          touch .env
           # One machine opens every connection, so allow more than the production limit per address.
-          echo "MAX_CONNECTIONS_PER_ADDRESS=1000" >> .env
+          echo "MAX_CONNECTIONS_PER_ADDRESS=1000" > .env
+          # A shared signing key stands in for the identity provider, so the load test can sign its token.
+          key="$(openssl rand -base64 32)"
+          printf 'AUTH_SIGNING_KEY=%s\nAUTH_ISSUER=https://id.example.com\nAUTH_AUDIENCE=ci\n' "$key" >> .env
+          key="$(echo "$key" | base64 -d | od -An -tx1 | tr -d ' \n')"
+          b64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          now="$(date +%s)"
+          body="$(printf '{"alg":"HS256","typ":"JWT"}' | b64url).$(printf '{"sub":"ci","name":"ci","iss":"https://id.example.com","aud":"ci","iat":%s,"nbf":%s,"exp":%s}' "$now" "$now" "$((now + 1800))" | b64url)"
+          echo "ACCESS_TOKEN=$body.$(printf '%s' "$body" | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$key" -binary | b64url)" >> "$GITHUB_ENV"
           docker compose up -d --build
       - name: Wait for /health/ready
         run: |
@@ -63,7 +70,7 @@ jobs:
               image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore --no-progress --skip-version-check "$image"
           done
       - name: Load test with k6 (fails when its thresholds are missed)
-        run: docker run --rm -i --network host -e VUS=20 -e DURATION=20s grafana/k6:2.4.0 run - < loadtest/sessions.js
+        run: docker run --rm -i --network host -e VUS=20 -e DURATION=20s -e ACCESS_TOKEN grafana/k6:2.4.0 run - < loadtest/sessions.js
       - name: Logs
         if: failure()
         run: docker compose logs

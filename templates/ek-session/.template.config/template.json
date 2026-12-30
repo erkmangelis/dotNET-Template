@@ -358,7 +358,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.5.0"
+        "value": "1.6.0"
       }
     },
     "AppSlug": {
@@ -517,6 +517,7 @@
           "condition": "(!UsePostgres)",
           "exclude": [
             "src/MyProject.Server/Data/**",
+            ".config/**",
             "tests/MyProject.Server.IntegrationTests/HistoryTests.cs"
           ]
         },

@@ -116,7 +116,10 @@ session's old connection with 4001.
 | `too-many-rooms` | The session is in `Server:MaxRoomsPerSession` rooms already. |
 | `not-in-room` | `leave`, `input` or `chat` for a room you are not in. |
 | `bad-input` | The game refused the `input` data. |
+| `no-such-room` | No room of that name is running, and the server does not let clients open it (`IRoomGate`). |
+| `join-refused` | The room's game did not let you in (`IRoomGame.CanJoin`). |
 | `invalid-text` | Empty chat, over `Rooms:MaxChatLength`, or with control characters. |
+| `chat-off` | Chat is turned off on this server (`Rooms:AllowChat`). |
 | `busy` | The room's inbox is full. Send less, or try again shortly. |
 <!--#if (UseTokenAuth) -->
 | `unauthorized` | No access token, or one that is expired, badly signed or for another audience. Closes (4004). |

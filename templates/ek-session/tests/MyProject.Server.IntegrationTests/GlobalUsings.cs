@@ -6,9 +6,7 @@ global using MyProject.Server.Auth;
 global using MyProject.Server.Data;
 #endif
 global using MyProject.Server.Infrastructure;
-#if (UsePostgres)
 global using MyProject.Server.Rooms;
-#endif
 #if (UseUdp)
 global using MyProject.Server.Transport.Udp;
 #endif

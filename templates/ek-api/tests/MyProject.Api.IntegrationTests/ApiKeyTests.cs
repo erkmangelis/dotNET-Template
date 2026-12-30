@@ -1,7 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+#if (UseIdentity)
+using System.Security.Claims;
+#endif
 using System.Security.Cryptography;
 using System.Text;
+#if (UseIdentity)
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+#endif
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -177,6 +185,43 @@ public sealed class ApiKeyTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         owner.Client.Dispose();
     }
+
+#if (UseIdentity)
+    [Fact]
+    public async Task A_key_carries_its_owners_permissions_and_never_more()
+    {
+        // A policy that takes keys can ask for a permission as well as a scope. The key passes only
+        // when its owner would: a user with no role cannot mint a key that reads what they may not.
+        var admin = await TestUsers.SignInNewUserAsync(api, Roles.Admin);
+        var plain = await TestUsers.SignInNewUserAsync(api);
+        var adminKey = await AuthenticateKeyAsync(await CreateKeyAsync(admin.Client, ApiKeyScopes.NotesRead));
+        var plainKey = await AuthenticateKeyAsync(await CreateKeyAsync(plain.Client, ApiKeyScopes.NotesRead));
+        var writeOnly = await AuthenticateKeyAsync(await CreateKeyAsync(admin.Client, ApiKeyScopes.NotesWrite));
+
+        var services = new ServiceCollection().AddLogging().AddAuthorization()
+            .Configure<AuthenticationOptions>(options => options.DefaultScheme = "Bearer")
+            .AddUserOrKeyPolicy("everyones-notes", ApiKeyScopes.NotesRead, Permissions.NotesReadAll)
+            .BuildServiceProvider();
+        var authorization = services.GetRequiredService<IAuthorizationService>();
+
+        Assert.True((await authorization.AuthorizeAsync(adminKey, "everyones-notes")).Succeeded);
+        Assert.False((await authorization.AuthorizeAsync(plainKey, "everyones-notes")).Succeeded);
+        Assert.False((await authorization.AuthorizeAsync(writeOnly, "everyones-notes")).Succeeded);
+        admin.Client.Dispose();
+        plain.Client.Dispose();
+    }
+
+    /// <summary>What the <c>ApiKey</c> scheme makes of a key, with the claims transformation every request gets.</summary>
+    private async Task<ClaimsPrincipal> AuthenticateKeyAsync(string key)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        http.Request.Headers[ApiKeyAuthenticationHandler.HeaderName] = key;
+        var result = await http.AuthenticateAsync(ApiKeyAuthenticationHandler.SchemeName);
+        Assert.True(result.Succeeded);
+        return result.Principal!;
+    }
+#endif
 
     private HttpClient KeyClient(string key)
     {

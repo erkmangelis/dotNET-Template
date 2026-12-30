@@ -57,6 +57,17 @@ its parallelism there.
   transaction as the change, and route it in `MessagingSetup` with `PublishMessage<T>().ToRabbitExchange(...)`.
 - **Consume**: add a public class with a `Handle(TEvent message)` method. Wolverine finds it; there
   is no interface to implement. Take what you need as more parameters (services, `CancellationToken`).
+  Three rules Wolverine applies without a word, each of which loses messages silently:
+  - **The class name must end in `Handler` or `Consumer`.** Wolverine finds no other name; it logs a
+    warning at most. (The analyzers forbid names ending in `EventHandler`, CA1711: write
+    `NoteEventsHandler`.)
+  - **Generated code sees only public types**, and Wolverine refuses `IServiceProvider` as a
+    parameter. This app's services are internal, so take `IServiceScopeFactory` and resolve them in
+    `MessageScope.RunAsync` (`Infrastructure/Messaging/MessageScope.cs`). Event records are public
+    already, because other services read them.
+  - **A saga takes the messages it handles alone.** A plain handler of the same message elsewhere
+    is never called. Do that work from the saga's own handler instead. `MessagingSetup` calls
+    `AssertNoCombinedHandlers()`, so two handlers of one message fail at startup.
 - **Another service's events**: bind this service's queue to that service's exchange with another
   `BindExchange(...)`, or listen to another queue.
 

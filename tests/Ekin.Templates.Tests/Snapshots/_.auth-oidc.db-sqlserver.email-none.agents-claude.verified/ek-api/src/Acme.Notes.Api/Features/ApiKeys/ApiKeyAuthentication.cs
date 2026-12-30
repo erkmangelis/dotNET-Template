@@ -70,16 +70,25 @@ internal static class ApiKeyPolicies
 {
     /// <summary>
     /// Adds a policy for endpoints that accept both signed-in users and API keys. Users pass as they are;
-    /// keys pass only with <paramref name="scope"/>.
+    /// keys pass only with <paramref name="scope"/>. With <paramref name="permission"/>, users and keys
+    /// both need it too: a key carries its owner's roles, so it passes only when its owner would.
+    /// Never write "the user needs the permission, or a key needs the scope": anyone can make a key.
     /// </summary>
-    public static IServiceCollection AddUserOrKeyPolicy(this IServiceCollection services, string policyName, string scope)
+    public static IServiceCollection AddUserOrKeyPolicy(this IServiceCollection services, string policyName, string scope, string? permission = null)
     {
         services.AddOptions<AuthorizationOptions>()
             .Configure<IOptions<AuthenticationOptions>>((authorization, authentication) =>
-                authorization.AddPolicy(policyName, policy => policy
-                    .AddAuthenticationSchemes(authentication.Value.DefaultScheme!, ApiKeyAuthenticationHandler.SchemeName)
-                    .RequireAuthenticatedUser()
-                    .RequireAssertion(context => !IsApiKey(context.User) || context.User.HasClaim(ApiKeyScopes.ClaimType, scope))));
+                authorization.AddPolicy(policyName, policy =>
+                {
+                    policy
+                        .AddAuthenticationSchemes(authentication.Value.DefaultScheme!, ApiKeyAuthenticationHandler.SchemeName)
+                        .RequireAuthenticatedUser()
+                        .RequireAssertion(context => !IsApiKey(context.User) || context.User.HasClaim(ApiKeyScopes.ClaimType, scope));
+                    if (permission is not null)
+                    {
+                        policy.RequireClaim(Permissions.ClaimType, permission);
+                    }
+                }));
 
         return services;
     }

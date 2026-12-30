@@ -26,6 +26,15 @@ internal static class ErrorCodes
     public const string InvalidText = "invalid-text";
     public const string InvalidName = "invalid-name";
     public const string BadInput = "bad-input";
+
+    /// <summary>No room by that name is open, and the server's <see cref="IRoomGate"/> does not let a client open it.</summary>
+    public const string NoSuchRoom = "no-such-room";
+
+    /// <summary>The room's game did not let this member in (<see cref="IRoomGame.CanJoin"/>).</summary>
+    public const string JoinRefused = "join-refused";
+
+    /// <summary>Chat is turned off on this server (<c>Rooms:AllowChat</c>).</summary>
+    public const string ChatOff = "chat-off";
 }
 
 /// <summary>

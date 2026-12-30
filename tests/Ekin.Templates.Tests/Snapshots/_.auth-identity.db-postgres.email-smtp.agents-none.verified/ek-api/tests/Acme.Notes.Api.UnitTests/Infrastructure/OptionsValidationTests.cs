@@ -1,4 +1,6 @@
-﻿namespace Acme.Notes.Api.UnitTests.Infrastructure;
+﻿using System.Text.Json;
+
+namespace Acme.Notes.Api.UnitTests.Infrastructure;
 
 public sealed class OptionsValidationTests
 {
@@ -30,4 +32,35 @@ public sealed class OptionsValidationTests
     [InlineData(new[] { "en", "not-a-language" }, "en", false)]
     public void Localization_needs_real_languages_including_the_default(string[] languages, string defaultLanguage, bool valid) =>
         Assert.Equal(valid, LocalizationSettings.AreValid(new LocalizationSettings { Languages = languages, DefaultLanguage = defaultLanguage }));
+
+    [Fact]
+    public void Settings_files_name_each_setting_once()
+    {
+        // Configuration takes the last of two same-named sections and drops the first without a
+        // word; JSON tools keep only one either way. Each section is written once.
+        var files = Directory.GetFiles(Path.Combine(RepositoryRoot(), "src"), "appsettings*.json", SearchOption.AllDirectories)
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+            .ToList();
+
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            var options = new JsonDocumentOptions { AllowDuplicateProperties = false, CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+            var exception = Record.Exception(() => JsonDocument.Parse(File.ReadAllText(file), options).Dispose());
+            Assert.True(exception is null, $"{Path.GetFileName(file)}: {exception?.Message}");
+        }
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (directory.EnumerateFiles("*.slnx").Any())
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("Could not find the repository root (the folder with the solution).");
+    }
 }

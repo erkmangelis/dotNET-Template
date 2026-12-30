@@ -100,16 +100,39 @@ jobs:
           echo "CACHE_PASSWORD=$(openssl rand -hex 24)" >> .env
 #endif
 #if (UseStorage)
-          printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 20)" "$(openssl rand -hex 20)" >> .env
+          # The bundled storage takes access keys of up to 20 characters.
+          printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 10)" "$(openssl rand -hex 20)" >> .env
 #endif
 #if (UseIdentity)
           echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env
+#endif
+#if (UseOidc)
+          # Tokens are checked only on requests, so the provider need not exist for the API to start.
+          printf 'OIDC_AUTHORITY=https://auth.example.com/realms/ci\nOIDC_AUDIENCE=ci-api\n' >> .env
+#endif
+#if (UseSmtp)
+          # Mail goes to the bundled Mailpit (the mail profile below), never out.
+          printf 'EMAIL_FROM=noreply@example.com\nSMTP_HOST=mailpit\nSMTP_PORT=1025\nSMTP_SECURITY=None\n' >> .env
+#endif
+#if (UseMeilisearch)
+          echo "MEILI_MASTER_KEY=$(openssl rand -hex 24)" >> .env
+#endif
+#if (UseOpenAi)
+          # Never called here: nothing below asks the model anything.
+          echo "AI_KEY=ci-$(openssl rand -hex 12)" >> .env
+#endif
+#if (UseMessaging)
+          echo "RABBITMQ_PASSWORD=$(openssl rand -hex 24)" >> .env
 #endif
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env
           # The security scan below reads the routes from the OpenAPI document.
           echo "EXPOSE_OPENAPI=true" >> .env
+#if (UseSmtp)
+          docker compose --profile mail up -d --build
+#else
           docker compose up -d --build
+#endif
       - name: Wait for /health/ready
         run: |
           for i in $(seq 1 60); do
@@ -150,7 +173,7 @@ jobs:
           if-no-files-found: ignore
       - name: Stop
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile '*' down -v
 #if (UseMonitoring)
 
   monitoring:

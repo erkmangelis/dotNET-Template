@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -16,6 +17,12 @@ namespace Acme.Notes.Api.Data;
 /// </summary>
 internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActor actor) : SaveChangesInterceptor
 {
+    // Enums are recorded by name, as the API answers them, so history stays readable when members change.
+    private static readonly JsonSerializerOptions _changesJson = new(JsonSerializerOptions.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     // Kept out of the recorded changes: the audit entry already says when and who.
     private static readonly HashSet<string> _unaudited =
     [
@@ -89,7 +96,7 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActo
                     EntityType = entry.Metadata.ClrType.Name,
                     EntityId = string.Join(',', entry.Metadata.FindPrimaryKey()!.Properties.Select(key => entry.Property(key.Name).CurrentValue)),
                     Action = action,
-                    Changes = JsonSerializer.Serialize(changes, JsonSerializerOptions.Web),
+                    Changes = JsonSerializer.Serialize(changes, _changesJson),
                     ActorId = actorId,
                     OrganizationId = OrganizationOf(entry.Entity),
                     OccurredAt = now,

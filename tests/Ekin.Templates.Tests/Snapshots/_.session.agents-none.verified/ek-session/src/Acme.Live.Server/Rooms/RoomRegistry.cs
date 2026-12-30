@@ -7,6 +7,7 @@ namespace Acme.Live.Server.Rooms;
 internal sealed partial class RoomRegistry(
     IOptions<RoomOptions> options,
     IRoomGameFactory games,
+    IRoomGate gate,
     ServerMetrics metrics,
     TimeProvider time,
     ILoggerFactory loggers)
@@ -49,6 +50,11 @@ internal sealed partial class RoomRegistry(
             {
                 if (!_rooms.TryGetValue(name, out room!))
                 {
+                    if (!gate.CanOpen(name))
+                    {
+                        return ErrorCodes.NoSuchRoom;
+                    }
+
                     if (_rooms.Count >= options.Value.MaxRooms)
                     {
                         return ErrorCodes.ServerFull;

@@ -47,14 +47,22 @@ fits the task instead of improvising:
   versioned group in `Program.cs`. Add a version only for a breaking change, and map only the
   endpoints that change to it with `MapToApiVersion`; see `docs/api.md`.
 - Endpoints return `TypedResults`. Errors are ProblemDetails (`TypedResults.Problem`), never plain strings.
-- Validate request contracts with DataAnnotations; the built-in validation runs them.
+- Validate request contracts with DataAnnotations; the built-in validation runs them, but only on
+  `public` types and JSON bodies: an `internal` record and a form (multipart) body are skipped
+  without a warning. Check those by hand, and prove with a test that a bad value answers 400.
+- App types are `internal`. Code that a library generates or finds by reflection sees only public
+  types, so request and response contracts are `public`, and services stay internal.
+  So are integration events and message handlers, which Wolverine compiles code against.
 - Request contracts list only the fields a client may set. Never bind an entity directly.
 - Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
 - Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
   Never block on a task (EK0002) or write `async void` (EK0003); see `docs/analyzers.md`.
 - Integration events are public records published through `IDbContextOutbox` in the same
   transaction as the change; change them like an API (add fields, never rename or remove).
-  Handlers must be safe to run twice. See `docs/messaging.md`.
+  Handlers must be safe to run twice. A handler is a public class whose name ends in `Handler` or
+  `Consumer` (Wolverine finds no other), takes `IServiceScopeFactory` and resolves internal services
+  in `MessageScope.RunAsync`. A saga takes its messages alone: never add a second handler of one of
+  them (`AssertNoCombinedHandlers` fails startup). See `docs/messaging.md`.
 - Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
   timer. See `docs/background-work.md`.
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete

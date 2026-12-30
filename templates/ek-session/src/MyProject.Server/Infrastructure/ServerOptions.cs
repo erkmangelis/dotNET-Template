@@ -108,6 +108,20 @@ internal sealed class RoomOptions
     /// <summary>The longest chat message, in characters.</summary>
     [Range(1, 10_000)]
     public int MaxChatLength { get; set; } = 500;
+
+    /// <summary>
+    /// Whether members may chat in rooms. Off, a <c>chat</c> message is refused with <c>chat-off</c>,
+    /// and nothing is kept or replayed. Turn it off where a room is not meant to be a channel between
+    /// strangers (a quiz on a projector, say).
+    /// </summary>
+    public bool AllowChat { get; set; } = true;
+
+    /// <summary>
+    /// Whether <c>/presence</c> lists room names with their member counts. Off (the default), it shows
+    /// only how many are online and how many rooms are busy: a room name that works as a secret (a
+    /// PIN, an invite code) never leaks.
+    /// </summary>
+    public bool ListNames { get; set; }
 }
 
 /// <summary>Which proxies may set X-Forwarded-For and X-Forwarded-Proto, bound from the <c>ForwardedHeaders</c> section.</summary>

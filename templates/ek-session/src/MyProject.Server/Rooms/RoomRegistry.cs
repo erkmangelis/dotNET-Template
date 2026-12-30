@@ -7,6 +7,7 @@ namespace MyProject.Server.Rooms;
 internal sealed partial class RoomRegistry(
     IOptions<RoomOptions> options,
     IRoomGameFactory games,
+    IRoomGate gate,
     ServerMetrics metrics,
     TimeProvider time,
 #if (UsePostgres)
@@ -52,12 +53,17 @@ internal sealed partial class RoomRegistry(
             {
                 if (!_rooms.TryGetValue(name, out room!))
                 {
+                    if (!gate.CanOpen(name))
+                    {
+                        return ErrorCodes.NoSuchRoom;
+                    }
+
                     if (_rooms.Count >= options.Value.MaxRooms)
                     {
                         return ErrorCodes.ServerFull;
                     }
 
-                    #if (UsePostgres)
+#if (UsePostgres)
                     room = new Room(name, games.Create(name), options.Value, metrics, time, _logger, RemoveIfIdle, archive);
 #else
                     room = new Room(name, games.Create(name), options.Value, metrics, time, _logger, RemoveIfIdle);
