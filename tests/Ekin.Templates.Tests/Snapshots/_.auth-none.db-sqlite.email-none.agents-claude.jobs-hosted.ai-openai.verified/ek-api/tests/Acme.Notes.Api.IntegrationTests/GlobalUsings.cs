@@ -8,4 +8,3 @@ global using Acme.Notes.Api.Infrastructure;
 global using Acme.Notes.Api.Infrastructure.Idempotency;
 global using Acme.Notes.Api.Infrastructure.Jobs;
 global using Acme.Notes.Api.IntegrationTests.Ai;
-global using Acme.Notes.Api.IntegrationTests.Tenancy;

@@ -15,5 +15,4 @@ global using Acme.Notes.Api.Infrastructure.Idempotency;
 global using Acme.Notes.Api.Infrastructure.Jobs;
 global using Acme.Notes.Api.Infrastructure.Storage;
 global using Acme.Notes.Api.IntegrationTests.Files;
-global using Acme.Notes.Api.IntegrationTests.Tenancy;
 global using Acme.Notes.Api.IntegrationTests.Webhooks;

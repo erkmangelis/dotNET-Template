@@ -303,10 +303,6 @@ The sample's service does more than this, each piece only where the project has 
 check so two edits cannot overwrite each other, and, where the project has them, the plan's quota,
 the cache, events for real-time clients and webhooks, and messages. Read `NoteService.cs` for those.
 
-The sample's service also uses the parts of this project that the guide leaves out:
-a plan quota taken before a note is made (`docs/billing.md`),
-each with its doc.
-
 ## 7. Tests
 
 Tests start the whole API in memory and call it over HTTP the way a client does.

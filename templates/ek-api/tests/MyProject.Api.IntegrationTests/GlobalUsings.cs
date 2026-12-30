@@ -1,9 +1,13 @@
 // The project's own namespaces, kept here so every file's using list stays sorted whatever the project is named.
-#if (UseCompact && (UseNotes || UseIdentity || UseTenancy || UseNotifications || UseStorage || UseRealtime || UseWebhooks || UseJobs))
+#if (UseCompact)
+#if (UseNotes || UseIdentity || UseTenancy || UseNotifications || UseStorage || UseRealtime || UseWebhooks || UseJobs)
 global using MyProject.Api.Common;
 #endif
-#if (UseDatabase && (UseNotes || UseAuth || UseJobs || UseStorage || UseWebhooks))
+#endif
+#if (UseDatabase)
+#if (UseNotes || UseAuth || UseJobs || UseStorage || UseWebhooks)
 global using MyProject.Api.Data;
+#endif
 #endif
 #if (UseAi)
 global using MyProject.Api.Features.Ai;
@@ -14,8 +18,10 @@ global using MyProject.Api.Features.ApiKeys;
 #if (UseTenancy)
 global using MyProject.Api.Features.Approvals;
 #endif
-#if (UseDatabase && (UseNotes || UseTenancy))
+#if (UseDatabase)
+#if (UseNotes || UseTenancy)
 global using MyProject.Api.Features.Audit;
+#endif
 #endif
 #if (UseAuth)
 global using MyProject.Api.Features.Auth;
@@ -81,14 +87,18 @@ global using MyProject.Api.IntegrationTests.Ai;
 #if (UseBilling)
 global using MyProject.Api.IntegrationTests.Billing;
 #endif
-#if (UseStorage && (UseTenancy || UseMedia))
+#if (UseStorage)
+#if (UseTenancy || UseMedia)
 global using MyProject.Api.IntegrationTests.Files;
+#endif
 #endif
 #if (UseMessaging)
 global using MyProject.Api.IntegrationTests.Messaging;
 #endif
-#if (UseTenancy && (UseNotes || UseIdentity || UseStorage || UseBilling || UseGeo || UseTimeseries || UseMarten || UseSearch || UseAi))
+#if (UseTenancy)
+#if (UseNotes || UseIdentity || UseStorage || UseBilling || UseGeo || UseTimeseries || UseMarten || UseSearch || UseAi)
 global using MyProject.Api.IntegrationTests.Tenancy;
+#endif
 #endif
 #if (UseWebhooks)
 global using MyProject.Api.IntegrationTests.Webhooks;

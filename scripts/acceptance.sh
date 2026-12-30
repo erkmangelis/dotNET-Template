@@ -171,7 +171,7 @@ if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ; then fail "conflict markers left in
 
 step "No template markers or placeholders are left"
 if grep -rnE '^\s*(//)?#(if|else|elif|elseif|endif)\b|<!--#(if|else|endif)|MyProject|myproject|EK_[A-Z_]+|ek-app-slug' \
-    --exclude-dir=.git . ; then
+    --exclude-dir=.git --exclude-dir=bin --exclude-dir=obj . ; then
   fail "template markers or placeholders left in the output"
 fi
 

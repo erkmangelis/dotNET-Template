@@ -14,8 +14,10 @@ global using MyProject.Api.Features.ApiKeys;
 #if (UseTenancy)
 global using MyProject.Api.Features.Approvals;
 #endif
-#if (UseDatabase && (UseNotes || UseAuth))
+#if (UseDatabase)
+#if (UseNotes || UseAuth)
 global using MyProject.Api.Features.Audit;
+#endif
 #endif
 #if (UseAuth)
 global using MyProject.Api.Features.Auth;
