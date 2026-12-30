@@ -30,6 +30,7 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#if (UseNotes)
     [Fact]
     public async Task An_organizations_notes_live_in_its_database_and_not_in_the_main_one()
     {
@@ -48,6 +49,8 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#endif
+#if (UseNotes)
     [Fact]
     public async Task A_personal_organization_stays_in_the_main_database()
     {
@@ -61,6 +64,8 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#endif
+#if (UseNotes)
     [Fact]
     public async Task Two_organizations_with_their_own_databases_never_see_each_others_notes()
     {
@@ -75,6 +80,7 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+#endif
     [Fact]
     public async Task Platform_admins_see_each_database_and_its_migrations()
     {
@@ -84,19 +90,24 @@ public sealed class TenantDatabaseTests(ApiFactory api)
 
         var databases = await admin.Client.GetFromJsonAsync<TenantDatabaseStatus[]>("/v1/admin/organizations/databases", Token);
         var migrated = await admin.Client.PostAsync("/v1/admin/organizations/databases/migrate", null, Token);
+#if (UseNotes)
         var notes = await admin.Client.GetFromJsonAsync<PagedResult<AdminNoteResponse>>($"/v1/admin/notes?organizationId={organization.Id}", Token);
+#endif
 
         var own = Assert.Single(databases!, status => status.OrganizationId == organization.Id);
         Assert.True(own.Applied > 0);
         Assert.Empty(own.Pending);
         Assert.Null(own.Error);
         Assert.Equal(HttpStatusCode.OK, migrated.StatusCode);
+#if (UseNotes)
         Assert.NotNull(notes);
+#endif
         Assert.Equal(HttpStatusCode.Forbidden, (await alice.Client.GetAsync("/v1/admin/organizations/databases", Token)).StatusCode);
         alice.Client.Dispose();
         admin.Client.Dispose();
     }
 #if (UseJobs)
+#if (UseNotes)
 
     [Fact]
     public async Task Purging_reaches_every_organizations_database()
@@ -122,6 +133,7 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         alice.Client.Dispose();
     }
 #endif
+#endif
 
     [Fact]
     public async Task Work_over_every_database_skips_one_dropped_while_its_organization_is_erased()
@@ -135,7 +147,11 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         await databases.DropAsync(organization.Id, await databases.ForOrganizationAsync(organization.Id, Token), Token);
 
         var counts = await databases.ForEachDatabaseAsync(
+#if (UseNotes)
             (services, cancellationToken) => services.GetRequiredService<AppDbContext>().Notes.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(cancellationToken),
+#else
+            (services, cancellationToken) => services.GetRequiredService<AppDbContext>().AuditEntries.IgnoreQueryFilters().CountAsync(cancellationToken),
+#endif
             Token);
 
         Assert.NotEmpty(counts);

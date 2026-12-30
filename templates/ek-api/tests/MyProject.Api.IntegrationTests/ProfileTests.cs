@@ -14,7 +14,7 @@ public sealed class ProfileTests(ApiFactory api)
 
         Assert.Equal(new ProfileResponse(null, "UTC", "en", "system"), me!.Profile);
         Assert.Contains(Roles.Auditor, me.Roles);
-        Assert.Contains(Permissions.NotesReadAll, me.Permissions);
+        Assert.Contains(Permissions.AuditRead, me.Permissions);
         auditor.Client.Dispose();
     }
 

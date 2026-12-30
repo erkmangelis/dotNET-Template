@@ -1,5 +1,7 @@
 // The project's own namespaces, kept here so every file's using list stays sorted whatever the project is named.
+#if (UseNotes || UseDatabase)
 global using MyProject.Api.Common;
+#endif
 #if (UseDatabase)
 global using MyProject.Api.Data;
 #endif

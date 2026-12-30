@@ -1,5 +1,7 @@
+#if (UseNotes)
 using System.Net;
 using System.Net.Http.Json;
+#endif
 #if (!UseNotes)
 using Microsoft.Extensions.Caching.Hybrid;
 #endif
@@ -105,11 +107,14 @@ public sealed class CachingTests(ApiFactory api) : IAsyncLifetime
         var key = $"test:{Guid.NewGuid():N}";
         var made = 0;
         ValueTask<int> MakeAsync(CancellationToken _) => ValueTask.FromResult(++made);
+        // In memory only: this checks the cache's contract in the app, not the timing of a shared
+        // second level, which other instances fill too.
+        var local = new HybridCacheEntryOptions { Flags = HybridCacheEntryFlags.DisableDistributedCache };
 
-        await cache.GetOrCreateAsync(key, MakeAsync, cancellationToken: TestContext.Current.CancellationToken);
-        var cached = await cache.GetOrCreateAsync(key, MakeAsync, cancellationToken: TestContext.Current.CancellationToken);
+        await cache.GetOrCreateAsync(key, MakeAsync, local, cancellationToken: TestContext.Current.CancellationToken);
+        var cached = await cache.GetOrCreateAsync(key, MakeAsync, local, cancellationToken: TestContext.Current.CancellationToken);
         await cache.RemoveAsync(key, TestContext.Current.CancellationToken);
-        var remade = await cache.GetOrCreateAsync(key, MakeAsync, cancellationToken: TestContext.Current.CancellationToken);
+        var remade = await cache.GetOrCreateAsync(key, MakeAsync, local, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal((1, 2), (cached, remade));
     }

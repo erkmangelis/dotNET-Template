@@ -35,9 +35,9 @@ public sealed class SessionTests(ApiFactory api)
         var laptopSession = (await ListAsync(user.Client)).Single(session => !session.Current);
 
         var ended = await user.Client.DeleteAsync($"/v1/auth/sessions/{laptopSession.Id}", TestContext.Current.CancellationToken);
-        var request = await laptop.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var request = await laptop.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
         var refresh = await laptop.PostAsJsonAsync("/v1/auth/refresh", new RefreshRequest { RefreshToken = laptopTokens.RefreshToken }, TestContext.Current.CancellationToken);
-        var stillIn = await user.Client.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var stillIn = await user.Client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, request.StatusCode);
@@ -73,7 +73,7 @@ public sealed class SessionTests(ApiFactory api)
 
         Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
         Assert.Single(await ListAsync(user.Client));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken)).StatusCode);
         user.Client.Dispose();
     }
 
@@ -83,7 +83,7 @@ public sealed class SessionTests(ApiFactory api)
         var user = await TestUsers.SignInNewUserAsync(api);
 
         var logout = await user.Client.PostAsync("/v1/auth/logout", null, TestContext.Current.CancellationToken);
-        var after = await user.Client.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var after = await user.Client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
@@ -100,7 +100,7 @@ public sealed class SessionTests(ApiFactory api)
         var response = await stranger.Client.DeleteAsync($"/v1/auth/sessions/{ownerSession.Id}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken)).StatusCode);
         owner.Client.Dispose();
         stranger.Client.Dispose();
     }
@@ -119,8 +119,8 @@ public sealed class SessionTests(ApiFactory api)
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await user.Client.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await user.Client.GetAsync(TestEndpoints.SignedIn, TestContext.Current.CancellationToken)).StatusCode);
         user.Client.Dispose();
     }
 
@@ -156,7 +156,7 @@ public sealed class SessionTests(ApiFactory api)
         var disable = await user.Client.PostAsJsonAsync("/v1/auth/manage/2fa", new TwoFactorRequest { Enable = false }, TestContext.Current.CancellationToken);
         var newKey = await user.Client.PostAsJsonAsync(
             "/v1/api-keys",
-            new CreateApiKeyRequest { Name = "ci", Scopes = [ApiKeyScopes.NotesRead] },
+            new CreateApiKeyRequest { Name = "ci", Scopes = [.. ApiKeyScopes.All.Take(1)] },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, status.StatusCode);

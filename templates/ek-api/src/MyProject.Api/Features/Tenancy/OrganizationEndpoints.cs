@@ -102,6 +102,12 @@ public sealed record OrganizationSettingsResponse(string? Language, string? Time
 public sealed record OrganizationSettingsResponse(string? Language, string? TimeZone);
 #endif
 
+/// <summary>
+/// The organization a request works in: the one named in <c>X-Organization-Id</c>, or the caller's
+/// personal one, which the first such request makes.
+/// </summary>
+public sealed record CurrentOrganizationResponse(Guid Id, string Role, string? Language, string? TimeZone);
+
 /// <summary>Any organization, for platform admins: who owns it and how big it is.</summary>
 public sealed record OrganizationSummary(Guid Id, string Name, bool Personal, int Members, DateTimeOffset CreatedAt, bool Suspended, DateTimeOffset? DeletionScheduledFor);
 
@@ -125,6 +131,8 @@ internal static class OrganizationEndpoints
         var organizations = routes.MapGroup("/organizations").WithTags("Organizations").RequireAuthorization();
 
         organizations.MapGet("/", ListAsync).WithName("ListOrganizations").WithSummary("List the organizations you belong to");
+        organizations.MapGet("/current", Current).RequireOrganization()
+            .WithName("GetCurrentOrganization").WithSummary("The organization this request works in, and your role in it");
         organizations.MapPost("/", CreateAsync).WithName("CreateOrganization").WithSummary("Create an organization; you become its owner");
         organizations.MapGet("/{id:guid}", GetAsync).WithName("GetOrganization").WithSummary("Get an organization you belong to");
         organizations.MapPut("/{id:guid}", RenameAsync).WithName("RenameOrganization").WithSummary("Rename an organization (owners and admins)");
@@ -229,6 +237,12 @@ internal static class OrganizationEndpoints
 
         return TypedResults.Created(ApiVersions.PathFor(http, $"organizations/{organization.Id}"), Response(organization, OrganizationRoles.Owner, userId));
     }
+
+    // Read from the request's tenant context, not the database: with a database per organization the
+    // scope already talks to the organization's own database, where the organizations table is not.
+    private static Ok<CurrentOrganizationResponse> Current(ITenantContext tenant) =>
+        TypedResults.Ok(new CurrentOrganizationResponse(
+            tenant.OrganizationId!.Value, tenant.Role!, tenant.Settings.Language, tenant.Settings.TimeZone));
 
     private static async Task<Results<Ok<OrganizationResponse>, NotFound>> GetAsync(
         Guid id,

@@ -12,7 +12,12 @@ public sealed record CreateApiKeyRequest : IValidatableObject
     public string Name { get; init; } = string.Empty;
 
     [Required]
+#if (UseNotes || UseStorage)
     [MinLength(1)]
+#else
+    // No endpoint takes a key yet, so a key has no scope to ask for. Add [MinLength(1)] here once
+    // ApiKeyScopes names one.
+#endif
     [MaxLength(10)]
     public string[] Scopes { get; init; } = [];
 

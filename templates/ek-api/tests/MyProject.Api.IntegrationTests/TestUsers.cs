@@ -9,6 +9,18 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MyProject.Api.IntegrationTests;
 
+/// <summary>Endpoints that tests about signing in call, whatever the features are.</summary>
+internal static class TestEndpoints
+{
+#if (UseNotes)
+    /// <summary>A read that needs a signed-in user and works in their organization.</summary>
+    public const string SignedIn = "/v1/notes";
+#else
+    /// <summary>A read that needs a signed-in user.</summary>
+    public const string SignedIn = "/v1/me";
+#endif
+}
+
 #if (UseOidc)
 #if (UseTenancy)
 internal sealed record TestUser(string Id, string Email, string AccessToken, HttpClient Client);

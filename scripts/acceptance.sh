@@ -27,11 +27,11 @@
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
 #       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
-#       --helm false|true --iac none|hetzner --media false|true --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
+#       --helm false|true --iac none|hetzner --media false|true --example notes|none --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Ekin.Templates.*.nupkg]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false EXAMPLE=notes AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -62,6 +62,7 @@ while [[ $# -gt 0 ]]; do
     --helm) HELM="$2"; shift 2 ;;
     --iac) IAC="$2"; shift 2 ;;
     --media) MEDIA="$2"; shift 2 ;;
+    --example) EXAMPLE="$2"; shift 2 ;;
     --agents) AGENTS="$2"; shift 2 ;;
     --package) PACKAGE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --compose) COMPOSE=true; shift ;;
@@ -77,7 +78,7 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --media $MEDIA --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --media $MEDIA --example $EXAMPLE --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Retrieval needs models, so --rag true means Ollama when --ai is none.
 if [[ "$RAG" == true && "$AI" == none ]]; then AI=ollama; fi
@@ -147,9 +148,9 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "media $MEDIA" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "media $MEDIA" "example $EXAMPLE" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
-    if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact)$ ]] || fail "the old template has no --${pair%% *}"; fi
+    if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact|notes)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
   # shellcheck disable=SC2086
   dotnet new ek-api -n "$NAME" -o "$OUT" $OLD_OPTIONS --debug:custom-hive "$HIVE"
@@ -202,6 +203,11 @@ if [[ "$AUTH" == none ]]; then
 fi
 if [[ "$ACCOUNTS" == false ]]; then
   leftover 'AppUser|AspNetCore\.Identity|Passkey|BearerToken' "local account code left with --auth $AUTH"
+fi
+if [[ "$EXAMPLE" == none ]]; then
+  # The project is called Acme.Notes here, so look for the sample's types and routes, not the word.
+  leftover 'NoteService|NoteResponse|INotesDbContext|/v1/notes|notes:read|NoteImport' "sample notes code left with --example none"
+  [[ ! -e src/$NAME.Api/Features/Notes ]] || fail "notes folder left with --example none"
 fi
 if [[ "$AUTH" != external ]]; then
   leftover 'ExternalAuth|GOOGLE_CLIENT_ID' "external sign-in code or settings left with --auth $AUTH"
@@ -527,7 +533,7 @@ if [[ "$COMPOSE" == true ]]; then
       || { docker compose logs api; fail "no confirmation email reached Mailpit"; }
   fi
 
-  if [[ "$JOBS" != none && "$AUTH" == none ]]; then
+  if [[ "$JOBS" != none && "$AUTH" == none && "$EXAMPLE" == notes ]]; then
     step "A background job imports notes"
     title="Acceptance import $(openssl rand -hex 8)"
     status="$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \

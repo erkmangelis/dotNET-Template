@@ -4,6 +4,55 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
+Start a project without the sample code, decide who may make an account, and the fixes the SQL
+Server trial and the example apps asked for. The learning doc is
+[docs/learning/v1.7-start-blank.md](docs/learning/v1.7-start-blank.md).
+
+### Added
+
+- `--example notes|none` (`ek-api`) and `--example dots|none` (`ek-session`). `none` starts with
+  no sample feature: the platform, its tests and a marked place for the first feature. `ek-api`
+  then serves only `/v1` (no `/v2` until you need one), ships migration sets without the notes
+  table, and needs `--architecture compact` with `documents`, `messaging`, `fulltext`, `ai`, `rag`,
+  `grpc` and `graphql` off, because those options show themselves on the notes (catalog rule
+  `no-example-standalone-options`). `ek-session` starts with a `BlankGame` that refuses input.
+  Tests that used the sample as their subject use test-only subjects instead (a test job, a
+  published event, the API key scheme, the cache itself) or stay with the sample.
+- `SignUp:Mode` (`Open`, the default, `InviteOnly` with `--tenancy`, or `Closed`) decides who may
+  make an account, for registration and a first external sign-in alike. Admins add people with
+  `POST /v1/admin/users` (permission `users.create`); the person gets an email with a code to
+  choose their password.
+- `POST /v1/invitations/claim` joins every pending invitation sent to the caller's verified email,
+  so an account from an OpenID Connect provider links itself on its first sign-in.
+- Member lists (`/v1/organizations/{id}/members`, the admin detail, the export) carry each member's
+  email and display name.
+- `RequireOrganizationRole(...)` and `RequireOrganizationManager()` endpoint filters for roles inside
+  an organization.
+- `GET /v1/organizations/current`: the organization a request works in (the one named in
+  `X-Organization-Id`, or the caller's personal one), with the caller's role and its language and
+  time zone settings.
+- `EmailLayout`: one layout for every email (header, paragraphs, a details table, a button and a
+  footer), HTML-encoded; `EmailTemplates` uses it.
+- `RecordMetadata.AsOf(time)`: saves inside it are stamped with that time, the audit included, for
+  seed data and imports with a past.
+- `[NotAudited]` on a property keeps it out of the audit and out of data exports. With `--geo`,
+  geometry is audited as WKT text.
+- `ek update` checks every file it merged without conflict markers and lists the ones that need a
+  look: a type or a line both sides added and the merge kept twice, or a doc whose text the
+  template replaced.
+- `docs/database.md`: the code that depends on the database provider, to check when switching, and
+  how to run with a login that is not `sa` on SQL Server.
+
+### Changed
+
+- The database is migrated before anything else opens a connection, so the first `dotnet run` on an
+  empty SQL Server no longer fails while Hangfire's storage connects.
+- `scripts/backup.sh` backs up SQL Server Express without `COMPRESSION`, which Express does not
+  support.
+- With OpenID Connect, accepting an invitation needs the token's `email_verified` claim.
+
 ## [1.6.0] - 2026-12-30
 
 A fixes release: no new options. Six example apps built with Ekin found seven bugs and six places

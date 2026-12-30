@@ -920,7 +920,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.6.0"
+        "value": "1.7.0"
       }
     }
   },
@@ -986,6 +986,7 @@
             "tests/MyProject.Api.IntegrationTests/FeatureFlagTests.cs",
             "tests/MyProject.Api.IntegrationTests/LocalizationTests.cs",
             "tests/MyProject.Api.IntegrationTests/JobTests.cs",
+            "tests/MyProject.Api.IntegrationTests/Tenancy/TenantIsolationTests.cs",
             "tests/MyProject.Api.UnitTests/Features/Notes/**"
           ]
         },

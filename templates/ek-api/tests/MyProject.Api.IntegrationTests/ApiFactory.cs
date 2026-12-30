@@ -437,12 +437,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Other tests never meet a plan's limits: the default plan in tests allows everything.
         builder.UseSetting("Billing:DefaultPlan", BillingTests.UnlimitedPlan);
         builder.UseSetting($"Billing:Plans:{BillingTests.UnlimitedPlan}:Name", "Unlimited");
+#if (UseNotes)
         builder.UseSetting($"Billing:Plans:{BillingTests.UnlimitedPlan}:Features:0", PlanFeatures.NoteExport);
+#endif
 #if (UseAi)
         builder.UseSetting($"Billing:Plans:{BillingTests.UnlimitedPlan}:Features:1", PlanFeatures.Ai);
 #endif
         builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Name", "Tiny");
+#if (UseNotes)
         builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Limits:{Meters.Notes}", "2");
+#endif
         builder.UseSetting($"Billing:Plans:{BillingTests.TinyPlan}:Limits:{Meters.Members}", "2");
 #endif
 #if (UseStripe)

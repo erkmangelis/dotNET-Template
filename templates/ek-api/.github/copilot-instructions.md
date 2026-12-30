@@ -17,8 +17,13 @@ dotnet test
 
 ## Rules that always apply
 
+<!--#if (UseNotes) -->
 - Follow the closest existing feature (`src/MyProject.Api/Features/Notes` is the example) instead
   of adding new patterns or abstractions.
+<!--#else -->
+- Follow the closest existing feature and `.ai/workflows/add-feature.md` instead of adding new
+  patterns or abstractions.
+<!--#endif -->
 - Endpoints return `TypedResults`; errors are ProblemDetails. Request contracts list only fields a
   client may set; never bind an entity.
 - Use the injected `TimeProvider`, never `DateTime.Now` or `DateTime.UtcNow`.

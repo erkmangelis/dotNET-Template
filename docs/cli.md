@@ -159,6 +159,12 @@ version (with the same name and options), and applies the difference to your pro
   are left as they are and listed for you to check;
 - files the template does not know, such as your own features, are never touched.
 
+A merge without conflict markers can still be wrong: when both sides added the same class or the
+same line, a line-by-line merge keeps both. `ek update` checks every file it merged and lists the
+ones to check by hand ("merged with your changes, but check by hand"), with a note for each: a type
+declared more often than on either side, a line both sides added that now appears twice, or a doc
+whose text the template replaced while you had changed it. The exit code stays 0 for these.
+
 User secrets ids are kept: every generation gets fresh GUIDs, and `ek update` aligns them with your
 project's before comparing.
 

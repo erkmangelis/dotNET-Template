@@ -33,13 +33,19 @@ Every user gets a **personal organization** the first time a request needs one, 
 never has to create one first. To work in another organization, name it:
 
 ```http
+<!--#if (UseNotes)-->
 GET /v1/notes
+<!--#else-->
+GET /v1/organizations/current
+<!--#endif-->
 Authorization: Bearer <token>
 X-Organization-Id: 0193c7a8-5b1e-7c4d-9f2a-6e8d1b3c4a5f
 ```
 
 A caller who is not a member gets 403. A malformed header gets 400. `GET /v1/organizations` lists the
-caller's organizations with their role in each, so a client can offer a switcher.
+caller's organizations with their role in each, so a client can offer a switcher, and
+`GET /v1/organizations/current` answers which one a request works in (with the header or without),
+the caller's role there and its language and time zone.
 
 ## Members and invitations
 

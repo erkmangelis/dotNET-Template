@@ -1,17 +1,27 @@
 using System.Net;
+#if (UseNotes || UseIdentity)
 using System.Net.Http.Json;
+#endif
 
 namespace MyProject.Api.IntegrationTests;
 
 /// <summary>Admin endpoints check permissions, which come from roles. Everyone else is refused.</summary>
 public sealed class PermissionTests(ApiFactory api)
 {
+#if (UseNotes)
+    /// <summary>An admin endpoint an auditor may read.</summary>
+    private const string AdminList = "/v1/admin/notes";
+#else
+    /// <summary>An admin endpoint an auditor may read.</summary>
+    private const string AdminList = "/v1/admin/audit";
+#endif
+
     [Fact]
     public async Task Signed_out_callers_get_401()
     {
         using var anonymous = api.CreateClient();
 
-        var response = await anonymous.GetAsync("/v1/admin/notes", TestContext.Current.CancellationToken);
+        var response = await anonymous.GetAsync(AdminList, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -21,11 +31,12 @@ public sealed class PermissionTests(ApiFactory api)
     {
         var member = await TestUsers.SignInNewUserAsync(api);
 
-        var response = await member.Client.GetAsync("/v1/admin/notes", TestContext.Current.CancellationToken);
+        var response = await member.Client.GetAsync(AdminList, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         member.Client.Dispose();
     }
+#if (UseNotes)
 
     [Fact]
     public async Task An_auditor_reads_everyones_notes()
@@ -41,6 +52,7 @@ public sealed class PermissionTests(ApiFactory api)
         author.Client.Dispose();
         auditor.Client.Dispose();
     }
+#endif
 #if (UseIdentity)
 
     [Fact]
@@ -70,7 +82,7 @@ public sealed class PermissionTests(ApiFactory api)
         client.DefaultRequestHeaders.Authorization = new("Bearer", tokens.AccessToken);
 
         Assert.Equal(HttpStatusCode.OK, granted.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/admin/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(AdminList, TestContext.Current.CancellationToken)).StatusCode);
         admin.Client.Dispose();
         member.Client.Dispose();
     }
