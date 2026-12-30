@@ -1071,6 +1071,8 @@
             "tests/MyProject.Api.UnitTests/Features/Auth/DataProtectionKeysTests.cs",
             "tests/MyProject.Api.UnitTests/Features/Auth/PwnedPasswordsTests.cs",
             "src/MyProject.Api/Features/Auth/UserAdminEndpoints.cs",
+            "src/MyProject.Api/Features/Auth/SignUp.cs",
+            "tests/MyProject.Api.IntegrationTests/SignUpTests.cs",
             "src/MyProject.Api/Data/RoleConfiguration.cs",
             "tests/MyProject.Api.IntegrationTests/AuthTests.cs",
             "tests/MyProject.Api.IntegrationTests/BrowserSessionTests.cs",

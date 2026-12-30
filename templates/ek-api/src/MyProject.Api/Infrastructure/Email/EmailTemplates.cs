@@ -30,6 +30,13 @@ internal sealed class EmailTemplates(IOptions<EmailOptions> options)
         paragraphs: [$"Your password reset code is {code}.", "If you did not ask for it, ignore this email; your password stays the same."],
         action: null);
 
+    /// <summary>An account an admin made: the person chooses a password with the code.</summary>
+    public EmailMessage AccountAdded(string to, string code) => Render(
+        to,
+        subject: $"Your {AppName} account is ready",
+        paragraphs: [$"An admin added you to {AppName} with this email address. Choose your password with this code: {code}", "If you did not expect it, ignore this email; nobody can sign in until a password is chosen."],
+        action: null);
+
 #if (UseTenancy)
     /// <summary>An invitation to an organization. The token is pasted into the app, which accepts it for the signed-in account.</summary>
     public EmailMessage Invitation(string to, string organization, string token) => Render(

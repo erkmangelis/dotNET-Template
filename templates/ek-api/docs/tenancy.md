@@ -25,7 +25,7 @@ The code is in `src/MyProject.Api/Features/Tenancy`.
 <!--#if (UseImpersonation) -->
 | Support sessions | `Features/Auth/Impersonation.cs` | platform admins act as a user, with a short-lived, audited token |
 <!--#endif -->
-| Endpoints | `OrganizationEndpoints.cs` | `/v1/organizations`, `/v1/invitations/accept`, `/v1/admin/organizations` |
+| Endpoints | `OrganizationEndpoints.cs` | `/v1/organizations`, `/v1/invitations/accept` and `/claim`, `/v1/admin/organizations` |
 
 ## Working in an organization
 
@@ -52,6 +52,7 @@ caller's organizations with their role in each, so a client can offer a switcher
 | `DELETE /v1/organizations/{id}/members/{userId}` | owners and admins, or the member themselves to leave |
 | `POST /v1/organizations/{id}/invitations` | owners and admins |
 | `POST /v1/invitations/accept` | the account whose email the invitation was sent to |
+| `POST /v1/invitations/claim` | the same, for every pending invitation to the caller's verified email, with no token |
 | `GET /v1/organizations/{id}/settings` | members |
 | `PUT /v1/organizations/{id}/settings` | owners and admins |
 
@@ -60,7 +61,30 @@ invitation's token is returned once, and only its SHA-256 hash is stored. It wor
 and only for a signed-in account with the invited email, so a forwarded or leaked token is useless to
 anyone else. With `--email smtp` the token is also emailed to the person invited.
 
+The member list gives each member's email and profile display name where the app knows them.
+<!--#if (UseOidc) -->
+The provider keeps the accounts, so the email is the one the member's invitation went to; someone who
+made the organization has none.
+<!--#endif -->
+
+`POST /v1/invitations/claim` is for "invite by email, in on first sign-in": a frontend calls it once
+after each sign-in, and the caller joins every organization that invited their email. Only a verified
+email counts
+<!--#if (UseIdentity) -->
+(a confirmed account), for claiming and accepting alike.
+<!--#else -->
+(the token's `email_verified` claim is `true`), for claiming and accepting alike.
+<!--#endif -->
+
 People outside an organization get 404 for its organization endpoints, so ids tell them nothing.
+
+### Endpoints for some roles only
+
+Endpoints of your own that only some roles of an organization may use (an owner's report, a
+setting of the app's) call `.RequireOrganizationRole(OrganizationRoles.Owner, OrganizationRoles.Admin)`,
+or `.RequireOrganizationManager()` for those two. It makes the endpoint organization-scoped like
+`RequireOrganization()`, takes the caller's role from the request's organization, and answers 403
+to the others. Never check the role by hand in the handler.
 
 ## How the data stays apart
 

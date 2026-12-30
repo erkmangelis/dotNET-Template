@@ -237,6 +237,8 @@ fits the task instead of improvising:
   keys for tenant data include the organization. See `docs/tenancy.md`.
 - Per-organization settings live in `OrganizationSettings` and reach code as `ITenantContext.Settings`.
   Add a setting to the entity, `TenantSettings` and the settings endpoints together.
+- An endpoint only some roles of an organization may use calls `.RequireOrganizationRole(...)`
+  (`.RequireOrganizationManager()` for owners and admins); never compare `ITenantContext.Role` by hand.
 <!--#if (UseTenantDatabases) -->
 - Never pick a database by hand. A scope's `AppDbContext` talks to the main database until the
   organization is named (`TenantContext.Enter`), and to that organization's database from then on, so
@@ -376,6 +378,8 @@ fits the task instead of improvising:
   Every sign-in goes through `AppSignInManager` and every credential change through `AppUserManager`,
   which keep sessions and the security log right: never sign in or write credentials around them.
   Log security events through `SecurityLog`, never with a user's email. See `docs/account-security.md`.
+- Who may make an account is `SignUp:Mode` (`SignUpPolicy`), for registration and a first external
+  sign-in alike; admins add people with `POST /v1/admin/users`. Never create accounts around them.
 <!--#endif -->
 - Guard admin endpoints with `.RequirePermission(Permissions.X)`, never with role names. Roles map
   to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.

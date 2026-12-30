@@ -56,6 +56,7 @@ internal static class AuthSetup
             .AddSignInManager<AppSignInManager>()
             .AddPasswordValidator<BreachedPasswordValidator>();
         services.AddOptions<IdentityOptions>().BindConfiguration("Identity");
+        services.AddSignUp();
 
         services.AddBrowserSessions();
         services.AddPasskeys();
@@ -89,7 +90,7 @@ internal static class AuthSetup
 #else
         var auth = routes.MapGroup("/auth").WithTags("Auth");
 #endif
-        auth.MapIdentityApi<AppUser>().RequireRecentSignInForSensitiveChanges();
+        auth.MapIdentityApi<AppUser>().RequireRecentSignInForSensitiveChanges().RequireSignUpAllowed();
         auth.MapBrowserSessionEndpoints();
         auth.MapUserSessionEndpoints();
         auth.MapPasskeyEndpoints();

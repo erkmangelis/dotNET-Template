@@ -55,6 +55,9 @@ internal static class Permissions
 #if (UseIdentity)
     public const string UsersRead = "users.read";
     public const string UsersManageRoles = "users.roles.manage";
+
+    /// <summary>Add a person by email: the account is made and they get a code to choose a password.</summary>
+    public const string UsersCreate = "users.create";
 #endif
 #if (UseJobs)
     public const string JobsManage = "jobs.manage";
@@ -98,6 +101,7 @@ internal static class Permissions
 #if (UseIdentity)
             UsersRead,
             UsersManageRoles,
+            UsersCreate,
 #endif
 #if (UseJobs)
             JobsManage,
