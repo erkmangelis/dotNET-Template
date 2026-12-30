@@ -104,9 +104,15 @@ internal sealed record RealtimeAudience
 /// Who one connection is: the user, the organization they connected to and the permissions they held
 /// when it opened.
 /// </summary>
+#if (UseTenancy)
 internal sealed record RealtimeListener(string? UserId, Guid? OrganizationId, IReadOnlySet<string> Permissions)
 {
     public static RealtimeListener Anonymous { get; } = new(null, null, new HashSet<string>(StringComparer.Ordinal));
+#else
+internal sealed record RealtimeListener(string? UserId, IReadOnlySet<string> Permissions)
+{
+    public static RealtimeListener Anonymous { get; } = new(null, new HashSet<string>(StringComparer.Ordinal));
+#endif
 
     /// <summary>The SignalR groups this listener joins, one for each group audience it belongs to.</summary>
     public IEnumerable<string> Groups()
@@ -115,6 +121,7 @@ internal sealed record RealtimeListener(string? UserId, Guid? OrganizationId, IR
         {
             yield return RealtimeGroups.Permission(permission);
         }
+#if (UseTenancy)
 
         if (OrganizationId is { } organization)
         {
@@ -124,15 +131,18 @@ internal sealed record RealtimeListener(string? UserId, Guid? OrganizationId, IR
                 yield return RealtimeGroups.Organization(organization, permission);
             }
         }
+#endif
     }
 }
 
 internal static class RealtimeGroups
 {
     public static string Permission(string permission) => $"permission:{permission}";
+#if (UseTenancy)
 
     public static string Organization(Guid organizationId, string? permission) =>
         permission is null ? $"organization:{organizationId:N}" : $"organization:{organizationId:N}:permission:{permission}";
+#endif
 }
 #if (UseAuth)
 
@@ -183,7 +193,7 @@ internal static class RealtimeListeners
         // Without organizations there is nothing to look up; the parameters match the other build.
         _ = http;
         _ = cancellationToken;
-        return Task.FromResult<(RealtimeListener?, RealtimeRefusal?)>((new RealtimeListener(userId, null, permissions), null));
+        return Task.FromResult<(RealtimeListener?, RealtimeRefusal?)>((new RealtimeListener(userId, permissions), null));
 #endif
     }
 }
