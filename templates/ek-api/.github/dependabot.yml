@@ -14,6 +14,9 @@ updates:
 #if (UseDatabase)
       - dependency-name: "Microsoft.EntityFrameworkCore*"
         update-types: ["version-update:semver-major"]
+      # The dotnet-ef tool in .config/dotnet-tools.json follows EF Core.
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
 #endif
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]

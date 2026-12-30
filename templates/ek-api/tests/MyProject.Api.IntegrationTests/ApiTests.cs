@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace MyProject.Api.IntegrationTests;
 
@@ -16,6 +19,16 @@ public sealed class ApiTests(ApiFactory api)
         var response = await _client.GetAsync(path, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public void Enums_are_written_by_name_and_read_by_name_or_number()
+    {
+        var json = api.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+
+        Assert.Equal("\"Friday\"", JsonSerializer.Serialize(DayOfWeek.Friday, json));
+        Assert.Equal(DayOfWeek.Friday, JsonSerializer.Deserialize<DayOfWeek>("\"Friday\"", json));
+        Assert.Equal(DayOfWeek.Friday, JsonSerializer.Deserialize<DayOfWeek>("5", json));
     }
 
     [Fact]

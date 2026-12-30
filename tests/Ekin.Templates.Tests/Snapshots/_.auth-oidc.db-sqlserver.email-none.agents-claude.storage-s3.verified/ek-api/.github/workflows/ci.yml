@@ -85,7 +85,10 @@ jobs:
         run: |
           # Accepts the SQL Server licence for this throwaway CI database only.
           printf 'MSSQL_ACCEPT_EULA=Y\nMSSQL_SA_PASSWORD=Ci-%s\n' "$(openssl rand -hex 16)" > .env
-          printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 20)" "$(openssl rand -hex 20)" >> .env
+          # The bundled storage takes access keys of up to 20 characters.
+          printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 10)" "$(openssl rand -hex 20)" >> .env
+          # Tokens are checked only on requests, so the provider need not exist for the API to start.
+          printf 'OIDC_AUTHORITY=https://auth.example.com/realms/ci\nOIDC_AUDIENCE=ci-api\n' >> .env
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env
           # The security scan below reads the routes from the OpenAPI document.
@@ -129,4 +132,4 @@ jobs:
           if-no-files-found: ignore
       - name: Stop
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile '*' down -v

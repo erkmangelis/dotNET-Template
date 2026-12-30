@@ -39,6 +39,12 @@ The ones to look at before going live:
 | `Udp:Port` | The UDP port for LiteNetLib clients (5091). Open it in the firewall. |
 | `Udp:ConnectionKey` | What clients send to connect. Change it when the protocol changes, to turn old clients away. |
 <!--#endif -->
+<!--#if (UsePostgres) -->
+
+A schema change is a migration: `dotnet tool restore` once (the repository pins `dotnet-ef` in
+`.config/dotnet-tools.json`), then
+`dotnet ef migrations add <Name> --project src/MyProject.Server --output-dir Data/Migrations`.
+<!--#endif -->
 
 Settings are checked at start; a bad value stops the server with a message instead of running wrong.
 

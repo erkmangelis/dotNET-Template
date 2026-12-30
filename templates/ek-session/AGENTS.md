@@ -46,6 +46,11 @@ task instead of improvising:
   locks. Talk to a room only by posting a `RoomWork` to it; never call into a room from outside.
 - What happens in a room is an `IRoomGame` (`Rooms/Dots/DotsGame.cs` is the sample). Keep the
   game free of I/O and the clock: it gets the elapsed time from the room, so tests can drive it.
+- Any client may open a room by name until you register an `IRoomGate` that refuses names your
+  server did not make (a game, a meeting, an invite); until then only `Rooms:MaxOpenedPerAddress`
+  keeps a few addresses from filling the server. Do that before going live wherever rooms are
+  made on purpose, and keep `Rooms:ListNames` off wherever a room name lets someone in. A game
+  refuses a member in `IRoomGame.CanJoin`. See `docs/rooms.md`.
 - Nothing on a connection's receive loop may wait on another client or room. Sends go into the
   connection's bounded queue with `TrySend`; a client whose queue is full is closed, never waited for.
 - Messages are records in `Protocol/` with a `type` discriminator in `ProtocolJson`. Only add

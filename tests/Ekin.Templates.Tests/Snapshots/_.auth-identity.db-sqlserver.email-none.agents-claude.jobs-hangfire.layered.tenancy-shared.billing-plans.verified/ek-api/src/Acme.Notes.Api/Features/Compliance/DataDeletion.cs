@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Options;
 
 namespace Acme.Notes.Api.Features.Compliance;
@@ -253,16 +254,58 @@ internal sealed partial class DataDeletion(
         return await db.AuditEntries.Where(entry => entry.OccurredAt < before).ExecuteDeleteAsync(cancellationToken);
     }
 
-    /// <summary>Every tenant-owned row of the organization, deleted ones too, and its history, in <paramref name="context"/>'s database.</summary>
+    /// <summary>
+    /// Every tenant-owned row of the organization, deleted ones too, and its history, in
+    /// <paramref name="context"/>'s database. One transaction: a failure leaves every table as it was,
+    /// and the next run starts again from the top.
+    /// </summary>
     private static async Task EraseTablesAsync(AppDbContext context, Guid organizationId, CancellationToken cancellationToken)
     {
-        foreach (var entity in DataExport.TenantOwnedTypes(context))
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        foreach (var entity in ErasureOrder(DataExport.TenantOwnedTypes(context)))
         {
             await (Task<int>)_eraseTable.MakeGenericMethod(entity.ClrType).Invoke(null, [context, organizationId, cancellationToken])!;
         }
 
         await context.AuditEntries.Where(entry => entry.OrganizationId == organizationId).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// The tenant-owned tables in an order the database accepts: a table whose foreign key points at
+    /// another tenant-owned table is emptied before that table, whatever the delete behaviour of the
+    /// key (EF Core makes optional relationships NoAction, which refuses the principal's delete).
+    /// Tables that do not depend on each other keep name order. A cycle of required keys between
+    /// tables cannot be emptied one table at a time; those tables come last in name order, and the
+    /// database decides (set one of the keys to Cascade or SetNull).
+    /// </summary>
+    internal static IReadOnlyList<IEntityType> ErasureOrder(IEnumerable<IEntityType> tenantOwned)
+    {
+        var tables = tenantOwned.ToList();
+        var remaining = new HashSet<IEntityType>(tables);
+        var order = new List<IEntityType>(tables.Count);
+        while (remaining.Count > 0)
+        {
+            // A table is ready once no other table still waiting points at it.
+            var ready = remaining
+                .Where(principal => !remaining.Any(dependent => dependent != principal && PointsAt(dependent, principal)))
+                .OrderBy(entity => entity.ClrType.Name, StringComparer.Ordinal)
+                .ToList();
+            if (ready.Count == 0)
+            {
+                order.AddRange(remaining.OrderBy(entity => entity.ClrType.Name, StringComparer.Ordinal));
+                break;
+            }
+
+            order.AddRange(ready);
+            remaining.ExceptWith(ready);
+        }
+
+        return order;
+    }
+
+    private static bool PointsAt(IEntityType dependent, IEntityType principal) =>
+        dependent.GetForeignKeys().Any(key => key.PrincipalEntityType.GetRootType() == principal.GetRootType());
 
     /// <summary>
     /// A bulk delete, past every query filter so soft-deleted rows go too, and with the organization

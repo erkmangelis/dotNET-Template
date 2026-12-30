@@ -12,6 +12,13 @@ internal sealed record RoomMember(string Id, string Name);
 /// </summary>
 internal interface IRoomGame
 {
+    /// <summary>
+    /// Whether <paramref name="member"/> may join, asked before <see cref="Join"/>. A refused member
+    /// gets <c>join-refused</c>. Lets everyone in by default; a game with players chosen beforehand,
+    /// or a room closed once it started, says no here.
+    /// </summary>
+    bool CanJoin(RoomMember member) => true;
+
     void Join(RoomMember member);
 
     void Leave(RoomMember member);
@@ -24,6 +31,25 @@ internal interface IRoomGame
 
     /// <summary>The whole current state, for a member who just joined.</summary>
     JsonElement? Snapshot();
+}
+
+/// <summary>
+/// Decides whether a client may open a room that is not running yet. The default lets any valid name
+/// through, which suits the dots sample. A server whose rooms are made on purpose (a game started by a
+/// host, a meeting by its invite code) answers false for names it did not make, so nobody can fill the
+/// server with rooms of their own: register your own with <c>services.AddSingleton&lt;IRoomGate, YourGate&gt;()</c>.
+/// A room already running is joined without asking the gate; its game decides with
+/// <see cref="IRoomGame.CanJoin"/>.
+/// </summary>
+internal interface IRoomGate
+{
+    bool CanOpen(string room);
+}
+
+/// <summary>Lets clients open any room with a valid name.</summary>
+internal sealed class OpenRoomGate : IRoomGate
+{
+    public bool CanOpen(string room) => true;
 }
 
 /// <summary>Makes the game for a new room. The room name can pick between several games.</summary>

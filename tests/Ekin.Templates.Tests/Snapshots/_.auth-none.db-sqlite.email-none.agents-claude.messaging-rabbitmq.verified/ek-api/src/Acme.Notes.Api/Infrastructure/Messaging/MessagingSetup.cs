@@ -27,6 +27,11 @@ internal static class MessagingSetup
             // Handlers and sagas are found in this assembly, also when tests host the app.
             options.ApplicationAssembly = typeof(MessagingSetup).Assembly;
 
+            // One handler per message type. Wolverine 6 quietly combines two handlers of a message
+            // into one chain, and a saga takes the messages it handles alone: a second, plain handler
+            // of a saga's message is never called. Fail at startup instead of losing work.
+            options.AssertNoCombinedHandlers();
+
             // The outbox, the inbox and scheduled messages, in the app's database. Wolverine creates
             // and updates its own tables at startup; they are left out of the EF Core migrations.
             options.PersistMessagesWithSqliteUsingNamedConnection("Default");

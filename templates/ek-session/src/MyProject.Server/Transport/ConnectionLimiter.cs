@@ -45,6 +45,6 @@ internal sealed class ConnectionLimiter(IOptions<ServerOptions> options)
     }
 
     // An IPv4 client can arrive as an IPv4-mapped IPv6 address; count both forms as one.
-    private static IPAddress Key(IPAddress? address) =>
+    internal static IPAddress Key(IPAddress? address) =>
         address is null ? IPAddress.None : address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 }

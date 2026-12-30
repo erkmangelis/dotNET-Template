@@ -84,11 +84,13 @@ jobs:
       - name: Start with docker compose
         run: |
           touch .env
+          # Mail goes to the bundled Mailpit (the mail profile below), never out.
+          printf 'EMAIL_FROM=noreply@example.com\nSMTP_HOST=mailpit\nSMTP_PORT=1025\nSMTP_SECURITY=None\n' >> .env
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env
           # The security scan below reads the routes from the OpenAPI document.
           echo "EXPOSE_OPENAPI=true" >> .env
-          docker compose up -d --build
+          docker compose --profile mail up -d --build
       - name: Wait for /health/ready
         run: |
           for i in $(seq 1 60); do
@@ -126,4 +128,4 @@ jobs:
           if-no-files-found: ignore
       - name: Stop
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile '*' down -v

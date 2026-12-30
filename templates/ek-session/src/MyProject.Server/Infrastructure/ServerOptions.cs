@@ -97,6 +97,16 @@ internal sealed class RoomOptions
     [Range(1, 100_000)]
     public int MaxRooms { get; set; } = 1000;
 
+    /// <summary>
+    /// Rooms that clients from one address may have opened and still running at once; 0 for no limit.
+    /// A room counts against the address of the member who started it until it closes. With the open
+    /// gate (any name opens a room) this keeps a few addresses from filling <see cref="MaxRooms"/>:
+    /// they would need <c>MaxRooms / MaxOpenedPerAddress</c> addresses. Raise it where many people
+    /// share one address (a school, an office behind one NAT) and each starts rooms of their own.
+    /// </summary>
+    [Range(0, 100_000)]
+    public int MaxOpenedPerAddress { get; set; } = 10;
+
     /// <summary>How long an empty room stays before it is closed.</summary>
     [Range(0, 86_400)]
     public int IdleSeconds { get; set; } = 60;
@@ -108,6 +118,20 @@ internal sealed class RoomOptions
     /// <summary>The longest chat message, in characters.</summary>
     [Range(1, 10_000)]
     public int MaxChatLength { get; set; } = 500;
+
+    /// <summary>
+    /// Whether members may chat in rooms. Off, a <c>chat</c> message is refused with <c>chat-off</c>,
+    /// and nothing is kept or replayed. Turn it off where a room is not meant to be a channel between
+    /// strangers (a quiz on a projector, say).
+    /// </summary>
+    public bool AllowChat { get; set; } = true;
+
+    /// <summary>
+    /// Whether <c>/presence</c> lists room names with their member counts. Off (the default), it shows
+    /// only how many are online and how many rooms are busy: a room name that works as a secret (a
+    /// PIN, an invite code) never leaks.
+    /// </summary>
+    public bool ListNames { get; set; }
 }
 
 /// <summary>Which proxies may set X-Forwarded-For and X-Forwarded-Proto, bound from the <c>ForwardedHeaders</c> section.</summary>

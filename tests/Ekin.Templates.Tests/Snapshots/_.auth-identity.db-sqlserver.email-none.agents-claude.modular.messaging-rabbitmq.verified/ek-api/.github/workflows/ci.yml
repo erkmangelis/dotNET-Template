@@ -86,6 +86,7 @@ jobs:
           # Accepts the SQL Server licence for this throwaway CI database only.
           printf 'MSSQL_ACCEPT_EULA=Y\nMSSQL_SA_PASSWORD=Ci-%s\n' "$(openssl rand -hex 16)" > .env
           echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env
+          echo "RABBITMQ_PASSWORD=$(openssl rand -hex 24)" >> .env
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env
           # The security scan below reads the routes from the OpenAPI document.
@@ -129,4 +130,4 @@ jobs:
           if-no-files-found: ignore
       - name: Stop
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile '*' down -v

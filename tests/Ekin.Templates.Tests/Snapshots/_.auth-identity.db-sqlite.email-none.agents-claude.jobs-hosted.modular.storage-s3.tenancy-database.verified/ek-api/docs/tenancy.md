@@ -119,6 +119,9 @@ no database; an organization someone creates, typically a customer, gets its own
 | Main (`ConnectionStrings:Default`) | accounts, roles, API keys, organizations, memberships, invitations, settings, support sessions, background jobs, and the data of personal organizations |
 | An organization's own | its notes, files, audit history and idempotency records |
 
+**Connections.** Each database gets a connection pool of its own in every instance of the app, so
+the number of open connections grows with the number of organizations in use, not with the load.
+
 Each organization's database has every migration the main one has, so a new tenant-owned table
 needs nothing special; the tables it does not use just stay empty. It is named after the main
 database and the organization's id (`<main database>_<id without dashes>`).
@@ -137,7 +140,10 @@ every organization's. In production, where the migration bundle runs instead, ru
 database, then call `POST /v1/admin/organizations/databases/migrate` (permission
 `organizations.databases.manage`). `GET /v1/admin/organizations/databases` lists every
 organization's database with its applied and pending migrations. Migrations run one database after
-another; with hundreds of organizations, move this to a deployment job.
+another; with hundreds of organizations, move this to a deployment job. Migrating never makes a
+database that is gone: an organization's database is made before its row and dropped before the row
+is removed, so a listed organization without one is being erased. Before 1.6.0, an instance that
+started while another erased an organization could bring back its database, empty.
 
 **Work across organizations.** The note purge and file cleanup run once per database through
 `TenantDatabases.ForEachDatabaseAsync`, and the orphan sweep only deletes an object no database has a

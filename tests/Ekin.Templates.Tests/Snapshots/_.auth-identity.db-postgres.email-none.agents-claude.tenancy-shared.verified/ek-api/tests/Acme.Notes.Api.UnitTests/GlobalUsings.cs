@@ -3,6 +3,7 @@ global using Acme.Notes.Api.Common;
 global using Acme.Notes.Api.Data;
 global using Acme.Notes.Api.Features.ApiKeys;
 global using Acme.Notes.Api.Features.Auth;
+global using Acme.Notes.Api.Features.Compliance;
 global using Acme.Notes.Api.Features.Notes;
 global using Acme.Notes.Api.Infrastructure;
 global using Acme.Notes.Api.Infrastructure.Http;

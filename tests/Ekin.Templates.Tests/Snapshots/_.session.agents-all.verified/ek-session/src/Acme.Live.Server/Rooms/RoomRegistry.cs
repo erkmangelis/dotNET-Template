@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 
 namespace Acme.Live.Server.Rooms;
@@ -7,11 +8,14 @@ namespace Acme.Live.Server.Rooms;
 internal sealed partial class RoomRegistry(
     IOptions<RoomOptions> options,
     IRoomGameFactory games,
+    IRoomGate gate,
     ServerMetrics metrics,
     TimeProvider time,
     ILoggerFactory loggers)
 {
     private readonly Dictionary<string, Room> _rooms = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IPAddress> _openers = new(StringComparer.Ordinal);
+    private readonly Dictionary<IPAddress, int> _openedBy = [];
     private readonly Lock _lock = new();
     private readonly ILogger _logger = loggers.CreateLogger<Room>();
 
@@ -38,8 +42,11 @@ internal sealed partial class RoomRegistry(
     /// <summary>Lower-case letters, digits and dashes, up to 32: safe in logs, URLs and metrics.</summary>
     public static bool IsValidName(string name) => ValidName().IsMatch(name);
 
-    /// <summary>Queues work for a room, starting the room if it is not running. Answers why not, or null when queued.</summary>
-    public string? PostOrStart(string name, RoomWork work)
+    /// <summary>
+    /// Queues work for a room, starting the room if it is not running; a started room counts against
+    /// <paramref name="opener"/> until it closes. Answers why not, or null when queued.
+    /// </summary>
+    public string? PostOrStart(string name, RoomWork work, IPAddress? opener = null)
     {
         // A room that closed between the lookup and the post is replaced by a new one: try twice.
         for (var attempt = 0; attempt < 2; attempt++)
@@ -49,13 +56,27 @@ internal sealed partial class RoomRegistry(
             {
                 if (!_rooms.TryGetValue(name, out room!))
                 {
+                    if (!gate.CanOpen(name))
+                    {
+                        return ErrorCodes.NoSuchRoom;
+                    }
+
                     if (_rooms.Count >= options.Value.MaxRooms)
                     {
                         return ErrorCodes.ServerFull;
                     }
 
+                    var address = ConnectionLimiter.Key(opener);
+                    var opened = _openedBy.GetValueOrDefault(address);
+                    if (options.Value.MaxOpenedPerAddress > 0 && opened >= options.Value.MaxOpenedPerAddress)
+                    {
+                        return ErrorCodes.TooManyRooms;
+                    }
+
                     room = new Room(name, games.Create(name), options.Value, metrics, time, _logger, RemoveIfIdle);
                     _rooms[name] = room;
+                    _openers[name] = address;
+                    _openedBy[address] = opened + 1;
                     room.Start();
                 }
             }
@@ -102,6 +123,8 @@ internal sealed partial class RoomRegistry(
         {
             rooms = [.. _rooms.Values];
             _rooms.Clear();
+            _openers.Clear();
+            _openedBy.Clear();
         }
 
         await Task.WhenAll(rooms.Select(room => room.StopAsync()));
@@ -116,11 +139,28 @@ internal sealed partial class RoomRegistry(
             if (_rooms.TryGetValue(room.Name, out var current) && ReferenceEquals(current, room) && room.TryCloseIdle())
             {
                 _rooms.Remove(room.Name);
+                Forget(room.Name);
                 LogClosed(_logger, room.Name);
                 return true;
             }
 
             return false;
+        }
+    }
+
+    private void Forget(string name)
+    {
+        if (_openers.Remove(name, out var address))
+        {
+            var opened = _openedBy.GetValueOrDefault(address) - 1;
+            if (opened > 0)
+            {
+                _openedBy[address] = opened;
+            }
+            else
+            {
+                _openedBy.Remove(address);
+            }
         }
     }
 

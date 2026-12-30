@@ -188,7 +188,17 @@ fits the task instead of improvising:
   versioned group in `Program.cs`. Add a version only for a breaking change, and map only the
   endpoints that change to it with `MapToApiVersion`; see `docs/api.md`.
 - Endpoints return `TypedResults`. Errors are ProblemDetails (`TypedResults.Problem`), never plain strings.
-- Validate request contracts with DataAnnotations; the built-in validation runs them.
+- Validate request contracts with DataAnnotations; the built-in validation runs them, but only on
+  `public` types and JSON bodies: an `internal` record and a form (multipart) body are skipped
+  without a warning. Check those by hand, and prove with a test that a bad value answers 400.
+- App types are `internal`. Code that a library generates or finds by reflection sees only public
+  types, so request and response contracts are `public`, and services stay internal.
+<!--#if (UseMessaging) -->
+  So are integration events and message handlers, which Wolverine compiles code against.
+<!--#endif -->
+<!--#if (UseGraphql) -->
+  A GraphQL type without an `ObjectType<T>` wrapper must be public too; wrap internal ones.
+<!--#endif -->
 - Request contracts list only the fields a client may set. Never bind an entity directly.
 - Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
 - Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
@@ -196,7 +206,10 @@ fits the task instead of improvising:
 <!--#if (UseMessaging) -->
 - Integration events are public records published through `IDbContextOutbox` in the same
   transaction as the change; change them like an API (add fields, never rename or remove).
-  Handlers must be safe to run twice. See `docs/messaging.md`.
+  Handlers must be safe to run twice. A handler is a public class whose name ends in `Handler` or
+  `Consumer` (Wolverine finds no other), takes `IServiceScopeFactory` and resolves internal services
+  in `MessageScope.RunAsync`. A saga takes its messages alone: never add a second handler of one of
+  them (`AssertNoCombinedHandlers` fails startup). See `docs/messaging.md`.
 <!--#endif -->
 - Repeating in-process work derives from `ScopedBackgroundLoop`; never start a raw `Task.Run` or
   timer. See `docs/background-work.md`.
@@ -365,14 +378,17 @@ fits the task instead of improvising:
   to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.
 - Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`,
   see `AddNotes`) with a scope from `ApiKeyScopes`. Everything else stays user-only, so keys never
-  manage keys or reach admin endpoints.
+  manage keys or reach admin endpoints. Shared data guarded by a permission takes keys only with
+  `AddUserOrKeyPolicy(name, scope, permission)`, which a key passes only when its owner holds the
+  permission. Never write "the user has the permission, or the key has the scope": anyone can make a key.
 - Check ownership with the resource policy (`NotePolicies.Owner` is the example) and answer 404,
   not 403, for another user's resource.
 - Add an integration test proving one user cannot read or change another user's data.
 <!--#if (UseTenancy) -->
 - Add an integration test proving one organization cannot read or change another's data, with the
   same user in both (`TenantIsolationTests` is the example). Another organization's organization
-  endpoints answer 404.
+  endpoints answer 404, and so does another organization's resource. Naming an organization the
+  caller is not a member of in `X-Organization-Id` answers 403 ("Not a member"), before any endpoint runs.
 <!--#endif -->
 <!--#if (UseImpersonation) -->
 - Support sessions (`Features/Auth/Impersonation.cs`) act as a user. Mark every endpoint that changes

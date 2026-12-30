@@ -25,13 +25,16 @@ internal sealed class MessageDispatcher(RoomRegistry rooms, IOptions<ServerOptio
                 session.Reply(Error(ErrorCodes.TooManyRooms, $"A session can be in {server.Value.MaxRoomsPerSession} rooms at most.", join));
                 break;
             case Join join:
-                Reply(session, rooms.PostOrStart(join.Room, new RoomWork.JoinRoom(session)), join);
+                Reply(session, rooms.PostOrStart(join.Room, new RoomWork.JoinRoom(session), session.Connection?.RemoteAddress), join);
                 break;
             case Leave leave:
                 Reply(session, rooms.Post(leave.Room, new RoomWork.LeaveRoom(session, Notify: true)), leave);
                 break;
             case Input input:
                 Reply(session, rooms.Post(input.Room, new RoomWork.GameInput(session, input.Data, input.Id)), input);
+                break;
+            case Chat chat when !roomOptions.Value.AllowChat:
+                session.Reply(Error(ErrorCodes.ChatOff, "Chat is turned off on this server.", chat));
                 break;
             case Chat chat when !IsValidText(chat.Text):
                 session.Reply(Error(ErrorCodes.InvalidText, $"Chat is 1 to {roomOptions.Value.MaxChatLength} characters of text, with no control characters.", chat));
@@ -64,6 +67,8 @@ internal sealed class MessageDispatcher(RoomRegistry rooms, IOptions<ServerOptio
     {
         ErrorCodes.NotInRoom => "You are not in that room.",
         ErrorCodes.ServerFull => "The server runs as many rooms as it may. Try another time.",
+        ErrorCodes.NoSuchRoom => "There is no room by that name.",
+        ErrorCodes.TooManyRooms => "Your address has opened as many rooms as it may. Join a running room, or wait for one to close.",
         ErrorCodes.Busy => "The room is busy. Send less, or try again shortly.",
         _ => code,
     };

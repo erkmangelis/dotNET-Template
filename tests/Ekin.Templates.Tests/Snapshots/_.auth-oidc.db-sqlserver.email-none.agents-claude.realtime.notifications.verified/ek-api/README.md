@@ -60,6 +60,10 @@ Send it as the `X-Api-Key` header. A key acts as its owner but only within its s
 (`notes:read`, `notes:write`), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
 hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
 for `overlapHours` (default 0), and `DELETE /v1/api-keys/{id}` revokes it.
+The provider owns the accounts, so the API cannot see that a person was removed or blocked there:
+their keys keep working until they expire (365 days at most). Revoke a leaving person's keys
+(`DELETE /v1/api-keys/{id}` as them, or delete their rows in `ApiKeys`) when you remove them at the
+provider. Keys carry no roles here, so a policy that asks for a permission refuses every key.
 
 ### Profile and preferences
 

@@ -129,7 +129,7 @@ jobs:
           if-no-files-found: ignore
       - name: Stop
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile '*' down -v
 
   monitoring:
     runs-on: ubuntu-latest

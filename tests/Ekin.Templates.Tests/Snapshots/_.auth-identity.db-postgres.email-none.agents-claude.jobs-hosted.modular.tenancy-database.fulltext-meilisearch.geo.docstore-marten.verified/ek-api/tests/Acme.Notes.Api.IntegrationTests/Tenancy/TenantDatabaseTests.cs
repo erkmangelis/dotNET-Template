@@ -158,4 +158,23 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.Where(stored => stored.Id == organization.Id).ExecuteDeleteAsync(Token);
         alice.Client.Dispose();
     }
+
+    [Fact]
+    public async Task Migrating_every_database_does_not_make_one_that_erasing_dropped()
+    {
+        // Erasing drops the database first and removes the organization's row after; another
+        // instance starting in between migrates every organization it still sees.
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+        await using var scope = api.Services.CreateAsyncScope();
+        var databases = scope.ServiceProvider.GetRequiredService<TenantDatabases>();
+        var database = await databases.ForOrganizationAsync(organization.Id, Token);
+        await databases.DropAsync(organization.Id, database, Token);
+
+        await databases.MigrateAllAsync(Token);
+
+        Assert.False(await databases.ExistsAsync(database, Token));
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.Where(stored => stored.Id == organization.Id).ExecuteDeleteAsync(Token);
+        alice.Client.Dispose();
+    }
 }

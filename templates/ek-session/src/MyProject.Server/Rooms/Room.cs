@@ -143,8 +143,12 @@ internal sealed partial class Room : IDisposable
     private async Task RunAsync()
     {
 #if (UsePostgres)
-        // Before the first join is handled, so the first member already gets the history.
-        _history.AddRange(await _archive.RecentChatAsync(Name));
+        // Before the first join is handled, so the first member already gets the history. With chat
+        // off there is none to replay: lines kept while it was on stay in the database only.
+        if (_options.AllowChat)
+        {
+            _history.AddRange(await _archive.RecentChatAsync(Name));
+        }
 
 #endif
         await foreach (var work in _inbox.Reader.ReadAllAsync())
@@ -209,6 +213,13 @@ internal sealed partial class Room : IDisposable
             }
 
             var member = new RoomMember(session.Id, session.Name);
+            if (!_game.CanJoin(member))
+            {
+                // A room nobody got into still closes after Rooms:IdleSeconds, as an empty one does.
+                session.Reply(new ErrorMessage(ErrorCodes.JoinRefused, $"Room {Name} did not let you in."));
+                return;
+            }
+
             Broadcast(new MemberJoined(Name, session.Member));
             _members[session.Id] = (session, member);
             Volatile.Write(ref _memberCount, _members.Count);

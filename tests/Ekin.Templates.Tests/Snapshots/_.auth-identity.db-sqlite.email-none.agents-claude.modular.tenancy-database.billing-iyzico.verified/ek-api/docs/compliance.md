@@ -90,6 +90,14 @@ table (soft-deleted rows too), its history, settings, members and invitations, a
 An organization with a database of its own has that database dropped.
 What remains is one audit entry saying the organization was deleted, with no values.
 
+The tenant-owned tables are emptied in one transaction, in foreign-key order: a table that points
+at another tenant-owned table goes first, whatever the key's delete behaviour (EF Core makes an
+optional relationship `NoAction`, which refuses the other table's delete). A failure rolls the
+tables back, is logged, and the next run starts again. A cycle of required keys between two tables
+cannot be emptied one table at a time: make one of the keys `Cascade` or `SetNull`.
+`ErasureOrderTests` shows the order. Before 1.6.0 the tables went in name order, one statement at a
+time, so a key between them could stop the erase for good.
+
 ## Deleting an account
 
 Every user can ask for their account to be deleted with `DELETE /v1/me`. It waits for the same grace

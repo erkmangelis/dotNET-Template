@@ -126,7 +126,9 @@ provider: see [docs/enterprise-sso.md](docs/enterprise-sso.md).
 
 ### Sign in
 
-1. `POST /v1/auth/register` with `{ "email": "...", "password": "..." }` (12 characters or more).
+1. `POST /v1/auth/register` with `{ "email": "...", "password": "..." }`. A password needs 12
+   characters or more, with a lower-case and an upper-case letter, a digit and a symbol (Identity's
+   rules, set in `Features/Auth/AuthSetup.cs`), and must not be in a known data breach.
 2. In Development the confirmation link is written to the console log. Open it.
 3. `POST /v1/auth/login` returns an access token and a refresh token. Send `Authorization: Bearer <accessToken>`.
 4. `POST /v1/auth/refresh` with the refresh token when the access token expires (after 60 minutes).
@@ -235,6 +237,17 @@ Send it as the `X-Api-Key` header. A key acts as its owner but only within its s
 (`notes:read`, `notes:write`), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
 hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
 for `overlapHours` (default 0), and `DELETE /v1/api-keys/{id}` revokes it.
+<!--#if (UseIdentity) -->
+A key carries its owner's roles, so an endpoint whose policy also asks for a permission
+(`AddUserOrKeyPolicy(name, scope, permission)`) takes the key only while its owner holds that
+permission, and a locked-out owner's keys stop working.
+<!--#endif -->
+<!--#if (UseOidc) -->
+The provider owns the accounts, so the API cannot see that a person was removed or blocked there:
+their keys keep working until they expire (365 days at most). Revoke a leaving person's keys
+(`DELETE /v1/api-keys/{id}` as them, or delete their rows in `ApiKeys`) when you remove them at the
+provider. Keys carry no roles here, so a policy that asks for a permission refuses every key.
+<!--#endif -->
 
 ### Profile and preferences
 

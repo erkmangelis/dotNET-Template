@@ -190,6 +190,13 @@ internal sealed partial class Room : IDisposable
             }
 
             var member = new RoomMember(session.Id, session.Name);
+            if (!_game.CanJoin(member))
+            {
+                // A room nobody got into still closes after Rooms:IdleSeconds, as an empty one does.
+                session.Reply(new ErrorMessage(ErrorCodes.JoinRefused, $"Room {Name} did not let you in."));
+                return;
+            }
+
             Broadcast(new MemberJoined(Name, session.Member));
             _members[session.Id] = (session, member);
             Volatile.Write(ref _memberCount, _members.Count);

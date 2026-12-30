@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Acme.Notes.Api.IntegrationTests.Billing;
 
@@ -96,6 +97,31 @@ public sealed class BillingTests(ApiFactory api)
 
         Assert.Equal(HttpStatusCode.Created, inOther.StatusCode);
         Assert.Equal(1, billing!.Usage.Single(usage => usage.Meter == Meters.Notes).Used);
+        alice.Client.Dispose();
+    }
+
+    [Fact]
+    public async Task Every_meter_that_is_not_monthly_has_its_own_count()
+    {
+        // The billing page reports each counted meter from its own ICountedMeter, never the seat count.
+        await using var scope = api.Services.CreateAsyncScope();
+        var counted = scope.ServiceProvider.GetServices<ICountedMeter>().Select(meter => meter.Meter).ToList();
+
+        Assert.Equal(counted.Count, counted.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(Meters.All.Where(meter => !Meters.Monthly.Contains(meter, StringComparer.Ordinal)), meter => Assert.Contains(meter, counted));
+    }
+
+    [Fact]
+    public async Task The_billing_page_counts_the_members_and_their_open_invitations()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await OnPlanAsync(alice, TinyPlan);
+        (await alice.Client.PostAsJsonAsync($"/v1/organizations/{organization}/invitations", new { email = $"{Guid.NewGuid():N}@example.com" }, Token)).EnsureSuccessStatusCode();
+
+        var billing = await alice.Client.GetFromJsonAsync<BillingResponse>($"/v1/organizations/{organization}/billing", Token);
+
+        Assert.Equal(2, billing!.Usage.Single(usage => usage.Meter == Meters.Members).Used);
+        Assert.Equal(0, billing.Usage.Single(usage => usage.Meter == Meters.Notes).Used);
         alice.Client.Dispose();
     }
 

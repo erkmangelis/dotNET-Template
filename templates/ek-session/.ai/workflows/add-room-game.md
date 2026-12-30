@@ -15,11 +15,16 @@ the state and its rules. `src/MyProject.Server/Rooms/Dots/DotsGame.cs` is the sa
    - `Tick` advances the state by the elapsed time it is given and returns the state to send, or
      null when nothing changed. Cap the elapsed time, as `DotsGame` does, so a pause does not jump.
    - `Snapshot` returns the whole state for someone who just joined.
+   - `CanJoin` (optional) refuses a member: players chosen beforehand, no late joiners. The room
+     answers `join-refused`.
    Keep it free of I/O, awaits, locks and the clock. Turn-based games can return null from `Tick`
    until something happens.
 3. **Choose it.** Make `IRoomGameFactory.Create` pick the game, by room name (for example a prefix
    such as `quiz-`) or by one game for the whole server. Register the factory in
-   `Infrastructure/ServerDefaults.cs`.
+   `Infrastructure/ServerDefaults.cs`. If your server makes its rooms on purpose (a game a host
+   started, a meeting by invite code), register an `IRoomGate` that opens only those names, so
+   clients cannot fill the server with rooms of their own; see `docs/rooms.md`. Turn chat off with
+   `Rooms:AllowChat` if the game has none.
 4. **Tick rate.** `Rooms:TickRate` is for the whole server. A turn-based or collaborative game
    rarely needs more than 5 to 10 ticks a second; a fast action game 20 to 30.
 5. **Test it.** Unit tests call the game's methods directly with chosen elapsed times

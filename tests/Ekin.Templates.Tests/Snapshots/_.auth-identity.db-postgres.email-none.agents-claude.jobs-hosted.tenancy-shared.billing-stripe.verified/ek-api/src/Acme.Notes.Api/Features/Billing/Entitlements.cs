@@ -8,7 +8,7 @@ namespace Acme.Notes.Api.Features.Billing;
 /// Works for the organization the scope entered (<see cref="ITenantContext"/>); pass an id to ask
 /// about another. Reads the main database, so it works before and after the organization is entered.
 /// </summary>
-internal sealed class Entitlements(BillingDbContext db, PlanCatalog plans, ITenantContext tenant, TimeProvider time)
+internal sealed class Entitlements(BillingDbContext db, PlanCatalog plans, ITenantContext tenant, TimeProvider time, IEnumerable<ICountedMeter> counted)
 {
     private readonly Dictionary<Guid, Plan> _plans = [];
 
@@ -106,6 +106,23 @@ internal sealed class Entitlements(BillingDbContext db, PlanCatalog plans, ITena
         return await db.Usage.AsNoTracking()
             .Where(item => item.OrganizationId == organizationId && item.PeriodStart == period)
             .ToDictionaryAsync(item => item.Meter, item => item.Quantity, StringComparer.Ordinal, cancellationToken);
+    }
+
+    /// <summary>
+    /// How much of each meter <paramref name="organizationId"/> uses now: this month's count for a
+    /// monthly meter, and for any other the count its <see cref="ICountedMeter"/> makes.
+    /// </summary>
+    public async Task<Dictionary<string, long>> UsageAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        var usage = await MonthlyUsageAsync(organizationId, cancellationToken);
+        foreach (var meter in Meters.All.Where(meter => !Meters.Monthly.Contains(meter, StringComparer.Ordinal)))
+        {
+            var counter = counted.FirstOrDefault(candidate => string.Equals(candidate.Meter, meter, StringComparison.Ordinal))
+                ?? throw new InvalidOperationException($"Meter '{meter}' is not monthly and has no ICountedMeter. Register one that counts it.");
+            usage[meter] = await counter.CountAsync(organizationId, cancellationToken);
+        }
+
+        return usage;
     }
 
     /// <summary>The first day of <paramref name="now"/>'s month in UTC: the period monthly meters count in.</summary>

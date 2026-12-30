@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Net;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -54,6 +55,9 @@ internal static class ApiDefaults
             Localization.Translate(context);
         });
         services.AddValidation();
+        // Enums are names in JSON, in answers, in requests and in the OpenAPI document, so adding a
+        // member or reordering them never changes what a client reads. Numbers are still accepted.
+        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         // Versions live in the URL (/v1, /v2). Responses list the versions an endpoint supports in
         // api-supported-versions and the deprecated ones in api-deprecated-versions.
         services.AddApiVersioning(options =>

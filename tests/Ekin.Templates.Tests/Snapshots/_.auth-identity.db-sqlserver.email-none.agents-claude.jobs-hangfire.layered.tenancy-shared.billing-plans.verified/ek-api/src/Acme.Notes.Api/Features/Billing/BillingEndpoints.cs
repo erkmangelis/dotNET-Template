@@ -54,6 +54,7 @@ internal static class BillingEndpoints
         ModuleDatabase.Add<BillingDbContext>(services, BillingDbContext.HistoryTable);
         services.AddSingleton<PlanCatalog>();
         services.AddScoped<Entitlements>();
+        services.AddScoped<ICountedMeter, MemberSeats>();
         return builder;
     }
 
@@ -111,7 +112,7 @@ internal static class BillingEndpoints
             return TypedResults.NotFound();
         }
 
-        return TypedResults.Ok(await ResponseAsync(id, db, billing, entitlements, plans, time, cancellationToken));
+        return TypedResults.Ok(await ResponseAsync(id, billing, entitlements, plans, cancellationToken));
     }
 
     private static async Task<Results<Ok<BillingResponse>, NotFound>> GetAnyAsync(
@@ -128,7 +129,7 @@ internal static class BillingEndpoints
             return TypedResults.NotFound();
         }
 
-        return TypedResults.Ok(await ResponseAsync(id, db, billing, entitlements, plans, time, cancellationToken));
+        return TypedResults.Ok(await ResponseAsync(id, billing, entitlements, plans, cancellationToken));
     }
 
     /// <summary>
@@ -185,25 +186,21 @@ internal static class BillingEndpoints
             return Changed();
         }
 
-        return TypedResults.Ok(await ResponseAsync(id, db, billing, entitlements, plans, time, cancellationToken));
+        return TypedResults.Ok(await ResponseAsync(id, billing, entitlements, plans, cancellationToken));
     }
 
     private static async Task<BillingResponse> ResponseAsync(
         Guid id,
-        AppDbContext db,
         BillingDbContext billing,
         Entitlements entitlements,
         PlanCatalog plans,
-        TimeProvider time,
         CancellationToken cancellationToken)
     {
         var subscription = await billing.Subscriptions.AsNoTracking().FirstOrDefaultAsync(item => item.OrganizationId == id, cancellationToken);
         var plan = Entitlements.EffectivePlan(subscription, plans);
-        var monthly = await entitlements.MonthlyUsageAsync(id, cancellationToken);
-        var seats = await SeatsUsedAsync(db, id, time.GetUtcNow(), cancellationToken);
-        var usage = Meters.All.Select(meter => Meters.Monthly.Contains(meter, StringComparer.Ordinal)
-            ? new UsageResponse(meter, monthly.GetValueOrDefault(meter), plan.LimitFor(meter), Monthly: true)
-            : new UsageResponse(meter, seats, plan.LimitFor(meter), Monthly: false));
+        var used = await entitlements.UsageAsync(id, cancellationToken);
+        var usage = Meters.All.Select(meter => new UsageResponse(
+            meter, used.GetValueOrDefault(meter), plan.LimitFor(meter), Monthly: Meters.Monthly.Contains(meter, StringComparer.Ordinal)));
         return new BillingResponse(
             ToResponse(plan),
             subscription is null ? "active" : StatusName(subscription.Status),

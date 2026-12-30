@@ -21,12 +21,41 @@ and in `server.room.tick.duration`.
 Rooms are made on the first join and closed after `Rooms:IdleSeconds` (60) with no members, up to
 `Rooms:MaxRooms` (1000) at once and `Rooms:Capacity` (16) members each.
 
+## Who may open and join a room
+
+Out of the box any client may open a room by joining a name nobody uses yet, which is what the dots
+sample wants. Most real servers do not: a quiz game, a meeting or a match is made on purpose, and
+its name (a PIN, an invite code) is how people get in. Left open, a stranger can try to fill
+`Rooms:MaxRooms` with rooms of their own so that every real room after that answers `server-full`.
+`Rooms:MaxOpenedPerAddress` (10 by default) limits that: rooms opened from one address and still
+running count against it, and past the limit a join that would open a room answers `too-many-rooms`
+(joining a running room still works). Filling 1000 rooms then takes a hundred addresses, not a
+handful. That is a limit, not a fix: a server whose rooms are made on purpose closes the gap with
+the first hook below.
+
+Two hooks close it:
+
+- **`IRoomGate.CanOpen(room)`** decides whether a client may open a room that is not running. Register
+  your own (`services.AddSingleton<IRoomGate, YourGate>()`) that answers true only for names your
+  server made, from a directory of games or meetings; others get `no-such-room`. The default,
+  `OpenRoomGate`, lets every valid name through.
+- **`IRoomGame.CanJoin(member)`** decides, inside the room, whether a member may join: players chosen
+  beforehand, no late joiners once a round started. A refused member gets `join-refused`. It lets
+  everyone in unless the game says otherwise.
+
+`/presence` is open to anyone who can reach the server. It shows how many are online and how many
+rooms are busy (`roomCount`), and lists room names with their member counts only with
+`Rooms:ListNames` on. Leave that off wherever a room name lets someone in. Chat is on by default; turn
+it off with `Rooms:AllowChat` where a room is not meant to be a channel between members (a quiz
+shown on a projector): `chat` is then refused with `chat-off`, and no history is replayed.
+
 ## Writing a game
 
-`IRoomGame` has five methods, all called from the room's loop:
+`IRoomGame` has five methods, and a sixth with a default, all called from the room's loop:
 
 | method | does |
 | --- | --- |
+| `CanJoin(member)` | Whether the member may join (`join-refused` when not). True by default. |
 | `Join(member)` | Adds the member's part of the state. |
 | `Leave(member)` | Removes it. |
 | `Input(member, data)` | Checks and stores a member's input; false refuses it (`bad-input`). |
@@ -61,4 +90,7 @@ Every number a client can grow has a limit in `appsettings.json`:
 | `Rooms:MaxRooms` | 1000 | one client making rooms until memory runs out |
 | `Rooms:InboxLength` | 4096 | a flood of work for one room (`busy`) |
 | `Rooms:MaxChatLength` | 500 | long chat lines |
+| `Rooms:MaxOpenedPerAddress` | 10 | a few addresses filling `MaxRooms` (`too-many-rooms`); raise it where many share one address, 0 for no limit |
+| `Rooms:AllowChat` | true | chat where rooms should have none (`chat-off`) |
+| `Rooms:ListNames` | false | room names on `/presence` for anyone to read |
 | `Server:MaxRoomsPerSession` | 4 | one session in every room |
