@@ -156,6 +156,10 @@ internal static class Commands
             foreach (var change in group)
             {
                 Console.WriteLine($"    {change.Path}");
+                foreach (var note in change.Notes)
+                {
+                    Console.WriteLine($"      {note}");
+                }
             }
         }
 
@@ -163,6 +167,12 @@ internal static class Commands
         {
             Console.WriteLine($"{result.Conflicts} file(s) have conflict markers (<<<<<<< your project ... >>>>>>> template {result.ToVersion}). Resolve them, build, test and commit.");
             return 1;
+        }
+
+        var checks = result.Changes.Count(change => change.Kind == ChangeKind.MergedCheck);
+        if (checks > 0)
+        {
+            Console.WriteLine($"{checks} merged file(s) need a look: the notes under each say what.");
         }
 
         Console.WriteLine(request.DryRun ? "Nothing was written." : "Review the changes with 'git diff', then build, test and commit.");
@@ -311,6 +321,7 @@ internal static class Commands
         ChangeKind.Updated => "updated",
         ChangeKind.Removed => "removed",
         ChangeKind.Merged => "merged with your changes",
+        ChangeKind.MergedCheck => "merged with your changes, but check by hand (no markers, so the build or a reader must catch it)",
         ChangeKind.Conflict => "CONFLICT, resolve the markers",
         ChangeKind.Kept => "kept your version; the template removed or replaced it, check by hand",
         ChangeKind.StaysDeleted => "you deleted it; the template changed it, check by hand",

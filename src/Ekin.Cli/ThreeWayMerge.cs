@@ -18,6 +18,12 @@ public enum ChangeKind
     /// <summary>Both the project and the template changed the file, in different places.</summary>
     Merged,
 
+    /// <summary>
+    /// Merged without markers, but something in the result needs a look: both sides added the same
+    /// lines or declared the same type, or a doc the project changed took the template's new text.
+    /// </summary>
+    MergedCheck,
+
     /// <summary>Both changed the same lines. The file now has conflict markers to resolve by hand.</summary>
     Conflict,
 
@@ -31,7 +37,10 @@ public enum ChangeKind
 /// <summary>One file the update changes or reports. <see cref="Content"/> is null when the file is deleted or left alone.</summary>
 public sealed record FileChange(string Path, ChangeKind Kind, byte[]? Content, UnixFileMode? Mode = null)
 {
-    public bool NeedsReview => Kind is ChangeKind.Conflict or ChangeKind.Kept or ChangeKind.StaysDeleted;
+    /// <summary>For <see cref="ChangeKind.MergedCheck"/>: what to look at, one line each.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
+    public bool NeedsReview => Kind is ChangeKind.Conflict or ChangeKind.MergedCheck or ChangeKind.Kept or ChangeKind.StaysDeleted;
 }
 
 /// <summary>A generated file: its bytes and, on Unix, its permissions.</summary>
@@ -85,7 +94,11 @@ public static partial class ThreeWayMerge
             else
             {
                 var (merged, conflicts) = merge(current, old?.Content ?? [], @new.Content);
-                changes.Add(new FileChange(path, conflicts == 0 ? ChangeKind.Merged : ChangeKind.Conflict, merged));
+                var notes = conflicts == 0 ? MergeCheck.Notes(path, current, old?.Content ?? [], @new.Content, merged) : [];
+                changes.Add(new FileChange(path, conflicts > 0 ? ChangeKind.Conflict : notes.Count > 0 ? ChangeKind.MergedCheck : ChangeKind.Merged, merged)
+                {
+                    Notes = notes,
+                });
             }
         }
 

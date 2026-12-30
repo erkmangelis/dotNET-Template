@@ -222,7 +222,9 @@ fits the task instead of improvising:
 <!--#endif -->
 <!--#if (UseDatabase) -->
 - Never set `CreatedAt`, `UpdatedAt` or `DeletedAt` (or the `*By` fields) by hand, and never hard-delete
-  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. See `docs/database.md`.
+  a soft-deletable entity: `AuditableEntityInterceptor` does both on save. Seed data and imports that
+  need past times save inside `RecordMetadata.AsOf(time)` instead. Mark a property that must not be
+  kept in the history or exports (a secret's hash, a token) `[NotAudited]`. See `docs/database.md`.
 - Queries go through EF Core. Hand-written SQL (Dapper) is only for a measured hot read path; follow
   `docs/dapper.md`, which keeps the soft-delete filter and parameters.
 <!--#endif -->
@@ -338,8 +340,9 @@ fits the task instead of improvising:
   background, and must be safe to run twice. Never skip the signature check. See `docs/webhooks.md`.
 <!--#endif -->
 <!--#if (UseSmtp) -->
-- Send email by rendering a message with `EmailTemplates` (add a method for a new message) and
-  passing it to `IEmailTransport`. Never build HTML by hand from user input.
+- Send email by rendering a message with `EmailLayout` (through `EmailTemplates` for account email,
+  or a templates class of the feature's own) and passing it to `IEmailTransport`. Never build HTML
+  by hand from user input.
 <!--#endif -->
 <!--#if (UseCache) -->
 - Read through `HybridCache` only where a slightly old value is fine, never before a write or a

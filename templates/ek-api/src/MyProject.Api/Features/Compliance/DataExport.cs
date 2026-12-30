@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -15,7 +16,20 @@ internal sealed class ExportArchive : IAsyncDisposable
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() },
+        // Rows are written as stored, so a [NotAudited] property (a secret's hash, a token) is left out here too.
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutNotAudited } },
     };
+
+    private static void LeaveOutNotAudited(JsonTypeInfo type)
+    {
+        foreach (var property in type.Properties)
+        {
+            if (property.AttributeProvider?.IsDefined(typeof(NotAuditedAttribute), inherit: true) == true)
+            {
+                property.ShouldSerialize = static (_, _) => false;
+            }
+        }
+    }
 
     private readonly ZipArchive _zip;
     private readonly AsyncOnlyStream _output;

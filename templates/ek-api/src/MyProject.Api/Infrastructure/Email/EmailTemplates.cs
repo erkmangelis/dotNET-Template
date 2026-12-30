@@ -1,11 +1,12 @@
-using System.Text.Encodings.Web;
 using Microsoft.Extensions.Options;
 
 namespace MyProject.Api.Infrastructure.Email;
 
 /// <summary>
-/// The messages the app sends. Each one renders a plain-text and an HTML body from the same parts,
-/// and every value is HTML-encoded. Add a message as a new method here.
+/// The account messages the app sends. Each one is rendered by <see cref="EmailLayout"/> into a
+/// plain-text and an HTML body from the same parts, with every value HTML-encoded. Add an account
+/// message as a new method here; a feature's own messages go in a class of its own that uses the
+/// same layout.
 /// </summary>
 internal sealed class EmailTemplates(IOptions<EmailOptions> options)
 {
@@ -47,26 +48,6 @@ internal sealed class EmailTemplates(IOptions<EmailOptions> options)
         action: link is null ? null : ("Open", link));
 
 #endif
-    private static EmailMessage Render(string to, string subject, string[] paragraphs, (string Label, string Url)? action)
-    {
-        var html = HtmlEncoder.Default;
-        var text = string.Join("\n\n", paragraphs);
-        var htmlParagraphs = string.Concat(paragraphs.Select(paragraph => $"<p>{html.Encode(paragraph)}</p>"));
-        if (action is { } link)
-        {
-            text += $"\n\n{link.Label}: {link.Url}";
-            htmlParagraphs += $"<p><a href=\"{html.Encode(link.Url)}\">{html.Encode(link.Label)}</a></p>";
-        }
-
-        var htmlBody = $"""
-            <!doctype html>
-            <html>
-            <body style="font-family: sans-serif; line-height: 1.5; max-width: 560px">
-            {htmlParagraphs}
-            </body>
-            </html>
-            """;
-
-        return new EmailMessage(to, subject, text, htmlBody);
-    }
+    private EmailMessage Render(string to, string subject, string[] paragraphs, (string Label, string Url)? action) =>
+        EmailLayout.Render(to, AppName, new EmailContent(subject, paragraphs, action));
 }

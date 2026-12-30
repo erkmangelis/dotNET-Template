@@ -196,8 +196,10 @@ dotnet user-secrets set Email:Smtp:Port 1025 --project src/MyProject.Api
 dotnet user-secrets set Email:Smtp:Security None --project src/MyProject.Api
 ```
 
-In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The messages themselves live in
-`src/MyProject.Api/Infrastructure/Email/EmailTemplates.cs`.
+In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The account messages live in
+`src/MyProject.Api/Infrastructure/Email/EmailTemplates.cs`. Every message goes through `EmailLayout`
+(header, paragraphs, a button, a table of details, a footer), which encodes every value: build your
+own feature's messages with it instead of writing HTML.
 <!--#endif -->
 
 <!--#if (UseAuth) -->
