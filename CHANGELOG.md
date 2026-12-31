@@ -4,6 +4,33 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-31
+
+Updates you can trust more: what moving the dispatch example from 1.5.0 to 1.9.0 showed `ek update`
+missed. The learning doc is [docs/learning/v1.9.1-trustworthy-updates.md](docs/learning/v1.9.1-trustworthy-updates.md).
+
+### Changed
+
+- `ek update` builds a copy of the project with your side of every conflict kept when the merge
+  leaves conflict markers, and lists its errors. Before, it skipped the build until every marker
+  was resolved, so a cleanly merged line that did not compile went unnoticed.
+- `ek update` checks files with conflict markers for lines and types both sides added outside the
+  markers (before, only files without conflicts were checked), and checks that every "your project"
+  side is your file's text.
+- `ek update` notes a setup call the template adds to one file that your project already has in
+  another (`UseWebApp()` in `ApiDefaults.cs` and in `Program.cs`).
+- `ek update --set web=true` leaves out the starter `web/src/main.ts` and `style.css` when the
+  project already has files of its own in `web/src/`; they are listed as "left out".
+- `ek remove-example` for options that need the sample (modules, messaging, Meilisearch, gRPC,
+  documents and the others in `no-example-standalone-options`): once the sample's files are gone,
+  it marks `template-origin.json` with `"exampleRemoved": true`, and `ek update` leaves the sample's
+  files out from then on. It used to refuse, so every update brought the sample's tests and docs back.
+
+### Fixed
+
+- With `--messaging` and no `--tenancy`, the generated `AppEvents.cs` had a `;` on a line of its
+  own and two empty `{ }` initializers.
+
 ## [1.9.0] - 2026-12-31
 
 Turning an option on in a project that already exists, a handful of fixes found by the example

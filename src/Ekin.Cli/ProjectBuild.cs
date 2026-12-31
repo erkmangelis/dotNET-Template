@@ -99,6 +99,51 @@ public static partial class ProjectBuild
         return new BuildOutcome(process.ExitCode == 0, errors);
     }
 
+    /// <summary>
+    /// Builds a copy of the project in which every file with conflict markers has the "your project"
+    /// side of each conflict. Errors name the project's paths. bin, obj, .git and node_modules are
+    /// not copied: the build restores and compiles from scratch, but never touches the project.
+    /// </summary>
+    public static async Task<BuildOutcome> RunWithOurSideAsync(string root, IEnumerable<FileChange> changes, CancellationToken cancellationToken)
+    {
+        var copy = Directory.CreateTempSubdirectory("ek-build-").FullName;
+        try
+        {
+            CopyProject(root, copy);
+            foreach (var change in changes.Where(change => change.Kind == ChangeKind.Conflict && change.Content is not null))
+            {
+                var text = System.Text.Encoding.UTF8.GetString(change.Content!);
+                File.WriteAllText(Path.Combine(copy, change.Path), OurSide(text), new System.Text.UTF8Encoding(text.Length > 0 && text[0] == '\uFEFF'));
+            }
+
+            return await RunAsync(copy, cancellationToken);
+        }
+        finally
+        {
+            Directory.Delete(copy, recursive: true);
+        }
+    }
+
+    /// <summary>The text with the "your project" side of every conflict kept and the markers gone.</summary>
+    public static string OurSide(string text) =>
+        string.Join('\n', MergeCheck.Resolve(text.TrimStart('\uFEFF').Split('\n'), keepOurs: true));
+
+    private static void CopyProject(string from, string to)
+    {
+        foreach (var directory in Directory.EnumerateDirectories(from))
+        {
+            if (Path.GetFileName(directory) is not ("bin" or "obj" or ".git" or "node_modules"))
+            {
+                CopyProject(directory, Directory.CreateDirectory(Path.Combine(to, Path.GetFileName(directory))).FullName);
+            }
+        }
+
+        foreach (var file in Directory.EnumerateFiles(from))
+        {
+            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        }
+    }
+
     /// <summary>The distinct error lines of a build's output, with paths relative to the project and no project suffix.</summary>
     public static IReadOnlyList<string> ErrorsIn(string output, string root)
     {

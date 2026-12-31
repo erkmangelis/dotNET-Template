@@ -190,6 +190,14 @@ internal static class Commands
             arguments.Flag("dry-run"),
             arguments.Flag("allow-dirty"));
         var result = await new ProjectUpdater(catalog, packages, Console.Out).RemoveExampleAsync(request, cancellationToken);
+        if (result.MarkedExampleRemoved)
+        {
+            Console.WriteLine($"The sample's own files are gone already. {(request.DryRun ? "Would mark" : "Marked")} {ProjectUpdater.OriginFile} with \"{ProjectSpec.ExampleRemovedProperty}\": true.");
+            Console.WriteLine("Your options need the sample to generate, so the template keeps it; from now on 'ek update' leaves its files out.");
+            Console.WriteLine(request.DryRun ? "Nothing was written." : "Commit the change.");
+            return 0;
+        }
+
         Console.WriteLine($"{(request.DryRun ? "Would remove" : "Removed")} the example:");
         return await FinishAsync(result, request.ProjectDirectory, request.DryRun, arguments, "template without", cancellationToken);
     }
@@ -215,7 +223,7 @@ internal static class Commands
             Console.WriteLine($"{result.Conflicts} file(s) have conflict markers (<<<<<<< your project ... >>>>>>> {theirs}). Resolve them, build, test and commit.");
             if (!dryRun && !arguments.Flag("no-build"))
             {
-                Console.WriteLine("The build is skipped until the markers are resolved: a file with markers never compiles.");
+                await BuildAroundConflictsAsync(result, Path.GetFullPath(projectDirectory), cancellationToken);
             }
 
             MigrationsByHand(result);
@@ -223,7 +231,7 @@ internal static class Commands
             return 1;
         }
 
-        var checks = result.Changes.Count(change => change.Notes.Count > 0);
+        var checks = result.Changes.Count(change => change.Kind != ChangeKind.LeftOut && change.Notes.Count > 0);
         if (checks > 0)
         {
             Console.WriteLine($"{checks} file(s) need a look: the notes under each say what.");
@@ -280,6 +288,38 @@ internal static class Commands
         // Most failures are the project's own code meeting a template change, but not all of them.
         Console.WriteLine(Feedback.Hint);
         return 1;
+    }
+
+    /// <summary>
+    /// Builds a project that still has conflict markers, for the errors in what merged cleanly: a clean
+    /// merge can still fail to compile, and waiting for every conflict to be resolved first hides it.
+    /// The compiler stops at a marker, so the build runs on a copy with the "your project" side of
+    /// every conflict kept, the code that built before the update.
+    /// </summary>
+    private static async Task BuildAroundConflictsAsync(UpdateResult result, string root, CancellationToken cancellationToken)
+    {
+        Console.WriteLine("Building a copy with your side of every conflict kept, for errors in what merged cleanly (--no-build skips this)...");
+        var build = await ProjectBuild.RunWithOurSideAsync(root, result.Changes, cancellationToken);
+        if (build.Succeeded)
+        {
+            Console.WriteLine("The copy builds. Build again once the markers are resolved.");
+            return;
+        }
+
+        Console.WriteLine("The copy does not build. Some of these may be the template's side of a conflict that the rest needs; the others are a clean merge that does not fit your code:");
+        foreach (var error in build.Errors.Take(ProjectBuild.ShownErrors))
+        {
+            Console.WriteLine($"  {error}");
+        }
+
+        if (build.Errors.Count > ProjectBuild.ShownErrors)
+        {
+            Console.WriteLine($"  ...and {build.Errors.Count - ProjectBuild.ShownErrors} more.");
+        }
+        else if (build.Errors.Count == 0)
+        {
+            Console.WriteLine("  (no compiler error lines; build once the markers are resolved to see what failed)");
+        }
     }
 
     /// <summary>
@@ -547,6 +587,7 @@ internal static class Commands
         ChangeKind.Conflict => "CONFLICT, resolve the markers",
         ChangeKind.Kept => "kept your version; the template removed or replaced it, check by hand",
         ChangeKind.StaysDeleted => "you deleted it; the template changed it, check by hand",
+        ChangeKind.LeftOut => "left out (nothing to do)",
         _ => kind.ToString(),
     };
 }

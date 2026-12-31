@@ -33,6 +33,9 @@ public sealed record UpdateResult(string FromVersion, string ToVersion, IReadOnl
     /// <summary>Settings the new version or options add to .env.example: they need a value where the app runs.</summary>
     public IReadOnlyList<string> NewSettings { get; init; } = [];
 
+    /// <summary><c>ek remove-example</c> only marked template-origin.json: the sample's files were gone already.</summary>
+    public bool MarkedExampleRemoved { get; init; }
+
     public int Conflicts => Changes.Count(change => change.Kind == ChangeKind.Conflict);
 }
 
@@ -41,7 +44,7 @@ public sealed record UpdateResult(string FromVersion, string ToVersion, IReadOnl
 /// version it came from and at the new version (each in a private template hive), and three-way
 /// merges the difference into the project.
 /// </summary>
-public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, TextWriter log)
+public sealed partial class ProjectUpdater(Catalog catalog, TemplatePackages packages, TextWriter log)
 {
     public const string OriginFile = "template-origin.json";
 
@@ -121,13 +124,21 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
             byte[]? Project(string path)
             {
                 var file = Path.Combine(root, path);
-                return File.Exists(file) ? File.ReadAllBytes(file) : null;
+                if (!File.Exists(file))
+                {
+                    return null;
+                }
+
+                // The template writes template-origin.json without the mark remove-example adds.
+                var content = File.ReadAllBytes(file);
+                return path == OriginFile && origin.ExampleRemoved ? ProjectSpec.WithExampleRemoved(content, removed: false) : content;
             }
 
             ThreeWayMerge.AlignGuids(before, after, Project);
-            IReadOnlyList<FileChange> changes = ThreeWayMerge.Plan(before, after, Project,
+            var changes = ThreeWayMerge.Plan(before, after, Project,
                 ThreeWayMerge.GitMergeFile(fromVersion, request.Set.Count == 0 ? toVersion : $"{toVersion} with {string.Join(", ", optionChanges.Select(change => $"{change.Option} {change.To}"))}"),
                 ProjectTypes(root));
+            changes = Review(root, before, after, changes, origin.ExampleRemoved);
             IReadOnlyList<KeptMigrations> kept = [];
             if (request.Set.Count > 0)
             {
@@ -224,6 +235,130 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
     }
 
     /// <summary>
+    /// What the line merge cannot see by itself, across files: setup the template adds to one file
+    /// that the project has in another, starter files where the project has its own, and (once
+    /// <c>ek remove-example</c> marked it) the sample the project took out by hand.
+    /// </summary>
+    private static IReadOnlyList<FileChange> Review(string root, IReadOnlyDictionary<string, GeneratedFile> before, IReadOnlyDictionary<string, GeneratedFile> after,
+        IReadOnlyList<FileChange> changes, bool exampleRemoved)
+    {
+        changes = ThreeWayMerge.NoteSetupElsewhere(changes, before, after, ProjectSetupCalls(root));
+        changes = ThreeWayMerge.LeaveOut(changes, change => StarterLeftOut(root, before, change.Path));
+        if (exampleRemoved)
+        {
+            var sample = SampleNames(before);
+            changes = ThreeWayMerge.LeaveOut(changes, change =>
+                IsSampleFile(change.Path, change.Content ?? after.GetValueOrDefault(change.Path)?.Content, sample)
+                    ? "part of the sample, which your project removed (exampleRemoved in template-origin.json)"
+                    : null);
+            changes = [.. changes.Select(change => change.Path == OriginFile && change.Content is not null
+                ? change with { Content = ProjectSpec.WithExampleRemoved(change.Content, removed: true) }
+                : change)];
+        }
+
+        return changes;
+    }
+
+    /// <summary>
+    /// Folders the template fills with a starting point, not with code of its own (the web app's
+    /// sources). Where the project already has files of its own there, the template's starter files
+    /// stay out: a second entry point next to the app's is never what anyone wants.
+    /// </summary>
+    public static readonly string[] StarterFolders = ["web/src/"];
+
+    private static string? StarterLeftOut(string root, IReadOnlyDictionary<string, GeneratedFile> before, string path)
+    {
+        var folder = StarterFolders.FirstOrDefault(prefix => path.StartsWith(prefix, StringComparison.Ordinal));
+        var directory = folder is null ? null : Path.Combine(root, folder);
+        if (directory is null || !Directory.Exists(directory))
+        {
+            return null;
+        }
+
+        var own = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
+            .Where(file => !before.ContainsKey(file))
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault();
+        return own is null ? null : $"a starter file; your project has its own web app ({own})";
+    }
+
+    /// <summary>The sample's own paths: the notes feature, its module, configuration, tests and load test.</summary>
+    public static bool IsSamplePath(string path) => SamplePath().IsMatch(path);
+
+    /// <summary>
+    /// A file of the sample: on one of its paths, or a file that talks about it (a doc or test that
+    /// names the notes folder, or at least two of the sample's types).
+    /// </summary>
+    public static bool IsSampleFile(string path, byte[]? content, IReadOnlySet<string> sampleNames)
+    {
+        if (IsSamplePath(path))
+        {
+            return true;
+        }
+
+        if (content is null || ThreeWayMerge.IsBinary(content))
+        {
+            return false;
+        }
+
+        var text = System.Text.Encoding.UTF8.GetString(content);
+        if (text.Contains("Features/Notes", StringComparison.Ordinal) || text.Contains("Modules/Notes", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return WordPattern().Matches(text).Select(match => match.Value).Where(sampleNames.Contains).Distinct(StringComparer.Ordinal).Take(2).Count() == 2;
+    }
+
+    /// <summary>The types the sample's own files declare, without the bare entity name (Note is an English word too).</summary>
+    public static IReadOnlySet<string> SampleNames(IReadOnlyDictionary<string, GeneratedFile> tree) =>
+        tree.Where(pair => pair.Key.EndsWith(".cs", StringComparison.Ordinal) && IsSamplePath(pair.Key))
+            .SelectMany(pair => MergeCheck.DeclaredTypes(pair.Value.Content))
+            .Where(name => name is not ("Note" or "Notes"))
+            .ToHashSet(StringComparer.Ordinal);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(^|/)Notes?(/|\.|[A-Z])|(^|/)notes\.js$")]
+    private static partial System.Text.RegularExpressions.Regex SamplePath();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b[A-Z]\w+\b")]
+    private static partial System.Text.RegularExpressions.Regex WordPattern();
+
+    /// <summary>The project's setup calls (<see cref="MergeCheck.IsSetupCall"/>) in its C# files: for each, the files and how often.</summary>
+    public static IReadOnlyDictionary<string, Dictionary<string, int>> ProjectSetupCalls(string root)
+    {
+        var calls = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+        foreach (var (relative, file) in ProjectCodeFiles(root).Where(pair => MergeCheck.IsSetupFile(pair.Relative)))
+        {
+            foreach (var line in MergeCheck.Lines(File.ReadAllBytes(file)).Where(MergeCheck.IsSetupCall))
+            {
+                var files = calls.TryGetValue(line, out var found) ? found : calls[line] = new Dictionary<string, int>(StringComparer.Ordinal);
+                files[relative] = files.GetValueOrDefault(relative) + 1;
+            }
+        }
+
+        return calls;
+    }
+
+    private static IEnumerable<(string Relative, string File)> ProjectCodeFiles(string root)
+    {
+        if (!Directory.Exists(root))
+        {
+            yield break;
+        }
+
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        foreach (var file in Directory.EnumerateFiles(root, "*.cs", options))
+        {
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (!relative.Split('/').Any(part => part is "bin" or "obj" or ".git" or "node_modules"))
+            {
+                yield return (relative, file);
+            }
+        }
+    }
+
+    /// <summary>
     /// Drops the merge's changes to migration folders the project already has, and names the new
     /// migration each of them needs. A migrations folder is one with a model snapshot in it; a folder
     /// the project does not have yet (a feature with a context of its own) comes in whole.
@@ -280,20 +415,8 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
     public static IReadOnlyDictionary<string, string> ProjectTypes(string root)
     {
         var types = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (!Directory.Exists(root))
+        foreach (var (relative, file) in ProjectCodeFiles(root))
         {
-            return types;
-        }
-
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
-        foreach (var file in Directory.EnumerateFiles(root, "*.cs", options))
-        {
-            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (relative.Split('/').Any(part => part is "bin" or "obj" or ".git" or "node_modules"))
-            {
-                continue;
-            }
-
             foreach (var type in MergeCheck.DeclaredTypes(File.ReadAllBytes(file)))
             {
                 types.TryAdd(type, relative);
@@ -333,6 +456,11 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
             throw new SpecException("The project already starts without the example (example is none in its template-origin.json).");
         }
 
+        if (origin.ExampleRemoved)
+        {
+            throw new SpecException($"The project already took the example out ({ProjectSpec.ExampleRemovedProperty} in its {OriginFile}): updates leave its files out.");
+        }
+
         var name = origin.Name ?? InferName(root);
         var package = await packages.FindAsync(origin.Version
             ?? throw new SpecException($"{OriginFile} does not record a version."), cancellationToken);
@@ -345,14 +473,14 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
         var options = origin.Options.ToDictionary();
         options[ExampleOption] = NoExample;
         var resolved = SpecResolver.Resolve(catalog, name, null, options);
-        if (!resolved.Succeeded)
-        {
-            throw new SpecException($"Without the example these options do not fit together, so it stays:\n  {string.Join("\n  ", resolved.Errors)}");
-        }
-
         if (!request.AllowDirty)
         {
             RequireCleanGitTree(root);
+        }
+
+        if (!resolved.Succeeded)
+        {
+            return await MarkExampleRemovedAsync(root, package, name, version, origin, resolved.Errors, request.DryRun, cancellationToken);
         }
 
         var work = Directory.CreateTempSubdirectory("ek-remove-example-").FullName;
@@ -382,6 +510,47 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
             }
 
             return new UpdateResult(version, version, changes) { KeptMigrations = kept };
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// For options the template cannot generate without the sample (modules, messaging, search and
+    /// the others in the catalog's rule): the sample cannot be taken out by a merge. Once the project
+    /// has taken out the sample's own files by hand, template-origin.json is marked, and from then on
+    /// updates leave the sample's files out instead of bringing them back.
+    /// </summary>
+    private async Task<UpdateResult> MarkExampleRemovedAsync(string root, string package, string name, string version, ProjectSpec origin,
+        IReadOnlyList<string> errors, bool dryRun, CancellationToken cancellationToken)
+    {
+        var work = Directory.CreateTempSubdirectory("ek-remove-example-").FullName;
+        try
+        {
+            var generated = await GenerateAsync(package, name, Path.Combine(work, "project"),
+                origin.Options.SelectMany(pair => new[] { $"--{pair.Key}", pair.Value }), cancellationToken);
+            var left = generated.Keys.Where(IsSamplePath).Where(path => File.Exists(Path.Combine(root, path))).Order(StringComparer.Ordinal).ToList();
+            if (left.Count > 0)
+            {
+                throw new SpecException(
+                    $"These options cannot be generated without the example, so ek cannot take it out for you:\n  {string.Join("\n  ", errors)}\n" +
+                    $"Take out the sample's files by hand (and what of yours uses them), then run 'ek remove-example' again: it marks the project so updates leave the sample out. Still here:\n  " +
+                    string.Join("\n  ", left.Take(10)) + (left.Count > 10 ? $"\n  and {left.Count - 10} more" : ""));
+            }
+
+            var path = Path.Combine(root, OriginFile);
+            var change = new FileChange(OriginFile, ChangeKind.Merged, ProjectSpec.WithExampleRemoved(File.ReadAllBytes(path), removed: true))
+            {
+                Notes = [$"marked {ProjectSpec.ExampleRemovedProperty}: your options need the sample to generate, so it stays in the template, and 'ek update' leaves its files out."],
+            };
+            if (!dryRun)
+            {
+                Apply(root, [change]);
+            }
+
+            return new UpdateResult(version, version, [change]) { MarkedExampleRemoved = true };
         }
         finally
         {
