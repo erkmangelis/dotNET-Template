@@ -26,7 +26,8 @@ await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, userId, NoteRe
 ```
 
 Add the type to `AppEventTypes` first. `AppEvents` hands the event to every `IAppEventSink`; the
-real-time publisher is one of them. To send to one user directly, inject `IRealtimePublisher`.
+real-time publisher is one of them. To send to one audience directly, inject `IRealtimePublisher`
+and call `PublishAsync(audience, type, data)`.
 A failing sink is logged and never fails the request.
 
 Events are best effort: a client that is offline misses them. Clients should load the current state

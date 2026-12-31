@@ -53,3 +53,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+#if (UseWeb)
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    # One pull request for the web app's packages instead of one each.
+    groups:
+      web:
+        patterns: ["*"]
+#endif

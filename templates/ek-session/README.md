@@ -38,12 +38,19 @@ Or start everything with .NET Aspire, which also opens a dashboard with logs, tr
 `dotnet run --project src/MyProject.AppHost`.
 <!--#endif -->
 
+<!--#if (UseWeb) -->
+Build the web app once (`cd web && npm install && npm run build`; [docs/web.md](docs/web.md)), then
+<!--#endif -->
 <!--#if (UseExample) -->
-Open <http://localhost:5090> in two browser windows, join the same room and move your dot with the
-arrow keys or WASD. That page is only served in Development.
+open <http://localhost:5090> in two browser windows, join the same room and move your dot with the
+arrow keys or WASD.
 <!--#else -->
-Open <http://localhost:5090> in two browser windows, join the same room and chat. Rooms run
+open <http://localhost:5090> in two browser windows, join the same room and chat. Rooms run
 `Rooms/BlankGame.cs`, which takes no input yet: replace it with your own ([docs/rooms.md](docs/rooms.md)).
+<!--#endif -->
+<!--#if (UseWeb) -->
+The page is the web app in `web/`, served in every environment.
+<!--#else -->
 That page is only served in Development.
 <!--#endif --> Health: `/health/live` and `/health/ready`. Who is online:
 `/presence`.
@@ -59,6 +66,9 @@ Native clients can also connect over UDP on port 5091 (LiteNetLib); see docs/cli
   Start here to write a client in a browser, Godot, Unity or anything with WebSockets.
 - [docs/clients.md](docs/clients.md): Godot and Unity clients to start from.
 - [docs/rooms.md](docs/rooms.md): how rooms run, and writing your own room logic.
+<!--#if (UseWeb) -->
+- [docs/web.md](docs/web.md): the web app in `web/`, how the server serves it, and growing it.
+<!--#endif -->
 - [docs/deployment.md](docs/deployment.md): settings, TLS, restarts and draining.
 - [docs/load-testing.md](docs/load-testing.md): the k6 load test and what to watch.
 - [docs/analyzers.md](docs/analyzers.md): the project's own code rules (EK0001 and on).
@@ -105,7 +115,11 @@ src/MyProject.Server/
   Rooms/BlankGame.cs  the room game to replace with yours
 <!--#endif -->
   Infrastructure/     settings, metrics, telemetry, health, security headers, graceful shutdown
+<!--#if (UseWeb) -->
+  wwwroot/            the built web app (from web/, ignored by git)
+<!--#else -->
   wwwroot/            the Development test page
+<!--#endif -->
 <!--#if (UseAspire) -->
 src/MyProject.AppHost/  .NET Aspire: the server and its services, with a dashboard
 <!--#endif -->
@@ -114,6 +128,9 @@ tests/
   MyProject.Server.IntegrationTests/  the real server over WebSockets
   MyProject.Analyzers.Tests/          the project's own analyzers
 loadtest/sessions.js  k6 load test
+<!--#if (UseWeb) -->
+web/                  the web app (Vite, TypeScript), built into the server's wwwroot
+<!--#endif -->
 ```
 
 ## Run it in a container

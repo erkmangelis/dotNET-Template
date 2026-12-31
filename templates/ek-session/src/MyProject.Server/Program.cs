@@ -22,5 +22,9 @@ if (app.Environment.IsDevelopment())
     app.MapDevelopmentTokens();
 }
 #endif
+#if (UseWeb)
+// Last: index.html for every other path that is not the server's (docs/web.md).
+app.MapWebAppFallback();
+#endif
 
 await app.RunAsync();

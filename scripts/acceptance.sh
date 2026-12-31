@@ -27,11 +27,11 @@
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
 #       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
-#       --helm false|true --iac none|hetzner --media false|true --example notes|none --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
+#       --helm false|true --iac none|hetzner --media false|true --web false|true --example notes|none --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Ekin.Templates.*.nupkg]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false EXAMPLE=notes AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false WEB=false EXAMPLE=notes AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -62,6 +62,7 @@ while [[ $# -gt 0 ]]; do
     --helm) HELM="$2"; shift 2 ;;
     --iac) IAC="$2"; shift 2 ;;
     --media) MEDIA="$2"; shift 2 ;;
+    --web) WEB="$2"; shift 2 ;;
     --example) EXAMPLE="$2"; shift 2 ;;
     --agents) AGENTS="$2"; shift 2 ;;
     --package) PACKAGE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
@@ -78,7 +79,7 @@ HIVE="$WORK/hive"
 NAME="Acme.Notes"
 OUT="$WORK/$NAME"
 # The worker runs Hangfire jobs, so --worker means --jobs hangfire.
-OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --media $MEDIA --example $EXAMPLE --agents $AGENTS"
+OPTIONS="--architecture $ARCHITECTURE --auth $AUTH --db $DB --email $EMAIL --jobs $JOBS --storage $STORAGE --documents $DOCUMENTS --realtime $REALTIME --notifications $NOTIFICATIONS --webhooks $WEBHOOKS --messaging $MESSAGING --tenancy $TENANCY --billing $BILLING --fulltext $FULLTEXT --geo $GEO --timeseries $TIMESERIES --docstore $DOCSTORE --ai $AI --rag $RAG --grpc $GRPC --graphql $GRAPHQL --cache $CACHE --monitoring $MONITORING --worker $WORKER --aspire $ASPIRE --helm $HELM --iac $IAC --media $MEDIA --web $WEB --example $EXAMPLE --agents $AGENTS"
 if [[ "$WORKER" == true ]]; then JOBS=hangfire; fi
 # Retrieval needs models, so --rag true means Ollama when --ai is none.
 if [[ "$RAG" == true && "$AI" == none ]]; then AI=ollama; fi
@@ -148,7 +149,7 @@ else
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null
   help="$(dotnet new ek-api --help --debug:custom-hive "$HIVE")"
   OLD_OPTIONS=""
-  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "media $MEDIA" "example $EXAMPLE" "agents $AGENTS"; do
+  for pair in "architecture $ARCHITECTURE" "auth $AUTH" "db $DB" "email $EMAIL" "jobs $JOBS" "storage $STORAGE" "documents $DOCUMENTS" "realtime $REALTIME" "notifications $NOTIFICATIONS" "webhooks $WEBHOOKS" "messaging $MESSAGING" "tenancy $TENANCY" "billing $BILLING" "fulltext $FULLTEXT" "geo $GEO" "timeseries $TIMESERIES" "docstore $DOCSTORE" "ai $AI" "rag $RAG" "grpc $GRPC" "graphql $GRAPHQL" "cache $CACHE" "monitoring $MONITORING" "worker $WORKER" "aspire $ASPIRE" "helm $HELM" "iac $IAC" "media $MEDIA" "web $WEB" "example $EXAMPLE" "agents $AGENTS"; do
     # An option whose short name is its name shows as -db, not --db.
     if grep -qE -- "(^|[ ,])--?${pair%% *} " <<<"$help"; then OLD_OPTIONS="$OLD_OPTIONS --$pair"; else [[ "${pair#* }" =~ ^(none|false|compact|notes)$ ]] || fail "the old template has no --${pair%% *}"; fi
   done
@@ -236,6 +237,12 @@ fi
 if [[ "$MEDIA" == false ]]; then
   leftover 'Ffmpeg|MediaAsset|MediaDbContext|/v1/media|MEDIA_' "media code or settings left with --media false"
   [[ ! -e src/$NAME.Api/Features/Media && ! -e docs/media.md ]] || fail "media folders left with --media false"
+fi
+if [[ "$WEB" == false ]]; then
+  leftover 'UseWebApp|MapWebAppFallback|WebAppTests|npm |\bvite\b' "web app code or settings left with --web false"
+  [[ ! -e web && ! -e docs/web.md && ! -e src/$NAME.Api/Infrastructure/WebApp.cs ]] || fail "web app files left with --web false"
+else
+  [[ -e web/package.json && -e web/package-lock.json && -e docs/web.md && -e src/$NAME.Api/Infrastructure/WebApp.cs ]] || fail "--web must give web/ and docs/web.md"
 fi
 if [[ "$DOCUMENTS" == false ]]; then
   leftover 'MiniExcel|PdfPig|Liberation|Spreadsheets|PdfReports|export/csv' "document code or settings left with --documents false"
@@ -406,7 +413,14 @@ grep -q "\"architecture\": \"$ARCHITECTURE\"" template-origin.json && grep -q "\
   && grep -q "\"grpc\": $GRPC" template-origin.json && grep -q "\"graphql\": $GRAPHQL" template-origin.json \
   && grep -q "\"helm\": $HELM" template-origin.json && grep -q "\"iac\": \"$IAC\"" template-origin.json \
   && grep -q "\"media\": $MEDIA" template-origin.json \
+  && grep -q "\"web\": $WEB" template-origin.json \
   || fail "template-origin.json does not record the options"
+
+if [[ "$WEB" == true ]]; then
+  step "The web app installs, type-checks and builds into wwwroot"
+  (cd web && npm ci --no-audit --no-fund && npm run build) || fail "the web app does not build"
+  [[ -e src/$NAME.Api/wwwroot/index.html ]] || fail "the web app did not build into wwwroot"
+fi
 
 step "Restore"
 dotnet restore --nologo

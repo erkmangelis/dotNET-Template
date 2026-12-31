@@ -13,3 +13,8 @@ tests/
 .env
 compose.yaml
 Dockerfile
+#if (UseWeb)
+**/node_modules/
+# Built inside the image from web/, never copied from the machine that builds it.
+src/MyProject.Api/wwwroot/
+#endif

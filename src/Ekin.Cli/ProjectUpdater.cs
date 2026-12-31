@@ -4,8 +4,16 @@ namespace Ekin.Cli;
 
 public sealed record UpdateRequest(string ProjectDirectory, string? From, string? To, bool DryRun, bool AllowDirty);
 
+public sealed record RemoveExampleRequest(string ProjectDirectory, bool DryRun, bool AllowDirty);
+
 public sealed record UpdateResult(string FromVersion, string ToVersion, IReadOnlyList<FileChange> Changes)
 {
+    /// <summary>
+    /// For <c>ek remove-example</c>: the folder (relative to the project) whose migrations were kept
+    /// as they are, so a new migration must remove the example's tables; null when there is none.
+    /// </summary>
+    public string? KeptMigrationsProject { get; init; }
+
     public int Conflicts => Changes.Count(change => change.Kind == ChangeKind.Conflict);
 }
 
@@ -93,6 +101,99 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
             Directory.Delete(work, recursive: true);
         }
     }
+
+    /// <summary>
+    /// <c>ek remove-example</c>: generates the project at its own version twice, with its example
+    /// and with <c>--example none</c>, and three-way merges the difference in, as <c>ek update</c>
+    /// merges a new version. Files the team changed are kept and reported. The app's own migrations
+    /// stay as they are (a database may already have them): the caller adds a migration that drops
+    /// the example's tables instead of swapping in the blank set.
+    /// </summary>
+    public async Task<UpdateResult> RemoveExampleAsync(RemoveExampleRequest request, CancellationToken cancellationToken)
+    {
+        var root = Path.GetFullPath(request.ProjectDirectory);
+        var originPath = Path.Combine(root, OriginFile);
+        if (!File.Exists(originPath))
+        {
+            throw new SpecException($"{root} has no {OriginFile}, so it was not generated from this template (or the file was deleted).");
+        }
+
+        var origin = ProjectSpec.Read(originPath);
+        if (origin.Template is not null && !catalog.IsTemplate(origin.Template))
+        {
+            throw new SpecException($"{OriginFile} names template '{origin.Template}'; this tool works on {catalog.Template.Identity}.");
+        }
+
+        var option = catalog.FindOption(ExampleOption)
+            ?? throw new SpecException($"{catalog.Template.ShortName} has no sample to remove.");
+        var current = origin.Options.GetValueOrDefault(ExampleOption, option.Default);
+        if (current == NoExample)
+        {
+            throw new SpecException("The project already starts without the example (example is none in its template-origin.json).");
+        }
+
+        var name = origin.Name ?? InferName(root);
+        var package = await packages.FindAsync(origin.Version
+            ?? throw new SpecException($"{OriginFile} does not record a version."), cancellationToken);
+        var version = packages.VersionOf(package);
+        if (DotnetNew.ParametersOf(package, catalog.Template.ShortName) is { } takes && !takes.Contains(ExampleOption))
+        {
+            throw new SpecException($"The project is at {version}, before projects could start without the example (1.7.0). Run 'ek update' first, commit, then 'ek remove-example'.");
+        }
+
+        var options = origin.Options.ToDictionary();
+        options[ExampleOption] = NoExample;
+        var resolved = SpecResolver.Resolve(catalog, name, null, options);
+        if (!resolved.Succeeded)
+        {
+            throw new SpecException($"Without the example these options do not fit together, so it stays:\n  {string.Join("\n  ", resolved.Errors)}");
+        }
+
+        if (!request.AllowDirty)
+        {
+            RequireCleanGitTree(root);
+        }
+
+        var work = Directory.CreateTempSubdirectory("ek-remove-example-").FullName;
+        try
+        {
+            log.WriteLine($"Generating {name} at {version} with --{ExampleOption} {current} and with --{ExampleOption} {NoExample}");
+            var before = await GenerateAsync(package, name, Path.Combine(work, "before"),
+                origin.Options.SelectMany(pair => new[] { $"--{pair.Key}", pair.Value }), cancellationToken);
+            var after = await GenerateAsync(package, name, Path.Combine(work, "after"),
+                resolved.Spec!.Options.SelectMany(pair => new[] { $"--{pair.Key}", pair.Value }), cancellationToken);
+
+            byte[]? Project(string path)
+            {
+                var file = Path.Combine(root, path);
+                return File.Exists(file) ? File.ReadAllBytes(file) : null;
+            }
+
+            ThreeWayMerge.AlignGuids(before, after, Project);
+            var planned = ThreeWayMerge.Plan(before, after, Project, ThreeWayMerge.GitMergeFile($"{version} with {current}", $"{version} without"));
+
+            // The app context's migrations (not the feature modules' in folders below it) are swapped
+            // for a blank set by the template. Keep the project's: they may be applied somewhere already.
+            var migrations = $"src/{name}.Api/Data/Migrations/";
+            bool IsAppMigration(FileChange change) =>
+                change.Path.StartsWith(migrations, StringComparison.Ordinal) && !change.Path[migrations.Length..].Contains('/');
+            var keepsMigrations = planned.Any(IsAppMigration) && Directory.Exists(Path.Combine(root, migrations));
+            var changes = planned.Where(change => !IsAppMigration(change)).ToList();
+            if (!request.DryRun)
+            {
+                Apply(root, changes);
+            }
+
+            return new UpdateResult(version, version, changes) { KeptMigrationsProject = keepsMigrations ? $"src/{name}.Api" : null };
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    public const string ExampleOption = "example";
+    public const string NoExample = "none";
 
     /// <summary>
     /// The new version's arguments. This tool's catalog can be newer than the package it updates to

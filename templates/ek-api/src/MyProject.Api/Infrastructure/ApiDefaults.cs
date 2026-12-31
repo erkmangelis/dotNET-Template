@@ -162,6 +162,10 @@ internal static class ApiDefaults
         }
 
         app.UseSecurityHeaders();
+#if (UseWeb)
+        // Before authentication and rate limiting: the app's files are public and cheap to serve.
+        app.UseWebApp();
+#endif
         app.UseCors();
 #if (UseAuth)
         app.UseAuthentication();

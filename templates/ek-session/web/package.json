@@ -1,0 +1,16 @@
+{
+  "name": "ek-app-slug-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The web app the server serves. Built into the server's wwwroot; see docs/web.md.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "~7.1.2",
+    "vite": "^8.4.6"
+  }
+}

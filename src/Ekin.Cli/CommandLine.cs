@@ -9,7 +9,7 @@ public sealed class UsageException(string message) : Exception(message);
 public sealed class CommandLine
 {
     private static readonly string[] ValueOptions = ["template", "preset", "spec", "output", "save-spec", "package", "project", "from", "to", "source"];
-    private static readonly string[] FlagOptions = ["yes", "dry-run", "allow-dirty", "no-build", "github", "help"];
+    private static readonly string[] FlagOptions = ["yes", "dry-run", "allow-dirty", "no-build", "github", "help", "suggest", "print"];
 
     private readonly Dictionary<string, List<string>> _values = [];
     private readonly HashSet<string> _flags = [];
@@ -125,7 +125,7 @@ public sealed class CommandLine
         {
             "new" => Option("spec"),
             "check" => firstPositional,
-            "update" => Path.Combine(Option("project") ?? firstPositional ?? ".", ProjectUpdater.OriginFile),
+            "update" or "remove-example" => Path.Combine(Option("project") ?? firstPositional ?? ".", ProjectUpdater.OriginFile),
             _ => null,
         };
         if (file is not null && File.Exists(file) && ProjectSpec.Read(file).Template is { } template && catalogs.Find(template) is { } found)

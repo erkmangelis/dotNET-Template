@@ -41,19 +41,19 @@ internal static class RealtimeEndpoints
 
         // Tells proxies such as nginx not to buffer the stream.
         http.Response.Headers["X-Accel-Buffering"] = "no";
-        var stream = StreamAsync(connections, userId: null, TimeSpan.FromSeconds(options.Value.KeepAliveSeconds), time, http.RequestAborted);
+        var stream = StreamAsync(connections, RealtimeListener.Anonymous, TimeSpan.FromSeconds(options.Value.KeepAliveSeconds), time, http.RequestAborted);
         return TypedResults.ServerSentEvents(stream);
     }
 
     private static async IAsyncEnumerable<SseItem<RealtimeMessage>> StreamAsync(
         RealtimeConnections connections,
-        string? userId,
+        RealtimeListener listener,
         TimeSpan keepAlive,
         TimeProvider time,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         // Subscribed before the first event, so everything published after "connected" arrives.
-        using var subscription = connections.Subscribe(userId);
+        using var subscription = connections.Subscribe(listener);
         yield return Item(new RealtimeMessage(subscription.Id.ToString(), ConnectedEvent, time.GetUtcNow(), new { }));
 
         while (!cancellationToken.IsCancellationRequested)
@@ -111,7 +111,7 @@ internal static class RealtimeEndpoints
         }
 
         using var socket = await http.WebSockets.AcceptWebSocketAsync();
-        using var subscription = connections.Subscribe(userId: null);
+        using var subscription = connections.Subscribe(RealtimeListener.Anonymous);
         using var session = new WebSocketSession(socket, subscription, options.Value, time, logger);
         await session.RunAsync(http.RequestAborted);
         return TypedResults.Empty;

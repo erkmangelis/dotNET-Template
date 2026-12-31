@@ -56,7 +56,10 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      # Over TCP, not the socket: on first start the image runs its init scripts (extensions, seed SQL)
+      # on a server that listens on the socket only, then restarts it. A socket check passes during
+      # that window and the migrator, which connects over TCP, fails.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d app"]
       interval: 5s
       timeout: 5s
       retries: 10

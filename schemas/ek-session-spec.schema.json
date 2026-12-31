@@ -97,6 +97,11 @@
           ],
           "default": "dots"
         },
+        "web": {
+          "description": "Serve a web app from the server: a Vite and TypeScript starter in web/ (the test page, made into an app) that builds into wwwroot, served in every environment, index.html for every path that is not the server\u0027s, a Content-Security-Policy for the page and a Node stage in the Dockerfile.",
+          "type": "boolean",
+          "default": false
+        },
         "aspire": {
           "description": "Add a .NET Aspire AppHost that starts the server and the services it uses (PostgreSQL, Redis) for local development.",
           "type": "boolean",

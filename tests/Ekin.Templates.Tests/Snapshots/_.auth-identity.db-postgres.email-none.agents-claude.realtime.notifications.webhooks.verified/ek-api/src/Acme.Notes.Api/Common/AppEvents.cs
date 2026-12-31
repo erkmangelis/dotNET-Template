@@ -16,7 +16,11 @@ internal static class AppEventTypes
 /// <param name="Type">One of <see cref="AppEventTypes"/>.</param>
 /// <param name="UserId">The user it belongs to, or null when it is for everyone.</param>
 /// <param name="Data">The payload, serialized as JSON. Use a response record, never an entity.</param>
-internal sealed record AppEvent(string Type, string? UserId, object Data);
+internal sealed record AppEvent(string Type, string? UserId, object Data)
+{
+    /// <summary>Real-time only: everyone connected who holds this permission hears it, instead of <see cref="UserId"/> alone.</summary>
+    public string? Permission { get; init; }
+}
 
 /// <summary>One listener. Each feature that reacts to events registers one.</summary>
 internal interface IAppEventSink

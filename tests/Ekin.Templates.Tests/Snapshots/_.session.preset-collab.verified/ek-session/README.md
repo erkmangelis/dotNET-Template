@@ -24,8 +24,9 @@ dotnet run --project src/Acme.Live.Server
 Or start everything with .NET Aspire, which also opens a dashboard with logs, traces and metrics:
 `dotnet run --project src/Acme.Live.AppHost`.
 
-Open <http://localhost:5090> in two browser windows, join the same room and move your dot with the
-arrow keys or WASD. That page is only served in Development.
+open <http://localhost:5090> in two browser windows, join the same room and move your dot with the
+arrow keys or WASD.
+That page is only served in Development.
 `/presence`.
 Every `hello` needs an access token from your identity provider; in Development the test page gets
 one from `POST /dev/token`. Set `Auth:Authority` (or a shared key) before going live.

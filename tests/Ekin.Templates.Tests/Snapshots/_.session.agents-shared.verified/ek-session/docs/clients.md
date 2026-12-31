@@ -1,8 +1,8 @@
 ﻿# Clients
 
 Any client that speaks the protocol in [docs/protocol.md](protocol.md) can play: open the
-connection, send `hello`, keep the resume token, reconnect with it after a drop. The Development
-test page (`src/Acme.Live.Server/wwwroot/client.js`) does all of it in a browser. Below are the same
+connection, send `hello`, keep the resume token, reconnect with it after a drop.
+The Development test page (`src/Acme.Live.Server/wwwroot/client.js`) does all of it in a browser. Below are the same
 steps for Godot and Unity. They are starting points to copy into your game, not libraries.
 
 Every client should:

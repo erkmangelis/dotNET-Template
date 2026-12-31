@@ -44,9 +44,10 @@ error, not a silently ignored field.
 | `welcome` | `version`, `sessionId`, `token`, `resumed`, `resumeSeconds`, `rooms` | After `hello`. |
 | `joined` | `room`, `members`, `state`? | You joined a room. `state` is the game's full snapshot. |
 | `left` | `room` | You left a room. |
-| `member-joined` | `room`, `member` | Someone else joined. |
-| `member-left` | `room`, `memberId` | Someone else left, or their session ended. |
+| `member-joined` | `room`, `member` | Someone else joined. Not sent with `Rooms:AnnounceMembers` off. |
+| `member-left` | `room`, `memberId` | Someone else left, or their session ended. Not sent with `Rooms:AnnounceMembers` off. |
 | `state` | `room`, `tick`, `data` | The room's game state, sent on ticks when something changed. |
+| `direct` | `room`, `data` | For you alone, from the room's game (`TakeDirectMessages`): your own score, a private hint. |
 | `chat` | `room`, `from`, `text` | Chat in a room, yours included. |
 | `pong` | | Answer to `ping`. |
 | `error` | `code`, `message`, `replyTo`? | A message was refused. See [Errors](#errors). |

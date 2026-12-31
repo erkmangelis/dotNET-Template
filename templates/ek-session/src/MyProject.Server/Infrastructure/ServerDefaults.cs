@@ -102,12 +102,17 @@ internal static class ServerDefaults
     {
         app.UseForwardedHeaders();
         app.UseSecurityHeaders();
+#if (UseWeb)
+        // The web app built from web/ into wwwroot, in every environment (docs/web.md).
+        app.UseWebApp();
+#else
         if (app.Environment.IsDevelopment())
         {
             // The test page in wwwroot: open http://localhost:5090 and play against the server.
             app.UseDefaultFiles();
             app.UseStaticFiles();
         }
+#endif
 
         app.UseWebSockets();
         return app;

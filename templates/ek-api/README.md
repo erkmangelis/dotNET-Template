@@ -63,6 +63,9 @@ uploaded files; install FFmpeg to run conversions and the tests locally.
 <!--#if (UseDocuments) -->
 [docs/documents.md](docs/documents.md) covers CSV and Excel import and export and PDF reports.
 <!--#endif -->
+<!--#if (UseWeb) -->
+[docs/web.md](docs/web.md) covers the web app in `web/` that the API serves.
+<!--#endif -->
 <!--#if (UseRealtime) -->
 [docs/realtime.md](docs/realtime.md) covers SignalR, server-sent events and WebSockets.
 <!--#endif -->

@@ -15,8 +15,38 @@ Every event has the same shape:
 { "id": "…", "type": "note.created", "occurredAt": "2026-10-31T09:00:00Z", "data": { … } }
 ```
 
-A user hears only about their own records. Events with no user (system-wide events) go to everyone
-connected.
+## Who hears an event
+
+Each event goes to one audience (`RealtimeAudience`), worked out from the `AppEvent`:
+
+| `AppEvent` | Audience | Who hears it |
+| --- | --- | --- |
+| `UserId` set | `RealtimeAudience.User(id)` | That user's connections only |
+| `OrganizationId` set | `RealtimeAudience.Organization(id)` | Members connected to that organization |
+| `OrganizationId` and `Permission` set | `RealtimeAudience.Organization(id, permission)` | Those of them whose role in it gives the permission |
+| `Permission` set | `RealtimeAudience.WithPermission(p)` | Users who hold that permission (from `Permissions`) |
+| none of them | `RealtimeAudience.Everyone` | Every connection |
+
+For a change everyone in an organization should see (a ticket moved on a shared board), publish it
+to the organization rather than once per member:
+
+```csharp
+await events.PublishAsync(new AppEvent(AppEventTypes.OrderCreated, null, OrderResponse.From(order))
+{
+    OrganizationId = tenant.OrganizationId,
+}, cancellationToken);
+```
+
+A client names the organization it listens to with `?organization=<id>` on any of the three routes
+(browsers cannot set the `X-Organization-Id` header on a WebSocket or an `EventSource`); without it,
+it listens to the caller's personal organization. Naming one the caller is not a member of answers
+403, a malformed id 400, before the connection opens.
+
+Membership and permissions are read once, when the client connects. Someone removed from an
+organization or a role keeps hearing its events until they reconnect, so keep events to what a
+listener may see anyway (ids and summaries) and let clients load the details through the API, which
+checks access on every request. SignalR clients join one group per audience they belong to
+(`RealtimeGroups`), so a group send reaches them on every instance once there is a backplane.
 
 ## Publishing an event
 
@@ -27,7 +57,8 @@ await events.PublishAsync(new AppEvent(AppEventTypes.NoteCreated, userId, NoteRe
 ```
 
 Add the type to `AppEventTypes` first. `AppEvents` hands the event to every `IAppEventSink`; the
-real-time publisher is one of them. To send to one user directly, inject `IRealtimePublisher`.
+real-time publisher is one of them. To send to one audience directly, inject `IRealtimePublisher`
+and call `PublishAsync(audience, type, data)`.
 A failing sink is logged and never fails the request.
 
 Events are best effort: a client that is offline misses them. Clients should load the current state
@@ -43,6 +74,10 @@ const connection = new signalR.HubConnectionBuilder()
 connection.on("event", message => console.log(message.type, message.data));
 await connection.start();
 ```
+
+The server joins the connection to its groups just after the handshake, so `start()` can return a
+moment before group events reach it. Load the current state after `start()` (as you should anyway),
+or call `Ping` first when a test must not miss the very next event.
 
 ## Server-sent events
 

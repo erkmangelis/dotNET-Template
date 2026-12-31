@@ -11,7 +11,7 @@ shared whiteboards, live quizzes and anything else where several people see the 
 dotnet run --project src/Acme.Live.Server
 ```
 
-Open <http://localhost:5090> in two browser windows, join the same room and chat. Rooms run
+open <http://localhost:5090> in two browser windows, join the same room and chat. Rooms run
 `Rooms/BlankGame.cs`, which takes no input yet: replace it with your own ([docs/rooms.md](docs/rooms.md)).
 That page is only served in Development.
 `/presence`.

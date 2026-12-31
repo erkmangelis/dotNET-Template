@@ -16,6 +16,7 @@ namespace MyProject.Server.Protocol;
 [JsonDerivedType(typeof(MemberLeft), "member-left")]
 [JsonDerivedType(typeof(RoomState), "state")]
 [JsonDerivedType(typeof(ChatMessage), "chat")]
+[JsonDerivedType(typeof(Direct), "direct")]
 #if (UsePostgres)
 [JsonDerivedType(typeof(ChatHistory), "history")]
 #endif
@@ -49,6 +50,9 @@ internal sealed record MemberLeft(string Room, string MemberId) : ServerMessage;
 internal sealed record RoomState(string Room, long Tick, JsonElement Data) : ServerMessage;
 
 internal sealed record ChatMessage(string Room, MemberInfo From, string Text) : ServerMessage;
+
+/// <summary>From the room's game to this member only (see <c>IRoomGame.TakeDirectMessages</c>). Reliable, so it is replayed on resume.</summary>
+internal sealed record Direct(string Room, JsonElement Data) : ServerMessage;
 #if (UsePostgres)
 
 /// <summary>The room's latest chat lines, oldest first, sent after <see cref="Joined"/> when there are any.</summary>

@@ -436,6 +436,13 @@ public sealed partial class TemplateSnapshotTests
             auth, db, "none", "claude", platform ? "hangfire" : "none", worker: platform, storage: platform ? "s3" : "none",
             realtime: platform, webhooks: platform, tenancy: tenancy, billing: billing, example: "none");
 
+    /// <summary><c>--web</c>: the web app, with accounts, organizations and real-time audiences around it.</summary>
+    [Fact]
+    public Task The_web_app_matches_its_snapshot() =>
+        VerifyAsync(
+            Scenario("identity", "postgres", "none", "claude") + ".tenancy-shared.realtime.web",
+            "identity", "postgres", "none", "claude", realtime: true, tenancy: "shared", web: true);
+
     /// <summary>The snapshot folder's name. <c>--jobs none</c> leaves the name as it was before the option existed.</summary>
     private static string Scenario(string auth, string db, string email, string agents, string jobs = "none") =>
         jobs == "none" ? $"auth-{auth}.db-{db}.email-{email}.agents-{agents}" : $"auth-{auth}.db-{db}.email-{email}.agents-{agents}.jobs-{jobs}";
@@ -487,6 +494,7 @@ public sealed partial class TemplateSnapshotTests
         bool helm = false,
         string iac = "none",
         bool media = false,
+        bool web = false,
         string example = "notes")
     {
         string[] templateArgs =
@@ -500,7 +508,7 @@ public sealed partial class TemplateSnapshotTests
             "--grpc", grpc ? "true" : "false", "--graphql", graphql ? "true" : "false",
             "--cache", cache, "--monitoring", monitoring ? "true" : "false",
             "--worker", worker ? "true" : "false", "--aspire", aspire ? "true" : "false",
-            "--helm", helm ? "true" : "false", "--iac", iac, "--media", media ? "true" : "false", "--example", example, "--agents", agents,
+            "--helm", helm ? "true" : "false", "--iac", iac, "--media", media ? "true" : "false", "--web", web ? "true" : "false", "--example", example, "--agents", agents,
         ];
         var options = new TemplateVerifierOptions(templateName: "ek-api")
         {
@@ -515,7 +523,7 @@ public sealed partial class TemplateSnapshotTests
             VerifyCommandOutput = false,
             // Package versions change with every Dependabot update; the acceptance test covers them.
             // The PDF fonts are binary and never change with the options.
-            VerificationExcludePatterns = ["**/Directory.Packages.props", "**/.config/dotnet-tools.json", "**/*.ttf"],
+            VerificationExcludePatterns = ["**/Directory.Packages.props", "**/.config/dotnet-tools.json", "**/*.ttf", "**/package-lock.json"],
         }.WithCustomScrubbers(ScrubbersDefinition.Empty.AddScrubber(ScrubGuids));
 
         await new VerificationEngine(NullLogger.Instance).Execute(Options.Create(options));
