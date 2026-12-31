@@ -386,7 +386,9 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
     /// <summary>The app's entity types that live in the main database only, by name.</summary>
     private static readonly HashSet<string> _mainOnly = new(StringComparer.Ordinal)
     {
-        "Organization", "OrganizationSettings", "Membership", "Invitation", "ImpersonationSession", "AccountDeletion", "UserSession",
+        "Organization", "OrganizationSettings", "Membership", "Invitation", "AccountDeletion",
+        "ImpersonationSession",
+        "UserSession",
     };
 
     // Per model (one per context type): the quoted table names to look for in a command.

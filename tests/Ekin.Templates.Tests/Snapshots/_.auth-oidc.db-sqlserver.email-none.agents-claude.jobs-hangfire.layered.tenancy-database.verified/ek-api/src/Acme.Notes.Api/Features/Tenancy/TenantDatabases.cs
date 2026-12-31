@@ -386,7 +386,7 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
     /// <summary>The app's entity types that live in the main database only, by name.</summary>
     private static readonly HashSet<string> _mainOnly = new(StringComparer.Ordinal)
     {
-        "Organization", "OrganizationSettings", "Membership", "Invitation", "ImpersonationSession", "AccountDeletion", "UserSession",
+        "Organization", "OrganizationSettings", "Membership", "Invitation", "AccountDeletion",
     };
 
     // Per model (one per context type): the quoted table names to look for in a command.
@@ -458,24 +458,9 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
 
     private static string[] Tables(IModel model) =>
         [.. model.GetEntityTypes()
-            .Where(type => _mainOnly.Contains(type.ClrType.Name) && type.ClrType.Assembly == typeof(AppDbContext).Assembly
-                || IsIdentity(type.ClrType))
+            .Where(type => _mainOnly.Contains(type.ClrType.Name) && type.ClrType.Assembly == typeof(AppDbContext).Assembly)
             .Select(type => type.GetTableName())
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .Select(name => $"[{name}]")];
-
-    /// <summary>ASP.NET Core Identity's users, roles, claims, logins and tokens.</summary>
-    private static bool IsIdentity(Type type)
-    {
-        for (var current = type; current is not null; current = current.BaseType)
-        {
-            if (current.Namespace?.StartsWith("Microsoft.AspNetCore.Identity", StringComparison.Ordinal) == true)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 }

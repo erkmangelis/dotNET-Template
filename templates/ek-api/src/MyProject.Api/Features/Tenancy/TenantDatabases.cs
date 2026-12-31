@@ -420,7 +420,13 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
     /// <summary>The app's entity types that live in the main database only, by name.</summary>
     private static readonly HashSet<string> _mainOnly = new(StringComparer.Ordinal)
     {
-        "Organization", "OrganizationSettings", "Membership", "Invitation", "ImpersonationSession", "AccountDeletion", "UserSession",
+        "Organization", "OrganizationSettings", "Membership", "Invitation", "AccountDeletion",
+#if (UseImpersonation)
+        "ImpersonationSession",
+#endif
+#if (UseIdentity)
+        "UserSession",
+#endif
     };
 
     // Per model (one per context type): the quoted table names to look for in a command.
@@ -492,8 +498,12 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
 
     private static string[] Tables(IModel model) =>
         [.. model.GetEntityTypes()
+#if (UseIdentity)
             .Where(type => _mainOnly.Contains(type.ClrType.Name) && type.ClrType.Assembly == typeof(AppDbContext).Assembly
                 || IsIdentity(type.ClrType))
+#else
+            .Where(type => _mainOnly.Contains(type.ClrType.Name) && type.ClrType.Assembly == typeof(AppDbContext).Assembly)
+#endif
             .Select(type => type.GetTableName())
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
@@ -502,6 +512,7 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
 #else
             .Select(name => $"\"{name}\"")];
 #endif
+#if (UseIdentity)
 
     /// <summary>ASP.NET Core Identity's users, roles, claims, logins and tokens.</summary>
     private static bool IsIdentity(Type type)
@@ -516,4 +527,5 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
 
         return false;
     }
+#endif
 }
