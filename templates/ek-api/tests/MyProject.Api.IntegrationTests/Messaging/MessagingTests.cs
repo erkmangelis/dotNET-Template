@@ -1,4 +1,14 @@
+#if (UseWorker)
+extern alias worker;
+
+#endif
 using System.Net.Http.Json;
+#if (UseAppEvents || UseWorker)
+using Microsoft.Extensions.DependencyInjection;
+#endif
+#if (UseWorker)
+using Wolverine.EntityFrameworkCore;
+#endif
 
 namespace MyProject.Api.IntegrationTests.Messaging;
 
@@ -72,6 +82,59 @@ public sealed class MessagingTests(ApiFactory api) : IAsyncLifetime
         await Eventually.HoldsAsync(() => Task.FromResult(IsDue(note.Id)), due => due);
     }
 
+#if (UseAppEvents)
+    [Fact]
+    public async Task App_events_reach_the_listeners_through_the_outbox_with_their_data()
+    {
+        var note = await CreateAsync();
+
+        // Saved with the note, handed out after the commit by the local handler, with the data's own type.
+        var seen = await Eventually.HoldsAsync(() => Task.FromResult(api.Services.GetRequiredService<RecordingSink>().Events), events => events.Any(item => item.Data is NoteResponse response && response.Id == note.Id));
+        Assert.Contains(seen, item => item.Type == AppEventTypes.NoteCreated && item.Data is NoteResponse response && response.Title == note.Title);
+    }
+
+    [Fact]
+    public async Task An_app_event_is_saved_only_with_its_change()
+    {
+        // The same title twice: the second create rolls back, and its event with it.
+        var title = $"Messaging {Guid.NewGuid():N}";
+        (await _client.PostAsJsonAsync("/v1/notes", new { title }, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        var refused = await _client.PostAsJsonAsync("/v1/notes", new { title }, TestContext.Current.CancellationToken);
+        Assert.False(refused.IsSuccessStatusCode);
+
+        await Eventually.HoldsAsync(() => Task.FromResult(Count(title)), count => count == 1);
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        Assert.Equal(1, Count(title));
+    }
+
+    private int Count(string title) =>
+        api.Services.GetRequiredService<RecordingSink>().Events.Count(item => item.Type == AppEventTypes.NoteCreated && item.Data is NoteResponse response && response.Title == title);
+
+#endif
+#if (UseWorker)
+    [Fact]
+    public async Task The_worker_sends_messages_through_the_outbox()
+    {
+        await using var workerApp = new WorkerTests.WorkerFactory(api, $"worker_{Guid.NewGuid():N}");
+        await using var scope = workerApp.Services.CreateAsyncScope();
+        var outbox = scope.ServiceProvider.GetRequiredService<IDbContextOutbox<AppDbContext>>();
+        var id = Guid.NewGuid();
+
+        await using (var transaction = await outbox.DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken))
+        {
+#if (UseAuth)
+            await outbox.PublishAsync(new NoteCreated(id, Guid.NewGuid().ToString(), "From the worker", DateTimeOffset.UtcNow));
+#else
+            await outbox.PublishAsync(new NoteCreated(id, "From the worker", DateTimeOffset.UtcNow));
+#endif
+            await outbox.SaveChangesAndFlushMessagesAsync(TestContext.Current.CancellationToken);
+        }
+
+        // The worker only sends; the API received it and its saga ran as for its own notes.
+        await Eventually.HoldsAsync(() => Task.FromResult(IsDue(id)), due => due);
+    }
+
+#endif
     private bool IsDue(Guid noteId) =>
         api.Logs.GetSnapshot().Any(record => record.Message == $"Note {noteId} is due a follow-up");
 

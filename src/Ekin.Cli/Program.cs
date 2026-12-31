@@ -158,8 +158,18 @@ internal static class Commands
             arguments.Value("from"),
             arguments.Value("to"),
             arguments.Flag("dry-run"),
-            arguments.Flag("allow-dirty"));
+            arguments.Flag("allow-dirty"))
+        {
+            Set = arguments.SetOptions(catalog),
+        };
         var result = await new ProjectUpdater(catalog, packages, Console.Out).UpdateAsync(request, cancellationToken);
+        if (result.OptionChanges.Count > 0)
+        {
+            Console.WriteLine($"{(request.DryRun ? "Would change" : "Changed")} {string.Join(", ", result.OptionChanges.Select(change => $"{change.Option} from {change.From} to {change.To}"))}:");
+            return await FinishAsync(result, request.ProjectDirectory, request.DryRun, arguments,
+                $"template with {string.Join(", ", result.OptionChanges.Select(change => $"{change.Option} {change.To}"))}", cancellationToken);
+        }
+
         if (result.Changes.Count == 0)
         {
             Console.WriteLine(result.FromVersion == result.ToVersion
@@ -181,36 +191,7 @@ internal static class Commands
             arguments.Flag("allow-dirty"));
         var result = await new ProjectUpdater(catalog, packages, Console.Out).RemoveExampleAsync(request, cancellationToken);
         Console.WriteLine($"{(request.DryRun ? "Would remove" : "Removed")} the example:");
-        var exitCode = await FinishAsync(result, request.ProjectDirectory, request.DryRun, arguments, "template without", cancellationToken);
-        if (result.KeptMigrationsProject is not { } project)
-        {
-            return exitCode;
-        }
-
-        var command = $"dotnet ef migrations add RemoveExample --project {project} --context AppDbContext --output-dir Data/Migrations";
-        if (exitCode != 0 || request.DryRun || arguments.Flag("no-build"))
-        {
-            Console.WriteLine("Your migrations were kept as they are. Once the project builds, add one that drops the example's tables:");
-            Console.WriteLine($"  dotnet tool restore && {command}");
-            return exitCode;
-        }
-
-        Console.WriteLine("Adding a migration that drops the example's tables (your existing migrations stay as they are)...");
-        var migration = await ProjectBuild.AddMigrationAsync(Path.GetFullPath(request.ProjectDirectory), project, "RemoveExample", cancellationToken);
-        if (!migration.Succeeded)
-        {
-            Console.WriteLine("Adding the migration failed. Run it yourself to see why:");
-            Console.WriteLine($"  dotnet tool restore && {command}");
-            foreach (var error in migration.Errors.Take(ProjectBuild.ShownErrors))
-            {
-                Console.WriteLine($"  {error}");
-            }
-
-            return 1;
-        }
-
-        Console.WriteLine($"Added {project}/Data/Migrations/*_RemoveExample.cs. Read it before you apply it: it drops the example's tables and their data.");
-        return 0;
+        return await FinishAsync(result, request.ProjectDirectory, request.DryRun, arguments, "template without", cancellationToken);
     }
 
     /// <summary>Lists what a merge changed, then builds the project unless told not to. Shared by update and remove-example.</summary>
@@ -237,33 +218,48 @@ internal static class Commands
                 Console.WriteLine("The build is skipped until the markers are resolved: a file with markers never compiles.");
             }
 
+            MigrationsByHand(result);
+            Guides(result, Path.GetFullPath(projectDirectory));
             return 1;
         }
 
-        var checks = result.Changes.Count(change => change.Kind == ChangeKind.MergedCheck);
+        var checks = result.Changes.Count(change => change.Notes.Count > 0);
         if (checks > 0)
         {
-            Console.WriteLine($"{checks} merged file(s) need a look: the notes under each say what.");
+            Console.WriteLine($"{checks} file(s) need a look: the notes under each say what.");
+        }
+
+        if (result.NewSettings.Count > 0)
+        {
+            Console.WriteLine($"New settings in .env.example, to give a value wherever the app runs: {string.Join(", ", result.NewSettings)}.");
         }
 
         if (dryRun)
         {
             Console.WriteLine("Nothing was written.");
+            MigrationsByHand(result);
             return 0;
         }
 
         if (arguments.Flag("no-build"))
         {
             Console.WriteLine("Review the changes with 'git diff', then build, test and commit.");
+            MigrationsByHand(result);
+            Guides(result, Path.GetFullPath(projectDirectory));
             return 0;
         }
 
         Console.WriteLine("Building the project (dotnet build; --no-build skips this)...");
-        var build = await ProjectBuild.RunAsync(Path.GetFullPath(projectDirectory), cancellationToken);
+        var root = Path.GetFullPath(projectDirectory);
+        var build = await ProjectBuild.RunAsync(root, cancellationToken);
         if (build.Succeeded)
         {
-            Console.WriteLine("The build passed. Review the changes with 'git diff', then test and commit.");
-            return 0;
+            var migrated = await AddMigrationsAsync(result, root, cancellationToken);
+            Console.WriteLine(migrated
+                ? "The build passed. Review the changes with 'git diff', then test and commit."
+                : "The build passed, but a migration could not be added: see above. Then review, test and commit.");
+            Guides(result, root);
+            return migrated ? 0 : 1;
         }
 
         Console.WriteLine("The build failed after the merge. Fix these, then build, test and commit:");
@@ -284,6 +280,75 @@ internal static class Commands
         // Most failures are the project's own code meeting a template change, but not all of them.
         Console.WriteLine(Feedback.Hint);
         return 1;
+    }
+
+    /// <summary>
+    /// Adds the migrations the merge left to the project: one per kept migrations folder whose
+    /// context's model changed. A context whose model is the same gets none.
+    /// </summary>
+    private static async Task<bool> AddMigrationsAsync(UpdateResult result, string root, CancellationToken cancellationToken)
+    {
+        var succeeded = true;
+        foreach (var kept in result.KeptMigrations)
+        {
+            var pending = await ProjectBuild.HasPendingModelChangesAsync(root, kept, cancellationToken);
+            if (pending == false)
+            {
+                continue;
+            }
+
+            Console.WriteLine($"Adding migration {kept.Name} for {kept.Context} (your existing migrations stay as they are)...");
+            var migration = await ProjectBuild.AddMigrationAsync(root, kept, cancellationToken);
+            if (!migration.Succeeded)
+            {
+                succeeded = false;
+                Console.WriteLine("Adding the migration failed. Run it yourself to see why:");
+                Console.WriteLine($"  dotnet tool restore && {kept.Command}");
+                foreach (var error in migration.Errors.Take(ProjectBuild.ShownErrors))
+                {
+                    Console.WriteLine($"  {error}");
+                }
+
+                continue;
+            }
+
+            Console.WriteLine($"Added {kept.Project}/{kept.OutputDirectory}/*_{kept.Name}.cs. Read it before you apply it: it changes tables that may hold data.");
+        }
+
+        return succeeded;
+    }
+
+    private static void MigrationsByHand(UpdateResult result)
+    {
+        if (result.KeptMigrations.Count == 0)
+        {
+            return;
+        }
+
+        Console.WriteLine("Your migrations were kept as they are. Once the project builds, add the migrations that take the new model:");
+        foreach (var kept in result.KeptMigrations)
+        {
+            Console.WriteLine($"  dotnet tool restore && {kept.Command}");
+        }
+    }
+
+    /// <summary>After --set: the guide of each option turned on, where the project has it.</summary>
+    private static void Guides(UpdateResult result, string root)
+    {
+        var guides = result.OptionChanges
+            .Select(change => (change.Option, Guide: OptionChanges.Guide(change.Option)))
+            .Where(item => item.Guide is not null && File.Exists(Path.Combine(root, item.Guide)))
+            .ToList();
+        if (guides.Count == 0)
+        {
+            return;
+        }
+
+        Console.WriteLine("What to read and set up next:");
+        foreach (var (option, guide) in guides)
+        {
+            Console.WriteLine($"  {option}: {guide}");
+        }
     }
 
     public static int Check(Catalog catalog, CommandLine arguments)
@@ -438,13 +503,19 @@ internal static class Commands
                 combination against the rules, and runs dotnet new. --dry-run prints the spec
                 and the equivalent dotnet new command instead. The template is ek-api unless
                 --template (or a spec) names another; asked when nothing else is given.
+                The name becomes the root namespace (Shop.Api, Shop.Api.Features...): name the
+                product, not a thing inside it, or a folder or type of that name clashes with it.
             ek update [<project dir>] [--to <version|nupkg>] [--from <version|nupkg>] [--source <dir>]
-                      [--dry-run] [--allow-dirty] [--no-build]
+                      [--set <option>=<value>]... [--dry-run] [--allow-dirty] [--no-build]
                 Three-way merges the template's changes since the project's version (from its
                 template-origin.json) into the project. Conflicts get markers; nothing you changed
                 is overwritten. Needs a clean git working tree. The project's template comes
                 from its template-origin.json. Without conflicts it then runs dotnet build and
                 lists the compiler errors, if any (--no-build skips that).
+                --set turns an option on in the project as it is (ek update --set web=true):
+                the same merge, between the project made without and with it. Your migrations
+                stay; a new Enable<Option> migration takes the new tables. Turning an option off
+                or switching the database, sign-in or tenancy is explained, not merged.
             ek remove-example [<project dir>] [--source <dir>] [--dry-run] [--allow-dirty] [--no-build]
                 Takes the sample out of a project that started with it (notes in ek-api, dots in
                 ek-session), as if it had been made with --example none at the same version. Files

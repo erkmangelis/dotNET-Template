@@ -29,6 +29,10 @@ at run time. CI builds it and runs `npm audit` on what ships.
   `Infrastructure/WebApp.cs`).
 - The server's own paths never get the page: `/ws`, `/health`, `/presence`, `/dev` and `/metrics`
   answer 404 when nothing matches. Add a prefix to `WebApp` when you map routes of your own.
+- A file that is not there answers 404, not the page: anything under `/assets/`, or a path whose
+  last segment has an extension (`/logo.png`). A tab left open during a deploy asks for the old
+  build's hashed files; a 404 lets it fail plainly instead of running HTML as a script. Keep dots out
+  of the app's own routes (`/people/42`, not `/people/ann.lee`), or they answer 404 too.
 - Without a built page (`wwwroot` empty), other paths answer 404.
 
 ## Content-Security-Policy

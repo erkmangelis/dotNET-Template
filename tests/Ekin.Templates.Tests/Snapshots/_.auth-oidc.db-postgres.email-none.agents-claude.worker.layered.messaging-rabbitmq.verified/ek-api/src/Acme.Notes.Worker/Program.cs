@@ -7,6 +7,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddObservability();
 builder.AddDatabase();
 builder.AddJobs();
+// Jobs send messages through the same outbox as the API, so a job's integration events and app events
+// are saved with its change. The worker only sends: the API listens and runs the handlers.
+builder.AddMessaging(listen: false);
 // Lets a running job finish before the container is stopped (compose waits 35 seconds).
 builder.Services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(30));
 

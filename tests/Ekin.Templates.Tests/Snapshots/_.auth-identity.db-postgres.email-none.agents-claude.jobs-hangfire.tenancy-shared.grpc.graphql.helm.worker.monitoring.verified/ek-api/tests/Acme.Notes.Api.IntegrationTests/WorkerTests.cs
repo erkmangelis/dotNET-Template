@@ -39,7 +39,8 @@ public sealed class WorkerTests(ApiFactory api)
             notes => notes.Count == 1);
     }
 
-    private sealed class WorkerFactory(ApiFactory api, string queue) : WebApplicationFactory<worker::Program>
+    /// <summary>The worker, against the test API's database (and broker), on a job queue of its own.</summary>
+    internal sealed class WorkerFactory(ApiFactory api, string queue) : WebApplicationFactory<worker::Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

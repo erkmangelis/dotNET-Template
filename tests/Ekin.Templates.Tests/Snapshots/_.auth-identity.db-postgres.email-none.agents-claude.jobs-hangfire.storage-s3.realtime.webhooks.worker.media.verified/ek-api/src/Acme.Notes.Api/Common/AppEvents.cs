@@ -39,9 +39,11 @@ internal interface IAppEventSink
 /// </summary>
 internal sealed partial class AppEvents(IEnumerable<IAppEventSink> sinks, TimeProvider time, ILogger<AppEvents> logger)
 {
-    public async Task PublishAsync(AppEvent appEvent, CancellationToken cancellationToken)
+    public Task PublishAsync(AppEvent appEvent, CancellationToken cancellationToken) =>
+        HandOutAsync(appEvent, time.GetUtcNow(), cancellationToken);
+
+    private async Task HandOutAsync(AppEvent appEvent, DateTimeOffset occurredAt, CancellationToken cancellationToken)
     {
-        var occurredAt = time.GetUtcNow();
         foreach (var sink in sinks)
         {
             try

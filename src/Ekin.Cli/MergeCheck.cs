@@ -27,7 +27,8 @@ public static partial class MergeCheck
             notes.Add($"'{name}' is declared by your project and by the template: the file now declares it twice.");
         }
 
-        var lines = Duplicated(Significant(o), Significant(b), Significant(t), Significant(m));
+        var setting = IsSettingsFile(path);
+        var lines = Duplicated(Significant(o, setting), Significant(b, setting), Significant(t, setting), Significant(m, setting));
         foreach (var line in lines.Take(MaximumNotes))
         {
             notes.Add($"both sides added \"{Shorten(line)}\": the file now has it twice.");
@@ -60,11 +61,57 @@ public static partial class MergeCheck
             .Select(pair => pair.Key)
             .Order(StringComparer.Ordinal)];
 
-    private static string[] Lines(byte[] content) =>
+    internal static string[] Lines(byte[] content) =>
         Encoding.UTF8.GetString(content).Split('\n').Select(line => line.Trim()).ToArray();
 
-    private static Dictionary<string, int> Significant(string[] lines) =>
-        lines.Where(IsSignificant).CountBy(line => line).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+    /// <summary>
+    /// Notes for a file the template adds: a type it declares that the project already declares in
+    /// a file of its own (not one the template made) means the project solved this before the
+    /// template did, and keeping both builds two of the same thing, or fails to build.
+    /// </summary>
+    public static IReadOnlyList<string> AddedNotes(string path, byte[] content, IReadOnlyDictionary<string, string> projectTypes, IReadOnlySet<string> templateTypes)
+    {
+        if (!path.EndsWith(".cs", StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        return [.. DeclaredTypes(content)
+            .Where(type => !templateTypes.Contains(type) && projectTypes.TryGetValue(type, out var other) && other != path)
+            .Distinct(StringComparer.Ordinal)
+            .Take(MaximumNotes)
+            .Select(type => $"'{type}' is also declared in {projectTypes[type]}, a file of your project: keep one of the two.")];
+    }
+
+    /// <summary>The names of the non-partial C# types a file declares; partial types are declared in several files on purpose.</summary>
+    public static IEnumerable<string> DeclaredTypes(byte[] content) =>
+        Lines(content).Where(line => !IsComment(line) && !line.Contains("partial ", StringComparison.Ordinal))
+            .SelectMany(line => DeclarationPattern().Matches(line).Select(match => match.Groups["name"].Value));
+
+    /// <summary>
+    /// In a settings file (an ignore list, YAML, an env file) every entry means something, however
+    /// short: <c>node_modules/</c> twice in .gitignore, or a CI step twice, is what a repeated setup
+    /// looks like there.
+    /// </summary>
+    private static Dictionary<string, int> Significant(string[] lines, bool setting) =>
+        lines.Where(line => setting ? IsSettingLine(line) : IsSignificant(line)).CountBy(line => line).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+
+    private static bool IsSettingLine(string line) =>
+        line.Length >= 4 && !line.StartsWith('#') && line.Any(char.IsLetterOrDigit)
+        // YAML structure that repeats by design: list items of one word, block openers, versions.
+        && line is not ("- uses: actions/checkout" or "with:" or "steps:" or "run: |" or "run: >")
+        && !line.StartsWith("uses: ", StringComparison.Ordinal) && !line.StartsWith("- uses: ", StringComparison.Ordinal)
+        && !line.EndsWith(':') && !line.StartsWith("with:", StringComparison.Ordinal)
+        && !CommonYaml.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal));
+
+    private static readonly string[] CommonYaml = ["global-json-file:", "dotnet-version:", "runs-on:", "timeout-minutes:", "needs:", "if:", "shell:", "path:", "name: package"];
+
+    private static bool IsSettingsFile(string path)
+    {
+        var name = Path.GetFileName(path);
+        return name is ".gitignore" or ".dockerignore" or ".gitattributes" or ".env.example" or ".trivyignore"
+            || path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>C# type names; two declarations of one name rarely share a line (the members differ).</summary>
     private static Dictionary<string, int> Declarations(string[] lines) =>

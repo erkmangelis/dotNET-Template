@@ -14,7 +14,12 @@ internal static class MessagingSetup
     /// inbox in the database that drops duplicates, and scheduled messages and saga state are kept
     /// there too, so all of it survives restarts of the app and of the broker.
     /// </summary>
-    public static WebApplicationBuilder AddMessaging(this WebApplicationBuilder builder)
+    /// <param name="builder">The host's builder.</param>
+    /// <param name="listen">
+    /// False in the worker: it sends through the same outbox (so a job's events are as safe as a
+    /// request's) but listens to nothing and runs no handlers; the API handles what it sends.
+    /// </param>
+    public static WebApplicationBuilder AddMessaging(this WebApplicationBuilder builder, bool listen = true)
     {
         builder.Services.AddOptions<MessagingOptions>()
             .BindConfiguration(MessagingOptions.SectionName)
@@ -26,6 +31,14 @@ internal static class MessagingSetup
         {
             // Handlers and sagas are found in this assembly, also when tests host the app.
             options.ApplicationAssembly = typeof(MessagingSetup).Assembly;
+            if (!listen)
+            {
+                // A sender only: no handler or saga runs here, so none is looked for. Serverless runs
+                // no durability agents, so this process never takes over the API's waiting messages
+                // (it has no handlers for them); what it could not send at once, the API sends later.
+                options.Discovery.DisableConventionalDiscovery();
+                options.Durability.Mode = DurabilityMode.Serverless;
+            }
 
             // One handler per message type. Wolverine 6 quietly combines two handlers of a message
             // into one chain, and a saga takes the messages it handles alone: a second, plain handler
@@ -48,14 +61,19 @@ internal static class MessagingSetup
             options.PublishMessage<NoteCreated>().ToRabbitExchange(MessagingOptions.Exchange);
             options.PublishMessage<NoteUpdated>().ToRabbitExchange(MessagingOptions.Exchange);
             options.PublishMessage<NoteDeleted>().ToRabbitExchange(MessagingOptions.Exchange);
-            // One message at a time, in the order they arrived: a note's NoteUpdated is never handled
-            // before its NoteCreated, which the follow-up saga relies on. Raise it for throughput only
-            // with handlers that do not care about order.
-            options.ListenToRabbitQueue(MessagingOptions.Queue, queue => queue.BindExchange(MessagingOptions.Exchange))
-                .Sequential();
+            if (listen)
+            {
+                // One message at a time, in the order they arrived: a note's NoteUpdated is never handled
+                // before its NoteCreated, which the follow-up saga relies on. Raise it for throughput only
+                // with handlers that do not care about order.
+                options.ListenToRabbitQueue(MessagingOptions.Queue, queue => queue.BindExchange(MessagingOptions.Exchange))
+                    .Sequential();
+            }
 
             options.Policies.UseDurableOutboxOnAllSendingEndpoints();
             options.Policies.UseDurableInboxOnAllListeners();
+            // Durable local queues keep a local message in the database until it is handled, so an
+            // event published with a change survives the app stopping before its handler ran.
             options.Policies.UseDurableLocalQueues();
 
             // Handler code is generated and compiled at startup (WolverineFx.RuntimeCompilation).

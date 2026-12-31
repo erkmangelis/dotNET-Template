@@ -127,14 +127,14 @@ public sealed partial class GenerationTests(GenerationTests.Hive hive) : IClassF
             file => Guid().Replace(File.ReadAllText(file), "guid")),
         StringComparer.Ordinal);
 
-    private static async Task<string> RunTool(string directory, params string[] arguments)
+    internal static async Task<string> RunTool(string directory, params string[] arguments)
     {
         var (exitCode, output) = await RunToolRaw(directory, arguments);
         Assert.True(exitCode == 0, output);
         return output;
     }
 
-    private static async Task<(int ExitCode, string Output)> RunToolRaw(string directory, params string[] arguments)
+    internal static async Task<(int ExitCode, string Output)> RunToolRaw(string directory, params string[] arguments)
     {
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
         start.ArgumentList.Add(Repository.Tool);

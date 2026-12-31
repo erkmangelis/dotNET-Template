@@ -37,10 +37,10 @@ public enum ChangeKind
 /// <summary>One file the update changes or reports. <see cref="Content"/> is null when the file is deleted or left alone.</summary>
 public sealed record FileChange(string Path, ChangeKind Kind, byte[]? Content, UnixFileMode? Mode = null)
 {
-    /// <summary>For <see cref="ChangeKind.MergedCheck"/>: what to look at, one line each.</summary>
+    /// <summary>For <see cref="ChangeKind.MergedCheck"/>, or an added file that repeats something of the project's: what to look at, one line each.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 
-    public bool NeedsReview => Kind is ChangeKind.Conflict or ChangeKind.MergedCheck or ChangeKind.Kept or ChangeKind.StaysDeleted;
+    public bool NeedsReview => Kind is ChangeKind.Conflict or ChangeKind.MergedCheck or ChangeKind.Kept or ChangeKind.StaysDeleted || Notes.Count > 0;
 }
 
 /// <summary>A generated file: its bytes and, on Unix, its permissions.</summary>
@@ -60,9 +60,13 @@ public static partial class ThreeWayMerge
         IReadOnlyDictionary<string, GeneratedFile> before,
         IReadOnlyDictionary<string, GeneratedFile> after,
         Func<string, byte[]?> project,
-        MergeText merge)
+        MergeText merge,
+        IReadOnlyDictionary<string, string>? projectTypes = null)
     {
         var changes = new List<FileChange>();
+        var templateTypes = projectTypes is null ? null
+            : before.Where(pair => pair.Key.EndsWith(".cs", StringComparison.Ordinal))
+                .SelectMany(pair => MergeCheck.DeclaredTypes(pair.Value.Content)).ToHashSet(StringComparer.Ordinal);
         foreach (var path in before.Keys.Union(after.Keys).Order(StringComparer.Ordinal))
         {
             var old = before.GetValueOrDefault(path);
@@ -77,7 +81,10 @@ public static partial class ThreeWayMerge
             {
                 changes.Add(@new is null
                     ? new FileChange(path, ChangeKind.Removed, null)
-                    : new FileChange(path, old is null ? ChangeKind.Added : ChangeKind.Updated, @new.Content, @new.Mode));
+                    : new FileChange(path, old is null ? ChangeKind.Added : ChangeKind.Updated, @new.Content, @new.Mode)
+                    {
+                        Notes = old is null && projectTypes is not null ? MergeCheck.AddedNotes(path, @new.Content, projectTypes, templateTypes!) : [],
+                    });
             }
             else if (Same(current, @new?.Content))
             {

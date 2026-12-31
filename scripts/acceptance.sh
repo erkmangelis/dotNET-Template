@@ -21,6 +21,10 @@
 # with `ek update`. The update must finish without conflicts, keep the team's file, and the result
 # must pass every check above. This is how "an old project updates to the current version" is tested.
 #
+# With --turn-on "<option> <value>", the project is generated from the package under test with that
+# option off, committed, and the option is then turned on with `ek update --set`. The result must
+# pass every check for the options as given. This is how "turning an option on later" is tested.
+#
 # Usage:
 #   scripts/acceptance.sh --auth none|identity|external|oidc --db none|postgres|sqlserver|sqlite \
 #       --email none|smtp --jobs none|hosted|hangfire --storage none|s3 --documents false|true \
@@ -28,10 +32,10 @@
 #       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
 #       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
 #       --helm false|true --iac none|hetzner --media false|true --web false|true --example notes|none --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
-#       [--update-from path/to/older/Ekin.Templates.*.nupkg]
+#       [--update-from path/to/older/Ekin.Templates.*.nupkg] [--turn-on "<option> <value>"]
 set -euo pipefail
 
-ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false WEB=false EXAMPLE=notes AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM=""
+ARCHITECTURE=compact AUTH=none DB=none EMAIL=none JOBS=none STORAGE=none DOCUMENTS=false REALTIME=false NOTIFICATIONS=false WEBHOOKS=false MESSAGING=none TENANCY=none BILLING=none FULLTEXT=none GEO=false TIMESERIES=false DOCSTORE=none AI=none RAG=false GRPC=false GRAPHQL=false CACHE=none MONITORING=false WORKER=false ASPIRE=false HELM=false IAC=none MEDIA=false WEB=false EXAMPLE=notes AGENTS=shared PACKAGE="" COMPOSE=false KEEP=false UPDATE_FROM="" TURN_ON=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --architecture) ARCHITECTURE="$2"; shift 2 ;;
@@ -69,6 +73,7 @@ while [[ $# -gt 0 ]]; do
     --compose) COMPOSE=true; shift ;;
     --keep) KEEP=true; shift ;;
     --update-from) UPDATE_FROM="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+    --turn-on) TURN_ON="$2"; shift 2 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -139,11 +144,29 @@ if [[ -z "$UPDATE_FROM" ]]; then
   step "Install $(basename "$PACKAGE") into an isolated template hive"
   dotnet new install "$PACKAGE" --debug:custom-hive "$HIVE" >/dev/null
 
-  step "Generate $OPTIONS"
-  # shellcheck disable=SC2086
-  dotnet new ek-api -n "$NAME" -o "$OUT" $OPTIONS --debug:custom-hive "$HIVE"
-  cd "$OUT"
-  git init -q && git add -A
+  if [[ -z "$TURN_ON" ]]; then
+    step "Generate $OPTIONS"
+    # shellcheck disable=SC2086
+    dotnet new ek-api -n "$NAME" -o "$OUT" $OPTIONS --debug:custom-hive "$HIVE"
+    cd "$OUT"
+    git init -q && git add -A
+  else
+    read -r TURN_NAME TURN_VALUE <<<"$TURN_ON"
+    TURN_OFF=none; [[ "$TURN_VALUE" == true ]] && TURN_OFF=false
+    [[ " $OPTIONS " == *" --$TURN_NAME $TURN_VALUE "* ]] || fail "--turn-on \"$TURN_ON\" must match one of the options given"
+    BEFORE_OPTIONS="${OPTIONS/--$TURN_NAME $TURN_VALUE/--$TURN_NAME $TURN_OFF}"
+    step "Generate $BEFORE_OPTIONS"
+    # shellcheck disable=SC2086
+    dotnet new ek-api -n "$NAME" -o "$OUT" $BEFORE_OPTIONS --debug:custom-hive "$HIVE"
+    cd "$OUT"
+    git init -q && git add -A && git -c user.name=acceptance -c user.email=acceptance@example.com commit -qm "Generated"
+
+    step "ek update --set $TURN_NAME=$TURN_VALUE"
+    dotnet build "$REPO/src/Ekin.Cli" -c Release -p:EkBundleTemplate=false --nologo -v quiet -o "$WORK/ek"
+    dotnet "$WORK/ek/Ekin.Cli.dll" update --set "$TURN_NAME=$TURN_VALUE" --from "$PACKAGE" --to "$PACKAGE" || fail "ek update --set did not finish cleanly"
+    grep -qE "\"$TURN_NAME\": \"?$TURN_VALUE\"?,?$" template-origin.json || fail "template-origin.json does not record $TURN_NAME $TURN_VALUE"
+    git add -A
+  fi
 else
   step "Generate with $(basename "$UPDATE_FROM"), using the options it already had"
   dotnet new install "$UPDATE_FROM" --debug:custom-hive "$HIVE" >/dev/null

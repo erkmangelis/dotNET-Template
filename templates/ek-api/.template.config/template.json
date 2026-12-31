@@ -943,7 +943,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.8.0"
+        "value": "1.9.0"
       }
     }
   },
@@ -1308,6 +1308,7 @@
         {
           "condition": "(!UseAppEvents)",
           "exclude": [
+            "tests/MyProject.Api.IntegrationTests/Messaging/RecordingSink.cs",
             "src/MyProject.Api/Common/AppEvents.cs"
           ]
         },
@@ -1430,6 +1431,7 @@
           "exclude": [
             "src/MyProject.Api/Features/Readings/**",
             "tests/MyProject.Api.IntegrationTests/Readings/**",
+            "tests/MyProject.Api.UnitTests/Features/Readings/**",
             "docs/time-series.md"
           ]
         },

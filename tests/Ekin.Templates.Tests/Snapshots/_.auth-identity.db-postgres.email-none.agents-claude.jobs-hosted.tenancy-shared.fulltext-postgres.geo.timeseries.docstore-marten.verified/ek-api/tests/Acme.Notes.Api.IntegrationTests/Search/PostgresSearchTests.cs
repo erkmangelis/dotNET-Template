@@ -13,6 +13,8 @@ public sealed class PostgresSearchTests(ApiFactory api)
         var unwanted = SearchTests.Word();
         var kept = await SearchTests.CreateAsync(client, $"Kept {SearchTests.Word()}", shared);
         await SearchTests.CreateAsync(client, $"Dropped {SearchTests.Word()}", $"{shared} {unwanted}");
+        // Both notes are in the index first: with messaging it is filled after the commit, not in the request.
+        await SearchTests.SearchAsync(client, shared, hits => hits.Count == 2);
 
         var page = await SearchTests.SearchAsync(client, $"{shared} -{unwanted}", _ => true);
 
@@ -26,6 +28,7 @@ public sealed class PostgresSearchTests(ApiFactory api)
         var (first, second) = (SearchTests.Word(), SearchTests.Word());
         var together = await SearchTests.CreateAsync(client, $"Together {SearchTests.Word()}", $"{first} {second}");
         await SearchTests.CreateAsync(client, $"Apart {SearchTests.Word()}", $"{second} and then {first}");
+        await SearchTests.SearchAsync(client, first, hits => hits.Count == 2);
 
         var page = await SearchTests.SearchAsync(client, $"\"{first} {second}\"", _ => true);
 

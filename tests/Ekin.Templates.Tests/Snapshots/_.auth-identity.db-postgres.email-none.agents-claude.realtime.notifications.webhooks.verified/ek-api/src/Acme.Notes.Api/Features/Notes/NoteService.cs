@@ -94,7 +94,7 @@ internal sealed class NoteService(
             return NoteResult.Stale;
         }
 
-        await events.PublishAsync(new AppEvent(AppEventTypes.NoteDeleted, note.OwnerId, new NoteDeletedEvent(note.Id)), cancellationToken);
+        await events.PublishAsync(DeletedEvent(note), cancellationToken);
         return new NoteResult(NoteOutcome.Done, note);
     }
 
@@ -103,4 +103,6 @@ internal sealed class NoteService(
         note is not null && (await authorization.AuthorizeAsync(user, note, NotePolicies.Owner)).Succeeded ? note : null;
 
     private static AppEvent NoteEvent(string type, Note note) => new(type, note.OwnerId, NoteResponse.From(note));
+
+    private static AppEvent DeletedEvent(Note note) => new(AppEventTypes.NoteDeleted, note.OwnerId, new NoteDeletedEvent(note.Id));
 }

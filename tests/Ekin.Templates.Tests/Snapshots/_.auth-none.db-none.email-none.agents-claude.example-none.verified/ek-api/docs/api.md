@@ -40,3 +40,14 @@ timeout or a dropped connection:
 
 Keys belong to the caller who sent them and are kept for 24 hours (`Idempotency:RetentionHours`).
 PUT and DELETE need no key: repeating them gives the same result.
+
+## Routes Ekin already uses
+
+Pick paths for your own endpoints that are not on this list, so a later `ek update` or
+`ek update --set` never brings in a route that clashes with yours. Every path under `/v1` comes from a
+group here; add your own groups next to them in `Program.cs`.
+
+| Path | What it is |
+| --- | --- |
+| `/health/live`, `/health/ready` | Health checks for the container and the load balancer |
+| `/openapi/...`, `/scalar` | The API description and its reference page, when `Api:ExposeOpenApi` is on (Development) |

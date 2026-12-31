@@ -108,6 +108,10 @@ internal sealed class NoteService(
 
 #if (UseMessaging)
         await outbox.PublishAsync(Created(note));
+#if (UseAppEvents)
+        // The app's own listeners (real-time, webhooks, search) get it from the outbox too, after the commit.
+        await events.PublishAsync(outbox, NoteEvent(AppEventTypes.NoteCreated, note));
+#endif
         await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
 
 #endif
@@ -115,7 +119,7 @@ internal sealed class NoteService(
         // A read of this id before it existed may have cached "not found".
         await cache.ForgetAsync(note.Id, cancellationToken);
 #endif
-#if (UseAppEvents)
+#if (UseAppEvents && !UseMessaging)
         await events.PublishAsync(NoteEvent(AppEventTypes.NoteCreated, note), cancellationToken);
 #endif
         return new NoteResult(NoteOutcome.Done, note);
@@ -171,12 +175,15 @@ internal sealed class NoteService(
 
 #if (UseMessaging)
         await outbox.PublishAsync(Updated(note));
+#if (UseAppEvents)
+        await events.PublishAsync(outbox, NoteEvent(AppEventTypes.NoteUpdated, note));
+#endif
         await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
 #endif
 #if (UseCache)
         await cache.ForgetAsync(note.Id, cancellationToken);
 #endif
-#if (UseAppEvents)
+#if (UseAppEvents && !UseMessaging)
         await events.PublishAsync(NoteEvent(AppEventTypes.NoteUpdated, note), cancellationToken);
 #endif
         return new NoteResult(NoteOutcome.Done, note);
@@ -196,15 +203,16 @@ internal sealed class NoteService(
 
 #if (UseMessaging)
         await outbox.PublishAsync(Deleted(note));
+#if (UseAppEvents)
+        await events.PublishAsync(outbox, DeletedEvent(note));
+#endif
         await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
 #endif
 #if (UseCache)
         await cache.ForgetAsync(note.Id, cancellationToken);
 #endif
-#if (UseAppEvents && UseAuth)
-        await events.PublishAsync(new AppEvent(AppEventTypes.NoteDeleted, note.OwnerId, new NoteDeletedEvent(note.Id)), cancellationToken);
-#elif (UseAppEvents)
-        await events.PublishAsync(new AppEvent(AppEventTypes.NoteDeleted, UserId: null, new NoteDeletedEvent(note.Id)), cancellationToken);
+#if (UseAppEvents && !UseMessaging)
+        await events.PublishAsync(DeletedEvent(note), cancellationToken);
 #endif
         return new NoteResult(NoteOutcome.Done, note);
     }
@@ -234,8 +242,12 @@ internal sealed class NoteService(
 
 #if (UseAuth)
     private static AppEvent NoteEvent(string type, Note note) => new(type, note.OwnerId, NoteResponse.From(note));
+
+    private static AppEvent DeletedEvent(Note note) => new(AppEventTypes.NoteDeleted, note.OwnerId, new NoteDeletedEvent(note.Id));
 #else
     private static AppEvent NoteEvent(string type, Note note) => new(type, UserId: null, NoteResponse.From(note));
+
+    private static AppEvent DeletedEvent(Note note) => new(AppEventTypes.NoteDeleted, UserId: null, new NoteDeletedEvent(note.Id));
 #endif
 #endif
 }

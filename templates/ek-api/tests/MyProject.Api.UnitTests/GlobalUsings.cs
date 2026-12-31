@@ -32,6 +32,9 @@ global using MyProject.Api.Features.Notes;
 #if (UseNotifications)
 global using MyProject.Api.Features.Notifications;
 #endif
+#if (UseTimeseries)
+global using MyProject.Api.Features.Readings;
+#endif
 #if (UseTenancy)
 global using MyProject.Api.Features.Tenancy;
 #endif

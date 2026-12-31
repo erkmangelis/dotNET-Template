@@ -46,7 +46,7 @@ for db in postgres sqlserver sqlite; do
   SETS+=("$db/media|--auth none --db $db --media true|MediaDbContext|Data/Migrations/Media")
 done
 # PostgreSQL only: full-text search, PostGIS places and TimescaleDB readings.
-# The readings sets' InitialCreate has a hand-written create_hypertable call: re-add it if you regenerate it.
+# The readings sets' InitialCreate calls migrationBuilder.CreateHypertable (Features/Readings/Hypertables.cs): re-add it if you regenerate it.
 SETS+=("postgres/search|--auth none --db postgres --fulltext postgres|SearchDbContext|Data/Migrations/Search")
 SETS+=("postgres/places|--auth none --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")
 SETS+=("postgres/places-auth|--auth identity --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")

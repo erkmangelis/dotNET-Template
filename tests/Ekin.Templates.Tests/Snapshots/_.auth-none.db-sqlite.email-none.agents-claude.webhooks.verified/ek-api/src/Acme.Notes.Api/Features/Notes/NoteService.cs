@@ -90,9 +90,11 @@ internal sealed class NoteService(
             return NoteResult.Stale;
         }
 
-        await events.PublishAsync(new AppEvent(AppEventTypes.NoteDeleted, UserId: null, new NoteDeletedEvent(note.Id)), cancellationToken);
+        await events.PublishAsync(DeletedEvent(note), cancellationToken);
         return new NoteResult(NoteOutcome.Done, note);
     }
 
     private static AppEvent NoteEvent(string type, Note note) => new(type, UserId: null, NoteResponse.From(note));
+
+    private static AppEvent DeletedEvent(Note note) => new(AppEventTypes.NoteDeleted, UserId: null, new NoteDeletedEvent(note.Id));
 }

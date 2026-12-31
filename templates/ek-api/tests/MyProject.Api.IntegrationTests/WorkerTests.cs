@@ -75,7 +75,8 @@ public sealed class WorkerTests(ApiFactory api)
     }
 
 #endif
-    private sealed class WorkerFactory(ApiFactory api, string queue) : WebApplicationFactory<worker::Program>
+    /// <summary>The worker, against the test API's database (and broker), on a job queue of its own.</summary>
+    internal sealed class WorkerFactory(ApiFactory api, string queue) : WebApplicationFactory<worker::Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -84,6 +85,9 @@ public sealed class WorkerTests(ApiFactory api)
             builder.UseSetting("Jobs:Queue", queue);
 #if (UseRedis)
             builder.UseSetting("ConnectionStrings:Cache", api.CacheConnectionString);
+#endif
+#if (UseMessaging)
+            builder.UseSetting("ConnectionStrings:Messaging", api.BrokerConnectionString);
 #endif
 #if (UseMedia)
             builder.UseSetting("Storage:ServiceUrl", api.StorageUrl);

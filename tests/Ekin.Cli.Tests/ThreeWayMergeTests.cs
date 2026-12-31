@@ -72,6 +72,62 @@ public sealed class ThreeWayMergeTests
     }
 
     [Fact]
+    public void A_short_ignore_entry_both_sides_added_is_flagged()
+    {
+        // The quiz had its own web app; turning --web on added a second node_modules block.
+        var baseline = "bin/\nobj/\n\n# Secrets\n.env\n\n# end\n";
+        var project = baseline.Replace("bin/\n", "bin/\n# Web\nnode_modules/\nwwwroot/\n", StringComparison.Ordinal);
+        var template = baseline.Replace("# end\n", "# end\n# The web app\nnode_modules/\n**/wwwroot/\n", StringComparison.Ordinal);
+
+        var change = Assert.Single(Plan(Tree((".gitignore", baseline)), Tree((".gitignore", template)), Tree((".gitignore", project))));
+
+        Assert.Equal(ChangeKind.MergedCheck, change.Kind);
+        Assert.Contains(change.Notes, note => note.Contains("node_modules/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_ci_step_both_sides_added_is_flagged()
+    {
+        var baseline = "jobs:\n  build:\n    steps:\n      - run: dotnet build\n\n\n\n  test:\n    steps:\n      - run: dotnet test\n";
+        var project = baseline.Replace("      - run: dotnet build\n", "      - run: dotnet build\n      - name: Build the web app\n        run: npm ci && npm run build\n", StringComparison.Ordinal);
+        var template = baseline + "  web:\n    steps:\n      - name: Build the web app\n        run: npm ci && npm run build\n";
+
+        var change = Assert.Single(Plan(Tree(("ci.yml", baseline)), Tree(("ci.yml", template)), Tree(("ci.yml", project))));
+
+        Assert.Equal(ChangeKind.MergedCheck, change.Kind);
+        Assert.Contains(change.Notes, note => note.Contains("Build the web app", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_added_file_declaring_a_type_the_project_has_elsewhere_is_flagged()
+    {
+        var before = Tree(("Program.cs", "var app = 1;\n"));
+        var after = Tree(("Program.cs", "var app = 1;\n"), ("Infrastructure/WebApp.cs", "internal static class WebApp\n{\n}\n\ninternal sealed partial class Program;\n"));
+        var project = Tree(("Program.cs", "var app = 1;\n"));
+        var projectTypes = new Dictionary<string, string> { ["WebApp"] = "Web/WebApp.cs", ["Program"] = "Program.cs" };
+
+        var change = Assert.Single(ThreeWayMerge.Plan(before, after, path => project.GetValueOrDefault(path)?.Content, Merge, projectTypes));
+
+        Assert.Equal(ChangeKind.Added, change.Kind);
+        Assert.True(change.NeedsReview);
+        var note = Assert.Single(change.Notes);
+        Assert.Contains("'WebApp' is also declared in Web/WebApp.cs", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_added_file_whose_types_the_template_had_before_is_not_flagged()
+    {
+        // A type the template moved from one file to another is the template's, not a repeat.
+        var before = Tree(("A.cs", "class Moved\n{\n}\n"));
+        var after = Tree(("A.cs", "// moved\n"), ("B.cs", "class Moved\n{\n}\n"));
+        var project = Tree(("A.cs", "class Moved\n{\n}\n"));
+
+        var changes = ThreeWayMerge.Plan(before, after, path => project.GetValueOrDefault(path)?.Content, Merge, new Dictionary<string, string> { ["Moved"] = "A.cs" });
+
+        Assert.All(changes, change => Assert.Empty(change.Notes));
+    }
+
+    [Fact]
     public void A_doc_the_project_changed_that_took_template_text_is_flagged()
     {
         var change = Assert.Single(Plan(

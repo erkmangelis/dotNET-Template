@@ -20,12 +20,15 @@ internal static class DatabaseSetup
         builder.Services.AddScoped<ITenantContext>(services => services.GetRequiredService<TenantContext>());
         builder.Services.AddSingleton<TenantDatabases>();
         builder.Services.AddSingleton<TenantConnectionInterceptor>();
+        builder.Services.AddSingleton<MainDatabaseGuard>();
         builder.Services.AddDbContext<AppDbContext>((services, options) => options
             .UseAppDatabase(services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString)
             .AddInterceptors(
                 services.GetRequiredService<AuditableEntityInterceptor>(),
                 // Sends the context to the database of the organization its scope works for.
-                services.GetRequiredService<TenantConnectionInterceptor>()));
+                services.GetRequiredService<TenantConnectionInterceptor>(),
+                // Fails a read or write of main-database data there, instead of finding nothing.
+                services.GetRequiredService<MainDatabaseGuard>()));
 
         builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>(tags: [Observability.ReadyTag]);
         builder.Services.AddScoped<AuditLog>();

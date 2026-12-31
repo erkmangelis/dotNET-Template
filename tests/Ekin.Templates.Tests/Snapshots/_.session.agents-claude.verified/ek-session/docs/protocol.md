@@ -123,6 +123,17 @@ users' browser. So a browser's origin must be listed in `Server:AllowedOrigins`.
 any browser may connect in Development and none in Production. Clients without an `Origin` (game
 engines, apps, servers) always pass; they are not a browser acting for someone else.
 
+## Paths the server uses
+
+Keep your own endpoints off these, so a later `ek update` never brings in one that clashes:
+
+| Path | What it is |
+| --- | --- |
+| `/ws` | The WebSocket endpoint |
+| `/health/live`, `/health/ready` | Health checks |
+| `/presence` | How many are online (room names too only with `Rooms:ListNames`) |
+| `/`, `/client.js`, `/client.css` | The test page, in Development only |
+
 ## Clients
 
 The Development test page (`src/Acme.Live.Server/wwwroot/client.js`) is a complete small client:

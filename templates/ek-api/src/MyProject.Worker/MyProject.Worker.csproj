@@ -47,6 +47,9 @@
 <!--#endif -->
     <Using Include="MyProject.Api.Infrastructure.Idempotency" />
     <Using Include="MyProject.Api.Infrastructure.Jobs" />
+<!--#if (UseMessaging) -->
+    <Using Include="MyProject.Api.Infrastructure.Messaging" />
+<!--#endif -->
 <!--#if (UseMedia) -->
     <Using Include="MyProject.Api.Infrastructure.Storage" />
 <!--#endif -->

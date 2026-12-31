@@ -167,3 +167,91 @@ timeout or a dropped connection:
 Keys belong to the caller who sent them and are kept for 24 hours (`Idempotency:RetentionHours`).
 PUT and DELETE need no key: repeating them gives the same result.
 <!--#endif -->
+
+## Routes Ekin already uses
+
+Pick paths for your own endpoints that are not on this list, so a later `ek update` or
+`ek update --set` never brings in a route that clashes with yours. Every path under `/v1` comes from a
+group here; add your own groups next to them in `Program.cs`.
+
+| Path | What it is |
+| --- | --- |
+| `/health/live`, `/health/ready` | Health checks for the container and the load balancer |
+| `/openapi/...`, `/scalar` | The API description and its reference page, when `Api:ExposeOpenApi` is on (Development) |
+<!--#if (UseNotes && UseAuth) -->
+| `/v1/notes`, `/v2/notes`, `/v1/admin/notes` | The sample feature; `ek remove-example` takes it out |
+<!--#elif (UseNotes) -->
+| `/v1/notes`, `/v2/notes` | The sample feature; `ek remove-example` takes it out |
+<!--#endif -->
+<!--#if (UseIdentity) -->
+| `/v1/auth/...` | Sign-up, sign-in, tokens, two-factor, passkeys, sessions, re-authentication |
+<!--#endif -->
+<!--#if (UseExternal) -->
+| `/v1/auth/external/...` | Sign-in with an outside provider |
+<!--#endif -->
+<!--#if (UseAuth) -->
+| `/v1/me`, `/v1/api-keys` | The caller's profile and API keys |
+| `/v1/admin/...` | Admin endpoints; each feature below adds its own group there |
+| `/v1/admin/audit` | Audit history |
+<!--#endif -->
+<!--#if (UseIdentity) -->
+| `/v1/admin/users` | Adding people |
+<!--#endif -->
+<!--#if (UseImpersonation) -->
+| `/v1/admin/impersonation` | Support sessions |
+<!--#endif -->
+<!--#if (UseJobs && UseAuth) -->
+| `/v1/admin/jobs` | Failed background jobs |
+<!--#endif -->
+<!--#if (UseTenancy) -->
+| `/v1/organizations`, `/v1/invitations`, `/v1/admin/organizations`, `/v1/admin/approvals` | Organizations, members, invitations, export, deletion, approvals |
+<!--#endif -->
+<!--#if (UseBilling) -->
+| `/v1/billing/...`, `/v1/organizations/{id}/billing`, `/v1/admin/billing` | Plans, checkout, the provider's webhooks, usage |
+<!--#endif -->
+<!--#if (UseStorage) -->
+| `/v1/files` | File uploads and downloads |
+<!--#endif -->
+<!--#if (UseMedia) -->
+| `/v1/media`, `/media-playlists/...` | Video and audio, and their signed playlists |
+<!--#endif -->
+<!--#if (UseRealtime) -->
+| `/v1/realtime/events`, `/v1/realtime/ws`, `/v1/realtime/hub` | Server-sent events, WebSockets and SignalR |
+<!--#endif -->
+<!--#if (UseNotifications) -->
+| `/v1/notifications`, `/v1/admin/notifications` | Notifications and devices |
+<!--#endif -->
+<!--#if (UseWebhooks) -->
+| `/v1/webhooks/subscriptions`, `/v1/webhooks/incoming/{source}` | Outgoing and incoming webhooks |
+<!--#endif -->
+<!--#if (UseSearch && UseAuth) -->
+| `/v1/notes/search`, `/v1/admin/search` | Full-text search over notes, and rebuilding the index |
+<!--#elif (UseSearch) -->
+| `/v1/notes/search` | Full-text search over notes |
+<!--#endif -->
+<!--#if (UseGeo) -->
+| `/v1/places` | Places and distance queries |
+<!--#endif -->
+<!--#if (UseTimeseries) -->
+| `/v1/readings` | Readings |
+<!--#endif -->
+<!--#if (UseMarten) -->
+| `/v1/checklists` | Checklists in the document store |
+<!--#endif -->
+<!--#if (UseAi && UseAuth) -->
+| `/v1/ai`, `/v1/admin/ai` | The assistant, its usage and limits |
+<!--#elif (UseAi) -->
+| `/v1/ai` | The assistant and its usage |
+<!--#endif -->
+<!--#if (UseGraphql) -->
+| `/graphql` | GraphQL |
+<!--#endif -->
+<!--#if (UseGrpc) -->
+| gRPC services | On their own HTTP/2 port (see docs/grpc.md) |
+<!--#endif -->
+<!--#if (UseMonitoring) -->
+| `/metrics` | Prometheus, on the monitoring port only |
+<!--#endif -->
+<!--#if (UseWeb) -->
+| everything else | The web app's pages (`index.html`) and files from `wwwroot`; see docs/web.md |
+<!--#endif -->

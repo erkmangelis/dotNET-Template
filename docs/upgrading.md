@@ -31,10 +31,12 @@ Advice that saves time:
   added your own migrations since the last update, check the order (`dotnet ef migrations list`) and
   that the model snapshot merged cleanly; when it did not, take the template's snapshot and run
   `dotnet ef migrations add <Name>` for your own changes again.
-- **New options** take their defaults. `ek update` never turns an option on. To add one later,
-  generate a scratch copy with the same name and options plus the new one
-  (`ek new --spec template-origin.json -o ../scratch --<option> <value>`) and copy the difference across, guided by the option's
-  guide in `docs/`.
+- **New options** take their defaults. To turn one on later, bring the project to the version `ek`
+  carries, commit, and run `ek update --set <option>=<value>` (see [cli.md](cli.md#turn-an-option-on)).
+  It merges what the option adds, adds a migration for its tables and lists the docs to read.
+  Turning an option off, or changing the database or sign-in, is refused with a guide: do it by hand
+  from two scratch copies (`ek new --spec template-origin.json -o ../before`, then the same with
+  `--<option> <value> -o ../after`) and copy the difference across.
 
 ## What to check, version by version
 
@@ -44,6 +46,7 @@ Only changes that may need something from you are listed. Everything else is in
 | Version | Check |
 | --- | --- |
 | 1.8.0 | No action. `ek update` records `web: false`. With `--realtime` and accounts, events whose `AppEvent` sets the new `OrganizationId` or `Permission` go only to that audience; existing events (with or without a user) reach the same people as before. `compose.yaml`'s database health check changes to TCP; if you changed that file, check the merge. To drop the sample now, run `ek remove-example`. |
+| 1.9.0 | No action. With `--messaging`, `AppEvents` from the notes sample now go through the outbox: listeners get them after the commit, also after a crash, and `compose.yaml` gives the worker the broker. With `--tenancy database`, reading a main-database table (organizations, memberships, accounts) after `TenantContext.Enter` now throws instead of returning nothing: read it before entering. With `--web`, a missing file (a path with a dot, or under `/assets`) answers 404 instead of the page. `ek update` now refuses flags it does not use. |
 | 1.7.0 | `ek update` records `example: notes` (`dots` for `ek-session`), so the sample stays. With `--auth oidc` and `--tenancy`, accepting an invitation now needs the access token's `email_verified` claim: check that your provider sends it. Member responses gain `email` and `displayName`. `Program.cs` migrates the database right after `builder.Build()`; if you changed that file, check the merge. `ek update` may now list merged files "to check by hand": read the notes under each. |
 | 1.6.0 | Enums in JSON responses are now names, not numbers: check clients that read them as numbers (requests still accept both). `ek-session`: `/presence` lists room names only with `Rooms:ListNames=true`, and one address may have opened at most 10 running rooms (`Rooms:MaxOpenedPerAddress`; raise it where many people share one address, or set 0 for the old behaviour). With `--messaging`, startup fails if a message has both a saga and a plain handler: give each message one handler. With `--billing`, `Entitlements` takes the registered `ICountedMeter`s: a meter you added that is not monthly needs one. Generated CI writes more secrets to `.env`; if you changed that step, merge by hand. |
 | 1.5.0 | No action. With `--aspire`, `ek update` rewrites `MyProject.AppHost.csproj` to `Microsoft.NET.Sdk` with the `Aspire.Hosting.AppHost` and `Aspire.Hosting.Dotnet` packages and `AppHost.cs` to `AddDotnetProject`; if you added your own resources there, check the merge. CI gains the image scan, the ZAP scan (`ek-api`), `api-compatibility` (`ek-api` pull requests) and a coverage summary; a scan finding on your own code may need a fix or an entry in `.trivyignore` or `.zap/rules.tsv`. |

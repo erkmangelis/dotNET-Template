@@ -103,6 +103,8 @@ fits the task instead of improvising:
   readings query has a time range. Hand-written SQL on readings passes values as parameters and
   names the organization itself where there is one, because it skips the tenant filter. See
   `docs/time-series.md`.
+  A new time-series table is made a hypertable in its migration with
+  `migrationBuilder.CreateHypertable`, never with hand-written SQL.
 - Use Marten documents only for data read and written whole, with no relations; everything else
   stays in EF Core tables. Get sessions from DI (`IDocumentSession`, `IQuerySession`), which are
   opened for the caller's organization where there is one; never open one with another tenant id.
