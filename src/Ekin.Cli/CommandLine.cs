@@ -8,7 +8,7 @@ public sealed class UsageException(string message) : Exception(message);
 /// </summary>
 public sealed class CommandLine
 {
-    private static readonly string[] ValueOptions = ["template", "preset", "spec", "output", "save-spec", "package", "project", "from", "to", "source"];
+    private static readonly string[] ValueOptions = ["template", "preset", "spec", "output", "save-spec", "package", "project", "from", "to", "source", "set"];
     private static readonly string[] FlagOptions = ["yes", "dry-run", "allow-dirty", "no-build", "github", "help", "suggest", "print"];
 
     private readonly Dictionary<string, List<string>> _values = [];
@@ -88,9 +88,78 @@ public sealed class CommandLine
         if (line.Flag("help"))
         {
             line.Command = "help";
+            return line;
         }
 
+        line.CheckFits();
         return line;
+    }
+
+    /// <summary>
+    /// What each command reads. Anything else on its command line is refused: an option a command
+    /// ignored would look as if it had worked (<c>ek update --web true</c> once ran as a plain update).
+    /// </summary>
+    private static readonly Dictionary<string, (string[] Names, bool TemplateOptions)> Accepted = new(StringComparer.Ordinal)
+    {
+        ["new"] = (["template", "preset", "spec", "output", "save-spec", "package", "source", "yes", "dry-run"], true),
+        ["update"] = (["project", "from", "to", "source", "set", "dry-run", "allow-dirty", "no-build"], false),
+        ["remove-example"] = (["project", "source", "dry-run", "allow-dirty", "no-build"], false),
+        ["check"] = (["template"], true),
+        ["list"] = (["template"], false),
+        ["schema"] = (["template"], false),
+        ["matrix"] = (["template", "github"], false),
+        ["templates"] = ([], false),
+        ["feedback"] = (["project", "suggest", "print"], false),
+        ["version"] = ([], false),
+        ["help"] = ([], false),
+    };
+
+    private void CheckFits()
+    {
+        if (!Accepted.TryGetValue(Command, out var accepted))
+        {
+            return;
+        }
+
+        var used = _values.Keys.Concat(_flags).Where(name => !accepted.Names.Contains(name)).ToList();
+        if (used.Count > 0)
+        {
+            throw new UsageException($"'ek {Command}' does not take {string.Join(", ", used.Select(name => $"--{name}"))}.");
+        }
+
+        if (!accepted.TemplateOptions && TemplateOptions.Count > 0)
+        {
+            var given = string.Join(" ", TemplateOptions.Select(pair => $"--{pair.Key} {pair.Value}"));
+            throw new UsageException(Command == "update"
+                ? $"'ek update' takes no template options ({given}): it keeps the project's. To change one, use --set: ek update {string.Join(" ", TemplateOptions.Select(pair => $"--set {pair.Key}={pair.Value}"))}"
+                : $"'ek {Command}' takes no template options ({given}).");
+        }
+    }
+
+    /// <summary>
+    /// <c>--set name=value</c> (repeatable, or comma-separated); a bool option alone means true:
+    /// <c>--set web</c>.
+    /// </summary>
+    public Dictionary<string, string> SetOptions(Catalog catalog)
+    {
+        var set = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var item in Values("set").SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
+        {
+            var parts = item.Split('=', 2, StringSplitOptions.TrimEntries);
+            var name = parts[0].TrimStart('-');
+            var option = catalog.FindOption(name)
+                ?? throw new UsageException($"--set {item}: {catalog.Template.ShortName} has no option '{name}'. Run 'ek list' to see them.");
+            var value = parts.Length == 2 ? parts[1] : option.IsBool ? "true"
+                : throw new UsageException($"--set {item}: give a value, as in --set {name}={option.Choices.First(choice => choice.Value != option.Default).Value}.");
+            if (!option.Allows(value))
+            {
+                throw new UsageException($"--set {item}: '{value}' is not a value of {name}. Values: {string.Join(", ", option.Choices.Select(choice => choice.Value))}.");
+            }
+
+            set[name] = value;
+        }
+
+        return set;
     }
 
     /// <summary>

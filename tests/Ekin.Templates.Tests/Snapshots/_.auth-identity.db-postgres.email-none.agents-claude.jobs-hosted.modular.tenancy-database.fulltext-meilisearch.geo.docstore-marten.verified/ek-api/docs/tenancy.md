@@ -167,7 +167,10 @@ connection to the database of the organization its scope works for: until `Tenan
 runs, that is the main database, where the organization, its membership and its settings are looked
 up; from then on it is the organization's. A request names its organization in `TenantResolution`
 and a job calls `TenantContext.Enter`, exactly as with one shared database. So read what lives in the
-main database before entering an organization, or in a scope of its own.
+main database before entering an organization, or in a scope of its own. A query that names a main-database table
+(organizations, memberships, settings, accounts) after `TenantContext.Enter` throws an
+`InvalidOperationException` that says so (`MainDatabaseGuard` in `TenantDatabases.cs`), because the
+organization's database has the same tables, empty, and would quietly answer nothing.
 
 **Migrations.** With `Database:MigrateOnStartup` on, the app migrates the main database and then
 every organization's. In production, where the migration bundle runs instead, run it on the main

@@ -4,6 +4,52 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-31
+
+Turning an option on in a project that already exists, a handful of fixes found by the example
+apps, and app events that survive a crash. The learning doc is
+[docs/learning/v1.9-turn-options-on.md](docs/learning/v1.9-turn-options-on.md).
+
+### Added
+
+- `ek update --set <option>=<value>`: changes options of a project at the version `ek` carries. It
+  makes the template twice (the project's options and the new ones), merges the difference like an
+  update, keeps the migration folders the project has and adds an `Enable<Option>` migration per
+  database context after the build, lists new `.env.example` settings and the docs to read. Options
+  the rules imply are changed too and named. Turning an option off, changing the database, sign-in,
+  jobs, billing, search or messaging is refused with what happens to the data and a guide;
+  `architecture`, `tenancy` and the session `transport` cannot change after `ek new`.
+- With `--messaging`, `AppEvents.PublishAsync(outbox, event)` puts an app event in the outbox in
+  the same transaction as the change; the API delivers it to the real-time, webhook and search
+  listeners from a durable local queue, also after a crash. The notes sample uses it.
+- With `--messaging` and `--worker`, the worker has a send-only bus (`AddMessaging(listen: false)`):
+  it sends through the outbox and never handles messages; compose and the Aspire AppHost give it
+  the broker.
+- With `--tenancy database`, reading a main-database table (organizations, memberships, accounts,
+  sessions) after `TenantContext.Enter` throws an `InvalidOperationException` that says so, instead
+  of returning nothing from the organization's database.
+- With `--timeseries`, `migrationBuilder.CreateHypertable(table, timeColumn, chunkInterval)` for
+  time-series tables of your own; the readings migration uses it.
+- `docs/api.md` (`ek-api`) and `docs/protocol.md` (`ek-session`) list the routes and paths Ekin
+  itself uses for the chosen options.
+- Docs: when a room game's input counts (it waits for the next tick), and why the project name
+  should be the product's (it becomes the root namespace).
+
+### Changed
+
+- `ek update` warns about a file it added that declares a type your project already has elsewhere,
+  and about short lines (ignore entries, CI steps) both sides added to a settings file.
+- `ek remove-example` names the migration command for every database context it kept.
+
+### Fixed
+
+- Every `ek` command refuses a flag it does not use (`ek update --web true` used to update and
+  ignore it; it now points to `--set`).
+- With `--web`, a missing file (under `/assets`, or any path with a file extension) answers 404
+  instead of the web page.
+- `ek-session`'s own tests pass with `Rooms:AnnounceMembers` or `Rooms:AllowChat` set to false in
+  `appsettings.json`: the test server turns them on for itself.
+
 ## [1.8.0] - 2026-12-31
 
 A web app served by the project, live updates to one group, a way to drop the sample later, and a

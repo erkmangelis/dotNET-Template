@@ -29,6 +29,10 @@ combination. Before generating, `ek new` prints the equivalent `dotnet new` comm
 Same as: dotnet new ek-api -n Garage -o Garage --auth identity --db postgres --email smtp --jobs hangfire --worker false --aspire false --agents claude
 ```
 
+The name becomes the root namespace: `Garage` gives `Garage.Api`, `Garage.Api.Features.Notes` and
+so on. Name the product, not a thing inside it: in a project named `Quiz`, a `Quiz` folder or class
+clashes with the namespace, and every `Quiz.X` reference has to be written `global::Quiz.X`.
+
 Running that command gives the same files (CI checks this for every preset). Other `ek new` flags:
 
 | Flag | Does |
@@ -174,10 +178,37 @@ once you have resolved them. `--no-build` skips it, for example in a script that
 User secrets ids are kept: every generation gets fresh GUIDs, and `ek update` aligns them with your
 project's before comparing.
 
-Options added since your version take their defaults; `template-origin.json` then records them, so
+Options added since your version take their defaults (turn one on afterwards with `--set`); `template-origin.json` then records them, so
 the next update knows them. With `--to` an older version than `ek` itself, options that version does
 not have yet are left out (at their default they change nothing, and `ek` warns about any other value). Projects from before 0.5 do not record their name; `ek update` reads it
 from the solution file.
+
+### Turn an option on
+
+```bash
+ek update                       # first bring the project to the version ek carries, then commit
+ek update --set web=true        # turn one option on
+ek update --set storage=s3,webhooks=true
+```
+
+`--set` changes options of a project that is already at the version `ek` carries (run a plain
+`ek update` and commit first). It makes the template twice at that version, once with the
+project's options and once with the new ones, and merges the difference like an update: new files
+are added, files you never changed take the new version, files you changed are merged and listed
+when they need a look. Options the rules turn on with yours are named and changed too, and a value
+the rules refuse is refused before anything is written.
+
+The database keeps its history: migration folders you have are not rewritten. After the build,
+`ek update` adds a migration per database context for the new tables (`EnableStorage`,
+`EnableStorageAndWebhooks`), or prints the `dotnet ef migrations add` command when it skipped the
+build. It also lists new settings from `.env.example` and the docs to read for each option.
+
+Only turning options on, and moving between values that store nothing (`cache`, `ai`, `agents`,
+the session `codec`), is merged. Turning an option off or changing the database, sign-in, jobs,
+billing, search or messaging would leave data behind, so `ek update` refuses it with a note on what
+happens to the data and a guide for doing it by hand. `architecture`, `tenancy` and the session
+`transport` shape the whole project and cannot change after `ek new`. To drop the sample, use
+`ek remove-example`.
 
 | Flag | Does |
 | --- | --- |
@@ -186,6 +217,7 @@ from the solution file.
 | `--source <dir>` | A folder of template packages to find versions in. Can be repeated. |
 | `--dry-run` | List what would change, write nothing. |
 | `--allow-dirty` | Run on a working tree with uncommitted changes, or outside git. |
+| `--set <name=value>` | Change options (see above). Can be repeated or comma-separated; a bool alone means `true`. |
 | `--no-build` | Do not run `dotnet build` after a merge without conflicts. |
 
 Versions are looked up in the `--source` folders, then `~/.ek/packages`, then downloaded into that

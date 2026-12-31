@@ -133,6 +133,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     internal RabbitMqContainer Broker => _broker;
 
+    internal string BrokerConnectionString => $"amqp://{RabbitMqBuilder.DefaultUsername}:{RabbitMqBuilder.DefaultPassword}@127.0.0.1:{_brokerPort}";
+
 #endif
 #if (UseStorage)
     internal const string StorageAccessKey = "test-access-key";
@@ -375,7 +377,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Search:Meilisearch:SyncIntervalSeconds", "1");
 #endif
 #if (UseMessaging)
-        builder.UseSetting("ConnectionStrings:Messaging", $"amqp://{RabbitMqBuilder.DefaultUsername}:{RabbitMqBuilder.DefaultPassword}@127.0.0.1:{_brokerPort}");
+        builder.UseSetting("ConnectionStrings:Messaging", BrokerConnectionString);
         builder.UseSetting("Messaging:FollowUpAfterSeconds", MessagingTests.FollowUpAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
 #endif
 #if (UseStorage)
@@ -504,6 +506,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 #endif
 #if (UseJobs)
             services.AddScoped<FlakyJob>();
+#endif
+#if (UseMessaging && UseAppEvents)
+            // Sees every app event the listeners get, for the outbox tests.
+            services.AddSingleton<RecordingSink>();
+            services.AddSingleton<IAppEventSink>(provider => provider.GetRequiredService<RecordingSink>());
 #endif
 #if (UseHostedJobs)
             services.AddScoped<CountingRecurringJob>();

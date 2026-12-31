@@ -124,6 +124,9 @@ builder.AddDotnetProject("worker", "../MyProject.Worker/MyProject.Worker.csproj"
 #if (UseRedis)
     .WithReference(cache)
 #endif
+#if (UseMessaging)
+    .WithReference(broker)
+#endif
     .WaitFor(api);
 #endif
 

@@ -30,6 +30,25 @@ public sealed class TenantDatabaseTests(ApiFactory api)
         alice.Client.Dispose();
     }
 
+    [Fact]
+    public async Task Reading_main_database_data_after_entering_an_organization_fails_clearly()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await alice.Client.CreateOrganizationAsync();
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.ForOrganization(organization.Id).GetRequiredService<AppDbContext>();
+
+        // The organization's database has the table too, but empty: finding nothing would look like an answer.
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => db.Memberships.IgnoreQueryFilters().AnyAsync(Token));
+        Assert.Contains("main database", exception.Message, StringComparison.Ordinal);
+
+        await using var main = api.Services.CreateAsyncScope();
+        Assert.True(await main.ServiceProvider.GetRequiredService<AppDbContext>().Memberships.IgnoreQueryFilters()
+            .AnyAsync(membership => membership.OrganizationId == organization.Id, Token));
+        alice.Client.Dispose();
+    }
+
 #if (UseNotes)
     [Fact]
     public async Task An_organizations_notes_live_in_its_database_and_not_in_the_main_one()

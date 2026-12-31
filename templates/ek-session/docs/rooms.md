@@ -71,6 +71,14 @@ shown on a projector): `chat` is then refused with `chat-off`, and no history is
 Keep a game free of I/O, awaits, locks and the clock: it gets the elapsed time as
 an argument, so a unit test can play a whole match in a few lines.
 
+**When an input counts.** `Input` runs as soon as the input reaches the room, between ticks, but the
+game learns the time only in `Tick`. So an input is timed to the tick it arrived before (at 10 ticks
+a second, within 100 ms), and what it changes reaches the other members with the next tick's state.
+That is fair, because the server's clock decides for everyone, and right for most games; when a
+game needs finer timing (who answered first by a few milliseconds), raise `Rooms:TickRate` or count
+the inputs in the order they arrived. A member's own answer can go back at once through
+`TakeDirectMessages`, which runs after every input.
+
 The state is the same bytes for everyone in the room, so it must never hold what only one member may
 see: a player's hand, their own score before the reveal, why their answer was wrong. Queue those as
 `DirectMessage(member.Id, data)` and hand them over in `TakeDirectMessages`; the room sends each to

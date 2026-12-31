@@ -28,10 +28,10 @@ namespace Acme.Notes.Api.Data.Migrations.Readings
                     table.PrimaryKey("PK_Readings", x => new { x.OrganizationId, x.SensorId, x.Time });
                 });
 
-            // Hand-written: turns the table into a TimescaleDB hypertable, split into one-day chunks
-            // (ReadingsDbContext.ChunkInterval). EF Core has no notion of hypertables. Keep this when
-            // the migration is ever regenerated.
-            migrationBuilder.Sql("""SELECT create_hypertable('"Readings"', by_range('Time', INTERVAL '1 day'));""");
+            // Turns the table into a TimescaleDB hypertable split into one-day chunks
+            // (ReadingsDbContext.ChunkInterval), which EF Core has no notion of. Keep this line when the
+            // migration is made again (see Features/Readings/Hypertables.cs).
+            migrationBuilder.CreateHypertable("Readings", "Time", TimeSpan.FromDays(1));
         }
 
         /// <inheritdoc />

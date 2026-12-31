@@ -61,6 +61,11 @@ public sealed class ServerFactory : WebApplicationFactory<Program>, IAsyncLifeti
         // Every test client comes from the same address, like people behind one NAT, and the tests
         // open many rooms at once; RoomGateTests turns the limit back on where it is the subject.
         builder.UseSetting("Rooms:MaxOpenedPerAddress", "0");
+        // These tests watch members join, leave and chat. An app may turn those off in its own
+        // appsettings.json (a big room, a game without chat); the platform tests keep them on, and
+        // the tests about the switches turn them off where they are the subject.
+        builder.UseSetting("Rooms:AnnounceMembers", "true");
+        builder.UseSetting("Rooms:AllowChat", "true");
         // A free port for each test server, so parallel runs and derived servers never clash.
         builder.UseSetting("Udp:Port", "0");
         builder.UseSetting("Auth:SigningKey", TestTokens.Options.SigningKey);

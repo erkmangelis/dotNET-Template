@@ -36,6 +36,21 @@ public sealed class WebAppTests(ServerFactory factory) : IDisposable
         Assert.DoesNotContain("unsafe-inline", policy, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("/assets/app-0ld0ld.js")]
+    [InlineData("/assets/nested/missing")]
+    [InlineData("/missing.png")]
+    public async Task A_missing_file_answers_404_not_the_page(string path)
+    {
+        // A tab still open from an earlier build asks for its old hashed files after a deploy.
+        using var client = CreateClient();
+
+        var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.NotEqual("text/html", response.Content.Headers.ContentType?.MediaType);
+    }
+
     [Fact]
     public async Task Hashed_assets_are_cached_for_good()
     {

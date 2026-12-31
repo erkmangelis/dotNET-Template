@@ -36,7 +36,7 @@ internal static class WebApp
         app.MapFallback(async context =>
         {
             var index = app.Environment.WebRootFileProvider.GetFileInfo("index.html");
-            if (SecurityHeaders.IsApi(context.Request.Path) || !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) || !index.Exists)
+            if (SecurityHeaders.IsApi(context.Request.Path) || IsMissingFile(context.Request.Path) || !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) || !index.Exists)
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 return;
@@ -48,4 +48,13 @@ internal static class WebApp
         }).ExcludeFromDescription();
         return app;
     }
+
+    /// <summary>
+    /// A file that is not there: anything under <c>/assets</c>, or a last segment with an extension
+    /// (<c>/favicon.png</c>). The page in its place would be a <c>200 text/html</c> that the browser
+    /// refuses to run as a script or show as an image, as for a hashed file of an earlier build in a
+    /// tab left open during a deploy. A 404 says what happened. App routes have no extension.
+    /// </summary>
+    public static bool IsMissingFile(PathString path) =>
+        path.StartsWithSegments(AssetsPath) || Path.HasExtension(path.Value ?? "");
 }

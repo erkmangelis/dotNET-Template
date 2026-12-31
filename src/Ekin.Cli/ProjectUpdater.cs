@@ -2,17 +2,36 @@ using System.Diagnostics;
 
 namespace Ekin.Cli;
 
-public sealed record UpdateRequest(string ProjectDirectory, string? From, string? To, bool DryRun, bool AllowDirty);
+public sealed record UpdateRequest(string ProjectDirectory, string? From, string? To, bool DryRun, bool AllowDirty)
+{
+    /// <summary><c>--set option=value</c>: options to change at the same time, turning them on.</summary>
+    public IReadOnlyDictionary<string, string> Set { get; init; } = new Dictionary<string, string>();
+}
 
 public sealed record RemoveExampleRequest(string ProjectDirectory, bool DryRun, bool AllowDirty);
 
+/// <summary>
+/// A migrations folder whose files the merge left as the project had them (a database may already
+/// have them applied): a new migration named <see cref="Name"/> must take the model from there.
+/// </summary>
+/// <param name="Project">The project folder, relative to the root (src/MyApp.Api).</param>
+/// <param name="Context">The DbContext the folder's snapshot is for.</param>
+/// <param name="OutputDirectory">The folder, relative to <paramref name="Project"/> (Data/Migrations).</param>
+public sealed record KeptMigrations(string Project, string Context, string OutputDirectory, string Name)
+{
+    public string Command => $"dotnet ef migrations add {Name} --project {Project} --context {Context} --output-dir {OutputDirectory}";
+}
+
 public sealed record UpdateResult(string FromVersion, string ToVersion, IReadOnlyList<FileChange> Changes)
 {
-    /// <summary>
-    /// For <c>ek remove-example</c>: the folder (relative to the project) whose migrations were kept
-    /// as they are, so a new migration must remove the example's tables; null when there is none.
-    /// </summary>
-    public string? KeptMigrationsProject { get; init; }
+    /// <summary>Migration folders kept as they are; each needs a new migration once the project builds.</summary>
+    public IReadOnlyList<KeptMigrations> KeptMigrations { get; init; } = [];
+
+    /// <summary>For <c>--set</c>: the options that changed (also those a rule set), old and new value.</summary>
+    public IReadOnlyList<(string Option, string From, string To)> OptionChanges { get; init; } = [];
+
+    /// <summary>Settings the new version or options add to .env.example: they need a value where the app runs.</summary>
+    public IReadOnlyList<string> NewSettings { get; init; } = [];
 
     public int Conflicts => Changes.Count(change => change.Kind == ChangeKind.Conflict);
 }
@@ -66,20 +85,38 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
             log.WriteLine($"warning: option '{dropped}' no longer exists in {toVersion}; it is dropped.");
         }
 
-        var resolved = SpecResolver.Resolve(catalog, name, null, known);
-        if (!resolved.Succeeded)
+        ResolvedSpec spec;
+        var optionChanges = new List<(string Option, string From, string To)>();
+        if (request.Set.Count == 0)
         {
-            throw new SpecException($"The project's options are not supported by {toVersion}:\n  {string.Join("\n  ", resolved.Errors)}");
+            var resolved = SpecResolver.Resolve(catalog, name, null, known);
+            if (!resolved.Succeeded)
+            {
+                throw new SpecException($"The project's options are not supported by {toVersion}:\n  {string.Join("\n  ", resolved.Errors)}");
+            }
+
+            spec = resolved.Spec!;
+        }
+        else
+        {
+            if (fromVersion != toVersion)
+            {
+                throw new SpecException($"The project is at {fromVersion}. Update it to {toVersion} first and commit ('ek update{(request.To is null ? "" : $" --to {request.To}")}'), then run 'ek update --set' again, so each step is a diff of its own.");
+            }
+
+            spec = ResolveWithChanges(name, known, request.Set, toPackage, optionChanges);
         }
 
         var work = Directory.CreateTempSubdirectory("ek-update-").FullName;
         try
         {
-            log.WriteLine($"Generating {name} at {fromVersion} and {toVersion}");
+            log.WriteLine(request.Set.Count == 0
+                ? $"Generating {name} at {fromVersion} and {toVersion}"
+                : $"Generating {name} at {toVersion} as it is and with {string.Join(", ", optionChanges.Select(change => $"{change.Option} {change.To}"))}");
             var before = await GenerateAsync(fromPackage, name, Path.Combine(work, "before"),
                 origin.Options.SelectMany(pair => new[] { $"--{pair.Key}", pair.Value }), cancellationToken);
             var after = await GenerateAsync(toPackage, name, Path.Combine(work, "after"),
-                ArgumentsFor(toPackage, toVersion, resolved.Spec!), cancellationToken);
+                ArgumentsFor(toPackage, toVersion, spec), cancellationToken);
 
             byte[]? Project(string path)
             {
@@ -88,18 +125,182 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
             }
 
             ThreeWayMerge.AlignGuids(before, after, Project);
-            var changes = ThreeWayMerge.Plan(before, after, Project, ThreeWayMerge.GitMergeFile(fromVersion, toVersion));
+            IReadOnlyList<FileChange> changes = ThreeWayMerge.Plan(before, after, Project,
+                ThreeWayMerge.GitMergeFile(fromVersion, request.Set.Count == 0 ? toVersion : $"{toVersion} with {string.Join(", ", optionChanges.Select(change => $"{change.Option} {change.To}"))}"),
+                ProjectTypes(root));
+            IReadOnlyList<KeptMigrations> kept = [];
+            if (request.Set.Count > 0)
+            {
+                // Turning an option on can change the model of a context the project already has
+                // (file records on the app's context, say). The template would swap in another set of
+                // migrations; the project's stay, and a new migration takes the difference.
+                (changes, kept) = KeepExistingMigrations(root, before, changes, OptionChanges.MigrationName(optionChanges.Select(change => change.Option)));
+            }
+
             if (!request.DryRun)
             {
                 Apply(root, changes);
             }
 
-            return new UpdateResult(fromVersion, toVersion, changes);
+            return new UpdateResult(fromVersion, toVersion, changes)
+            {
+                KeptMigrations = kept,
+                OptionChanges = optionChanges,
+                NewSettings = NewSettings(before, after),
+            };
         }
         finally
         {
             Directory.Delete(work, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// The options with <paramref name="set"/> applied, through the rules: an option at its default
+    /// may take the value a rule needs (a database for file records), and every change, asked for or
+    /// set by a rule, must be one <see cref="OptionChanges"/> allows.
+    /// </summary>
+    private ResolvedSpec ResolveWithChanges(string name, Dictionary<string, string> known, IReadOnlyDictionary<string, string> set,
+        string package, List<(string Option, string From, string To)> changes)
+    {
+        var takes = DotnetNew.ParametersOf(package, catalog.Template.ShortName);
+        var current = catalog.Options.ToDictionary(option => option.Name, option => known.GetValueOrDefault(option.Name, option.Default));
+        var explicitOptions = current.Where(pair => pair.Value != catalog.FindOption(pair.Key)!.Default).ToDictionary();
+        foreach (var (option, value) in set)
+        {
+            var found = catalog.FindOption(option) ?? throw new SpecException($"Unknown option '{option}'. Options: {string.Join(", ", catalog.Options.Select(o => o.Name))}.");
+            if (!found.Allows(value))
+            {
+                throw new SpecException($"'{value}' is not a value of {option}. Values: {string.Join(", ", found.Choices.Select(choice => choice.Value))}.");
+            }
+
+            if (takes is not null && !takes.Contains(option))
+            {
+                throw new SpecException($"The template the project uses has no option '{option}'.");
+            }
+
+            explicitOptions[option] = value;
+        }
+
+        var resolved = SpecResolver.Resolve(catalog, name, null, explicitOptions);
+        if (!resolved.Succeeded)
+        {
+            throw new SpecException($"These options do not fit together:\n  {string.Join("\n  ", resolved.Errors)}");
+        }
+
+        var refusals = new List<string>();
+        foreach (var option in catalog.Options)
+        {
+            var from = current[option.Name];
+            var to = resolved.Spec!.Options[option.Name];
+            if (from == to)
+            {
+                continue;
+            }
+
+            changes.Add((option.Name, from, to));
+            if (OptionChanges.Refusal(option, from, to) is { } refusal)
+            {
+                refusals.Add(set.ContainsKey(option.Name) ? refusal : $"{refusal} (A rule needs this for {string.Join(", ", set.Keys)}: {resolved.Spec.Implied.FirstOrDefault(item => item.Option == option.Name)?.Rule.Reason})");
+            }
+        }
+
+        if (refusals.Count > 0)
+        {
+            throw new SpecException(string.Join("\n", refusals));
+        }
+
+        if (changes.Count == 0)
+        {
+            throw new SpecException($"The project already has {string.Join(", ", set.Select(pair => $"{pair.Key} {pair.Value}"))}.");
+        }
+
+        foreach (var implied in resolved.Spec!.Implied.Where(item => !set.ContainsKey(item.Option) && current[item.Option] != item.Value))
+        {
+            log.WriteLine($"{implied.Option}: {implied.Value} ({implied.Rule.Reason})");
+        }
+
+        return resolved.Spec;
+    }
+
+    /// <summary>
+    /// Drops the merge's changes to migration folders the project already has, and names the new
+    /// migration each of them needs. A migrations folder is one with a model snapshot in it; a folder
+    /// the project does not have yet (a feature with a context of its own) comes in whole.
+    /// </summary>
+    public static (IReadOnlyList<FileChange> Changes, IReadOnlyList<KeptMigrations> Kept) KeepExistingMigrations(
+        string root, IReadOnlyDictionary<string, GeneratedFile> before, IReadOnlyList<FileChange> changes, string migrationName)
+    {
+        var folders = before.Keys
+            .Where(path => path.EndsWith("ModelSnapshot.cs", StringComparison.Ordinal) && path.Contains("/Migrations", StringComparison.Ordinal))
+            .ToDictionary(path => path[..path.LastIndexOf('/')], path => Path.GetFileName(path)[..^"ModelSnapshot.cs".Length], StringComparer.Ordinal);
+        var kept = new List<KeptMigrations>();
+        var remaining = new List<FileChange>();
+        foreach (var change in changes)
+        {
+            var folder = change.Path.Contains('/') ? change.Path[..change.Path.LastIndexOf('/')] : "";
+            if (folders.TryGetValue(folder, out var context) && Directory.Exists(Path.Combine(root, folder)))
+            {
+                var parts = folder.Split('/');
+                var project = parts.Length > 2 && parts[0] == "src" ? $"src/{parts[1]}" : parts[0];
+                var output = folder[(project.Length + 1)..];
+                if (!kept.Any(item => item.Context == context && item.OutputDirectory == output))
+                {
+                    kept.Add(new KeptMigrations(project, context, output, migrationName));
+                }
+
+                continue;
+            }
+
+            remaining.Add(change);
+        }
+
+        return (remaining, kept);
+    }
+
+    /// <summary>Keys .env.example gains between two generations: settings that need a value where the app runs.</summary>
+    private static List<string> NewSettings(IReadOnlyDictionary<string, GeneratedFile> before, IReadOnlyDictionary<string, GeneratedFile> after)
+    {
+        static HashSet<string> Keys(IReadOnlyDictionary<string, GeneratedFile> tree) =>
+            tree.TryGetValue(".env.example", out var file)
+                ? System.Text.Encoding.UTF8.GetString(file.Content).Split('\n')
+                    .Select(line => line.Trim())
+                    .Where(line => line.Length > 0 && !line.StartsWith('#') && line.Contains('='))
+                    .Select(line => line[..line.IndexOf('=')].Trim())
+                    .ToHashSet(StringComparer.Ordinal)
+                : [];
+        var old = Keys(before);
+        return [.. Keys(after).Where(key => !old.Contains(key)).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// The C# types the project declares, by file, outside bin and obj: a file the template adds
+    /// that declares one of them again means the project already solved what the file is for.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ProjectTypes(string root)
+    {
+        var types = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!Directory.Exists(root))
+        {
+            return types;
+        }
+
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        foreach (var file in Directory.EnumerateFiles(root, "*.cs", options))
+        {
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (relative.Split('/').Any(part => part is "bin" or "obj" or ".git" or "node_modules"))
+            {
+                continue;
+            }
+
+            foreach (var type in MergeCheck.DeclaredTypes(File.ReadAllBytes(file)))
+            {
+                types.TryAdd(type, relative);
+            }
+        }
+
+        return types;
     }
 
     /// <summary>
@@ -170,21 +371,17 @@ public sealed class ProjectUpdater(Catalog catalog, TemplatePackages packages, T
             }
 
             ThreeWayMerge.AlignGuids(before, after, Project);
-            var planned = ThreeWayMerge.Plan(before, after, Project, ThreeWayMerge.GitMergeFile($"{version} with {current}", $"{version} without"));
+            var planned = ThreeWayMerge.Plan(before, after, Project, ThreeWayMerge.GitMergeFile($"{version} with {current}", $"{version} without"), ProjectTypes(root));
 
-            // The app context's migrations (not the feature modules' in folders below it) are swapped
-            // for a blank set by the template. Keep the project's: they may be applied somewhere already.
-            var migrations = $"src/{name}.Api/Data/Migrations/";
-            bool IsAppMigration(FileChange change) =>
-                change.Path.StartsWith(migrations, StringComparison.Ordinal) && !change.Path[migrations.Length..].Contains('/');
-            var keepsMigrations = planned.Any(IsAppMigration) && Directory.Exists(Path.Combine(root, migrations));
-            var changes = planned.Where(change => !IsAppMigration(change)).ToList();
+            // The template swaps the app context's migrations for a blank set. Keep the project's:
+            // they may be applied somewhere already, and a new migration drops the example's tables.
+            var (changes, kept) = KeepExistingMigrations(root, before, planned, "RemoveExample");
             if (!request.DryRun)
             {
                 Apply(root, changes);
             }
 
-            return new UpdateResult(version, version, changes) { KeptMigrationsProject = keepsMigrations ? $"src/{name}.Api" : null };
+            return new UpdateResult(version, version, changes) { KeptMigrations = kept };
         }
         finally
         {

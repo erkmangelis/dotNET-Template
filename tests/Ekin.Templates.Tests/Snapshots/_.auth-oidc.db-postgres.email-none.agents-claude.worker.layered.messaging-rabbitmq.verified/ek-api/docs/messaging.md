@@ -30,6 +30,13 @@ out when the broker is back; `MessagingTests` stops the broker, creates a note, 
 checks the event still arrives. Delivery is **at least once**: a consumer can see an event twice, so
 handlers must be idempotent (the inbox already drops exact duplicates).
 
+## The worker sends, the API handles
+
+The worker registers a send-only bus (`builder.AddMessaging(listen: false)`): no handlers, no
+listening. A job in the worker publishes through `IDbContextOutbox<AppDbContext>` exactly as an
+endpoint does, and the message goes to the API's queue, so each message keeps one handler in one
+process. `compose.yaml` and the AppHost give the worker the broker's connection string.
+
 ## The follow-up workflow
 
 `NoteFollowUp` is a saga, a small state machine kept in the database:

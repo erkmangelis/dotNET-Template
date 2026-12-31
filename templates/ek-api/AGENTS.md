@@ -289,6 +289,8 @@ fits the task instead of improvising:
   readings query has a time range. Hand-written SQL on readings passes values as parameters and
   names the organization itself where there is one, because it skips the tenant filter. See
   `docs/time-series.md`.
+  A new time-series table is made a hypertable in its migration with
+  `migrationBuilder.CreateHypertable`, never with hand-written SQL.
 <!--#endif -->
 <!--#if (UseMarten) -->
 - Use Marten documents only for data read and written whole, with no relations; everything else
@@ -341,6 +343,11 @@ fits the task instead of improvising:
 <!--#if (UseRealtime || UseWebhooks) -->
 - Publish changes with `AppEvents.PublishAsync` after saving, with a type from `AppEventTypes`;
   real-time clients and webhook subscribers both get it from there.
+<!--#if (UseMessaging) -->
+  Where the change is saved through `IDbContextOutbox`, pass the outbox
+  (`AppEvents.PublishAsync(outbox, event)` before `SaveChangesAndFlushMessagesAsync`), so the event
+  commits with the change and survives a crash.
+<!--#endif -->
 <!--#endif -->
 <!--#if (UseRealtime) -->
 <!--#if (UseAuth) -->

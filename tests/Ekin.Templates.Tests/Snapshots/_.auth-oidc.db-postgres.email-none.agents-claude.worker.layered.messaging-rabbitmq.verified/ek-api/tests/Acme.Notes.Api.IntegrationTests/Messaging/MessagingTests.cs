@@ -1,4 +1,8 @@
-﻿using System.Net.Http.Json;
+﻿extern alias worker;
+
+using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Wolverine.EntityFrameworkCore;
 
 namespace Acme.Notes.Api.IntegrationTests.Messaging;
 
@@ -62,6 +66,24 @@ public sealed class MessagingTests(ApiFactory api) : IAsyncLifetime
 
         // Once the broker is back, the outbox sends it and the saga runs as usual.
         await Eventually.HoldsAsync(() => Task.FromResult(IsDue(note.Id)), due => due);
+    }
+
+    [Fact]
+    public async Task The_worker_sends_messages_through_the_outbox()
+    {
+        await using var workerApp = new WorkerTests.WorkerFactory(api, $"worker_{Guid.NewGuid():N}");
+        await using var scope = workerApp.Services.CreateAsyncScope();
+        var outbox = scope.ServiceProvider.GetRequiredService<IDbContextOutbox<AppDbContext>>();
+        var id = Guid.NewGuid();
+
+        await using (var transaction = await outbox.DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken))
+        {
+            await outbox.PublishAsync(new NoteCreated(id, Guid.NewGuid().ToString(), "From the worker", DateTimeOffset.UtcNow));
+            await outbox.SaveChangesAndFlushMessagesAsync(TestContext.Current.CancellationToken);
+        }
+
+        // The worker only sends; the API received it and its saga ran as for its own notes.
+        await Eventually.HoldsAsync(() => Task.FromResult(IsDue(id)), due => due);
     }
 
     private bool IsDue(Guid noteId) =>

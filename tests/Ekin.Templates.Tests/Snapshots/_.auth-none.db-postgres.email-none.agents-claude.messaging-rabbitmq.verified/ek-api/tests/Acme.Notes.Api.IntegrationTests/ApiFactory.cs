@@ -29,6 +29,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     internal RabbitMqContainer Broker => _broker;
 
+    internal string BrokerConnectionString => $"amqp://{RabbitMqBuilder.DefaultUsername}:{RabbitMqBuilder.DefaultPassword}@127.0.0.1:{_brokerPort}";
+
     // Set once this app is up. Apps that tests start from it (WithWebHostBuilder) then run no
     // background workers of their own (see WithoutDeliveryLoops and Jobs:RunServer), so they never
     // claim this app's work and stop in the middle of it, leaving it leased until the claim expires.
@@ -75,7 +77,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Api:UseHttpsRedirection", "false");
         builder.UseSetting("ConnectionStrings:Default", _database.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
-        builder.UseSetting("ConnectionStrings:Messaging", $"amqp://{RabbitMqBuilder.DefaultUsername}:{RabbitMqBuilder.DefaultPassword}@127.0.0.1:{_brokerPort}");
+        builder.UseSetting("ConnectionStrings:Messaging", BrokerConnectionString);
         builder.UseSetting("Messaging:FollowUpAfterSeconds", MessagingTests.FollowUpAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.ConfigureLogging(logging => logging.AddFakeLogging());
         builder.ConfigureTestServices(services =>

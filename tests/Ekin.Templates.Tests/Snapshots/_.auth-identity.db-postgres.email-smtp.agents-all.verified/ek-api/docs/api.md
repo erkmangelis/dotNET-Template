@@ -83,3 +83,20 @@ key when you retry after a timeout or a dropped connection:
 Keys belong to the caller who sent them and are kept for 24 hours (`Idempotency:RetentionHours`).
 To make another endpoint retry-safe, add `.WithIdempotency()` to it. PUT and DELETE need no key:
 repeating them gives the same result.
+
+## Routes Ekin already uses
+
+Pick paths for your own endpoints that are not on this list, so a later `ek update` or
+`ek update --set` never brings in a route that clashes with yours. Every path under `/v1` comes from a
+group here; add your own groups next to them in `Program.cs`.
+
+| Path | What it is |
+| --- | --- |
+| `/health/live`, `/health/ready` | Health checks for the container and the load balancer |
+| `/openapi/...`, `/scalar` | The API description and its reference page, when `Api:ExposeOpenApi` is on (Development) |
+| `/v1/notes`, `/v2/notes`, `/v1/admin/notes` | The sample feature; `ek remove-example` takes it out |
+| `/v1/auth/...` | Sign-up, sign-in, tokens, two-factor, passkeys, sessions, re-authentication |
+| `/v1/me`, `/v1/api-keys` | The caller's profile and API keys |
+| `/v1/admin/...` | Admin endpoints; each feature below adds its own group there |
+| `/v1/admin/audit` | Audit history |
+| `/v1/admin/users` | Adding people |

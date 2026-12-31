@@ -37,10 +37,10 @@ public static partial class ProjectBuild
     }
 
     /// <summary>
-    /// Restores the project's local tools and adds an EF Core migration for the app's own context,
-    /// as docs/database.md tells people to. Used by <c>ek remove-example</c>.
+    /// Restores the project's local tools and adds an EF Core migration to a kept migrations folder,
+    /// as docs/database.md tells people to. Used by <c>ek remove-example</c> and <c>ek update --set</c>.
     /// </summary>
-    public static async Task<BuildOutcome> AddMigrationAsync(string root, string project, string name, CancellationToken cancellationToken)
+    public static async Task<BuildOutcome> AddMigrationAsync(string root, KeptMigrations kept, CancellationToken cancellationToken)
     {
         var restore = await RunDotnetAsync(root, ["tool", "restore"], cancellationToken);
         if (!restore.Succeeded)
@@ -49,8 +49,37 @@ public static partial class ProjectBuild
         }
 
         return await RunDotnetAsync(root,
-            ["ef", "migrations", "add", name, "--project", project, "--context", "AppDbContext", "--output-dir", "Data/Migrations"],
+            ["ef", "migrations", "add", kept.Name, "--project", kept.Project, "--context", kept.Context, "--output-dir", kept.OutputDirectory, "--no-build"],
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether the context's model differs from its last migration (true), not (false), or whether
+    /// that could not be told (null: then a migration is added and EF Core says what it found).
+    /// </summary>
+    public static async Task<bool?> HasPendingModelChangesAsync(string root, KeptMigrations kept, CancellationToken cancellationToken)
+    {
+        var restore = await RunDotnetAsync(root, ["tool", "restore"], cancellationToken);
+        if (!restore.Succeeded)
+        {
+            return null;
+        }
+
+        var start = new ProcessStartInfo("dotnet", ["ef", "migrations", "has-pending-model-changes", "--project", kept.Project, "--context", kept.Context, "--no-build"])
+        {
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        using var process = Process.Start(start) ?? throw new SpecException("Could not start dotnet ef.");
+        var output = await process.StandardOutput.ReadToEndAsync(cancellationToken) + await process.StandardError.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        if (process.ExitCode == 0)
+        {
+            return false;
+        }
+
+        return output.Contains("Changes have been made to the model", StringComparison.Ordinal) ? true : null;
     }
 
     private static async Task<BuildOutcome> RunDotnetAsync(string root, string[] arguments, CancellationToken cancellationToken)

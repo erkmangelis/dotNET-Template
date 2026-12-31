@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
@@ -373,5 +374,111 @@ internal sealed class TenantConnectionInterceptor(TenantDatabases databases) : D
         {
             context.Database.SetConnectionString(target);
         }
+    }
+}
+
+/// <summary>
+/// Accounts, organizations, memberships, invitations, settings and support sessions live in the main
+/// database only. An organization's database has the same tables (it gets every migration), but empty,
+/// so reading one there after <see cref="TenantContext.Enter"/> would quietly find nothing, and writing
+/// one would put it where nobody looks. This stops such a command with an error that says what to do.
+/// Migrations are let through: they create the tables everywhere.
+/// </summary>
+internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandInterceptor
+{
+    /// <summary>The app's entity types that live in the main database only, by name.</summary>
+    private static readonly HashSet<string> _mainOnly = new(StringComparer.Ordinal)
+    {
+        "Organization", "OrganizationSettings", "Membership", "Invitation", "ImpersonationSession", "AccountDeletion", "UserSession",
+    };
+
+    // Per model (one per context type): the quoted table names to look for in a command.
+    private readonly ConcurrentDictionary<IModel, string[]> _tables = new();
+
+    public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+    {
+        Check(command, eventData);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        Check(command, eventData);
+        return ValueTask.FromResult(result);
+    }
+
+    public override InterceptionResult<object> ScalarExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<object> result)
+    {
+        Check(command, eventData);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<object> result, CancellationToken cancellationToken = default)
+    {
+        Check(command, eventData);
+        return ValueTask.FromResult(result);
+    }
+
+    public override InterceptionResult<int> NonQueryExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<int> result)
+    {
+        Check(command, eventData);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        Check(command, eventData);
+        return ValueTask.FromResult(result);
+    }
+
+    private void Check(DbCommand command, CommandEventData eventData)
+    {
+        if (eventData.CommandSource is CommandSource.Migrations || eventData.Context is not AppDbContext context)
+        {
+            return;
+        }
+
+        // The interceptor that routes the context has run by now: anything but the main connection
+        // string is an organization's database.
+        var current = context.Database.GetConnectionString();
+        if (current is null || string.Equals(current, databases.ConnectionStringFor(TenantDatabase.Main), StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var tables = _tables.GetOrAdd(context.Model, Tables);
+        var table = tables.FirstOrDefault(name => command.CommandText.Contains(name, StringComparison.Ordinal));
+        if (table is not null)
+        {
+            throw new InvalidOperationException(
+                $"{table} lives in the main database, but this scope works in an organization's own database (TenantContext.Enter), " +
+                "where that table is empty. Read it before entering the organization, or in a scope of its own. See docs/tenancy.md.");
+        }
+    }
+
+    private static string[] Tables(IModel model) =>
+        [.. model.GetEntityTypes()
+            .Where(type => _mainOnly.Contains(type.ClrType.Name) && type.ClrType.Assembly == typeof(AppDbContext).Assembly
+                || IsIdentity(type.ClrType))
+            .Select(type => type.GetTableName())
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .Select(name => $"\"{name}\"")];
+
+    /// <summary>ASP.NET Core Identity's users, roles, claims, logins and tokens.</summary>
+    private static bool IsIdentity(Type type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.Namespace?.StartsWith("Microsoft.AspNetCore.Identity", StringComparison.Ordinal) == true)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

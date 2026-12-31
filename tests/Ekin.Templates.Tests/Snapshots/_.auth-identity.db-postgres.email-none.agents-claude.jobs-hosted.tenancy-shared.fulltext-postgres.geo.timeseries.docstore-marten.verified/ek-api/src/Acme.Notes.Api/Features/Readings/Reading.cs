@@ -45,7 +45,7 @@ internal sealed class ReadingsDbContext(DbContextOptions<ReadingsDbContext> opti
     public const string HistoryTable = "__EFMigrationsHistory_Readings";
 
     /// <summary>How much time one chunk of the hypertable holds. Retention drops whole chunks.</summary>
-    public const string ChunkInterval = "1 day";
+    public static readonly TimeSpan ChunkInterval = TimeSpan.FromDays(1);
 
     public DbSet<Reading> Readings => Set<Reading>();
 

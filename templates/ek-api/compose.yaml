@@ -201,6 +201,9 @@ services:
 #if (UseRedis)
       ConnectionStrings__Cache: cache:6379,password=${CACHE_PASSWORD:?set CACHE_PASSWORD in .env}
 #endif
+#if (UseMessaging)
+      ConnectionStrings__Messaging: amqp://app:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@broker:5672
+#endif
 #if (UseMedia)
       Storage__ServiceUrl: ${STORAGE_SERVICE_URL:-http://storage:9000}
       Storage__PublicServiceUrl: ${STORAGE_PUBLIC_URL:-http://localhost:9000}
@@ -237,6 +240,10 @@ services:
 #endif
 #if (UseRedis)
       cache:
+        condition: service_healthy
+#endif
+#if (UseMessaging)
+      broker:
         condition: service_healthy
 #endif
 #endif

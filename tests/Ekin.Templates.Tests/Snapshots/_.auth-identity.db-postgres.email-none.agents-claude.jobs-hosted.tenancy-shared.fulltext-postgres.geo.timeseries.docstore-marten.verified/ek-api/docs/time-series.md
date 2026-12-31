@@ -23,9 +23,27 @@ A hypertable looks like one table but is split by time into chunks (one day each
 
 It stays PostgreSQL: the same connection, backups, EF Core context and SQL.
 
-The first migration turns the table into a hypertable with a hand-written
-`SELECT create_hypertable(...)`, because EF Core knows nothing of hypertables. Keep that line if you
-ever regenerate the migration.
+The first migration turns the table into a hypertable with
+`migrationBuilder.CreateHypertable("Readings", "Time", TimeSpan.FromDays(1))`
+(`Features/Readings/Hypertables.cs`), because EF Core knows nothing of hypertables. Keep that line if
+you ever make the migration again.
+
+### A time-series table of your own
+
+Add the entity and its configuration to `ReadingsDbContext` (or a context of its own), with the time
+column in the primary key, then add the migration and call the helper after `CreateTable`:
+
+```bash
+dotnet ef migrations add Measurements --project src/Acme.Notes.Api --context ReadingsDbContext --output-dir Data/Migrations/Readings
+```
+
+```csharp
+migrationBuilder.CreateTable(name: "Measurements", /* as EF Core wrote it */);
+migrationBuilder.CreateHypertable("Measurements", "Time", TimeSpan.FromDays(1));
+```
+
+Pick the chunk size you would delete at once: retention drops whole chunks. Queries on it follow the
+same rules as readings: a time range on every one, parameters for every value.
 
 ## Ingestion
 

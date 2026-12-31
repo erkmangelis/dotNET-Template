@@ -30,6 +30,33 @@ out when the broker is back; `MessagingTests` stops the broker, creates a note, 
 checks the event still arrives. Delivery is **at least once**: a consumer can see an event twice, so
 handlers must be idempotent (the inbox already drops exact duplicates).
 
+<!--#if (UseAppEvents) -->
+## App events through the outbox
+
+App events (what real-time clients, webhook subscribers and the search index get) take the same
+path. `NoteService` hands its event to the outbox before the commit:
+
+```csharp
+await events.PublishAsync(outbox, NoteEvent(AppEventTypes.NoteCreated, note)); // stored with the change
+await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
+```
+
+The event is saved as an `AppEventMessage` in the same transaction and, after the commit, goes to a
+durable local queue in the API, where `AppEventMessageHandler` hands it to the listeners. A crash
+between the commit and the delivery delays the event; it never loses it. Listeners can see an event
+twice, so they must be safe to run twice. `AppEvents.PublishAsync(appEvent)` without an outbox still
+delivers at once, in memory, for work that has no transaction of its own.
+
+<!--#endif -->
+<!--#if (UseWorker) -->
+## The worker sends, the API handles
+
+The worker registers a send-only bus (`builder.AddMessaging(listen: false)`): no handlers, no
+listening. A job in the worker publishes through `IDbContextOutbox<AppDbContext>` exactly as an
+endpoint does, and the message goes to the API's queue, so each message keeps one handler in one
+process. `compose.yaml` and the AppHost give the worker the broker's connection string.
+
+<!--#endif -->
 ## The follow-up workflow
 
 `NoteFollowUp` is a saga, a small state machine kept in the database:

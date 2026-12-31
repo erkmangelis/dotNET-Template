@@ -38,13 +38,15 @@ public sealed class WorkerTests(ApiFactory api)
             notes => notes.Count == 1);
     }
 
-    private sealed class WorkerFactory(ApiFactory api, string queue) : WebApplicationFactory<worker::Program>
+    /// <summary>The worker, against the test API's database (and broker), on a job queue of its own.</summary>
+    internal sealed class WorkerFactory(ApiFactory api, string queue) : WebApplicationFactory<worker::Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Default", api.ConnectionString);
             builder.UseSetting("Jobs:Queue", queue);
+            builder.UseSetting("ConnectionStrings:Messaging", api.BrokerConnectionString);
             builder.UseSetting("Jobs:PollIntervalSeconds", "1");
             // Hangfire keeps the retry filter in a static, so the worker's settings would replace the
             // test API's for every job in this process; keep them the same.

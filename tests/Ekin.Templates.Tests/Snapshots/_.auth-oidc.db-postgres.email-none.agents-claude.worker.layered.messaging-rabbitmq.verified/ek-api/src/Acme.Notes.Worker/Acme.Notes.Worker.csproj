@@ -25,6 +25,7 @@
     <Using Include="Acme.Notes.Api.Infrastructure" />
     <Using Include="Acme.Notes.Api.Infrastructure.Idempotency" />
     <Using Include="Acme.Notes.Api.Infrastructure.Jobs" />
+    <Using Include="Acme.Notes.Api.Infrastructure.Messaging" />
   </ItemGroup>
 
   <ItemGroup>

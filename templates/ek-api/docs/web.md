@@ -28,6 +28,10 @@ time. CI builds it and runs `npm audit` on what ships.
   `/openapi` answer 404 from the API when nothing matches, not HTML with a 200. A client that calls a
   wrong API path sees the mistake. Add a prefix to `SecurityHeaders.IsApi` when you map routes of
   your own outside `/v{n}`.
+- A file that is not there answers 404, not the page: anything under `/assets/`, or a path whose
+  last segment has an extension (`/logo.png`). A tab left open during a deploy asks for the old
+  build's hashed files; a 404 lets it fail plainly instead of running HTML as a script. Keep dots out
+  of the app's own routes (`/people/42`, not `/people/ann.lee`), or they answer 404 too.
 - Without a built app (`wwwroot` empty), other paths answer 404.
 
 ## Content-Security-Policy
