@@ -478,10 +478,11 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
             return;
         }
 
-        // The interceptor that routes the context has run by now: anything but the main connection
-        // string is an organization's database.
+        // The interceptor that routes the context has run by now: any database but the main one is an
+        // organization's. Compared by database, not by the whole string: an open SQL Server connection
+        // leaves out its password.
         var current = context.Database.GetConnectionString();
-        if (current is null || string.Equals(current, databases.ConnectionStringFor(TenantDatabase.Main), StringComparison.Ordinal))
+        if (current is null || string.Equals(DatabaseOf(current), DatabaseOf(databases.ConnectionStringFor(TenantDatabase.Main)), StringComparison.Ordinal))
         {
             return;
         }
@@ -495,6 +496,15 @@ internal sealed class MainDatabaseGuard(TenantDatabases databases) : DbCommandIn
                 "where that table is empty. Read it before entering the organization, or in a scope of its own. See docs/tenancy.md.");
         }
     }
+
+    private static string DatabaseOf(string connectionString) =>
+#if (UsePostgres)
+        new NpgsqlConnectionStringBuilder(connectionString).Database ?? "";
+#elif (UseSqlServer)
+        new SqlConnectionStringBuilder(connectionString).InitialCatalog;
+#else
+        Path.GetFullPath(new SqliteConnectionStringBuilder(connectionString).DataSource);
+#endif
 
     private static string[] Tables(IModel model) =>
         [.. model.GetEntityTypes()
