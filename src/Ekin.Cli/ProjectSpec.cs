@@ -27,7 +27,15 @@ public sealed record ProjectSpec
 
     public IReadOnlyDictionary<string, string> Options { get; init; } = new Dictionary<string, string>();
 
-    private static readonly string[] KnownProperties = ["$schema", "specVersion", "template", "package", "version", "name", "preset", "options"];
+    /// <summary>
+    /// Set by <c>ek remove-example</c> when the project took the sample out by hand and its options
+    /// cannot be generated without it: <c>ek update</c> then leaves out the sample's files.
+    /// </summary>
+    public bool ExampleRemoved { get; init; }
+
+    public const string ExampleRemovedProperty = "exampleRemoved";
+
+    private static readonly string[] KnownProperties = ["$schema", "specVersion", "template", "package", "version", "name", "preset", "options", ExampleRemovedProperty];
 
     public static ProjectSpec Read(string path)
     {
@@ -64,10 +72,56 @@ public sealed record ProjectSpec
             Version = node["version"]?.GetValue<string>(),
             Name = node["name"]?.GetValue<string>(),
             Preset = node["preset"]?.GetValue<string>(),
+            ExampleRemoved = node[ExampleRemovedProperty]?.GetValue<bool>() ?? false,
             Options = node["options"] is JsonObject options
                 ? options.ToDictionary(pair => pair.Key, pair => Catalog.Value(pair.Value ?? throw new InvalidDataException($"Option '{pair.Key}' is null.")))
                 : new Dictionary<string, string>(),
         };
+    }
+
+    /// <summary>
+    /// template-origin.json with <see cref="ExampleRemoved"/> set (true) or taken out (false), the
+    /// rest as it was. The template writes the file without it, so an update compares and merges the
+    /// file without it, then sets it again.
+    /// </summary>
+    public static byte[] WithExampleRemoved(byte[] json, bool removed)
+    {
+        var text = System.Text.Encoding.UTF8.GetString(json);
+        var node = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
+            ?? throw new InvalidDataException("A spec must be a JSON object.");
+        var has = node.ContainsKey(ExampleRemovedProperty);
+        if (has == removed && (!removed || node[ExampleRemovedProperty]?.GetValue<bool>() == true))
+        {
+            return json;
+        }
+
+        node.Remove(ExampleRemovedProperty);
+        if (removed)
+        {
+            // Next to the options it is about, in the order the file has its properties.
+            var copy = new JsonObject();
+            foreach (var (key, value) in node.ToList())
+            {
+                node.Remove(key);
+                if (key == "options")
+                {
+                    copy[ExampleRemovedProperty] = true;
+                }
+
+                copy[key] = value;
+            }
+
+            if (!copy.ContainsKey(ExampleRemovedProperty))
+            {
+                copy[ExampleRemovedProperty] = true;
+            }
+
+            node = copy;
+        }
+
+        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var written = node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }).Replace("\n", newline, StringComparison.Ordinal) + newline;
+        return System.Text.Encoding.UTF8.GetBytes(written);
     }
 
     /// <summary>Writes a resolved spec in the same shape as template-origin.json.</summary>

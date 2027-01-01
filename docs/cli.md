@@ -169,11 +169,28 @@ ones to check by hand ("merged with your changes, but check by hand"), with a no
 declared more often than on either side, a line both sides added that now appears twice, or a doc
 whose text the template replaced while you had changed it. The exit code stays 0 for these.
 
+Files with conflict markers get the same check on the lines outside the markers: a line both sides
+added is noted when the file has it twice whichever side of each conflict you keep. Every
+"your project" side is also compared with your file; one that is not your text as it is gets a
+note. And a line merge sees one file at a time, so `ek update` looks across files too: a setup call
+(`app.UseWebApp();`, `options.AssertNoCombinedHandlers();`) that the template adds to one file and
+that your project already added to another is noted on the file the template changed.
+
 The check knows a few patterns; the compiler knows the rest. When the merge leaves no conflict
 markers, `ek update` runs `dotnet build` in the project and lists the compiler errors, so a merge
 that no longer compiles shows at once, with the file and line. It exits with 1 when the build fails.
-With conflict markers it skips the build (a file with markers never compiles) and says so; build
-once you have resolved them. `--no-build` skips it, for example in a script that builds next anyway.
+With conflict markers the compiler stops at the first marker, so `ek update` builds a copy of the
+project (in a temporary folder, without `bin`, `obj` and `node_modules`) with your side of every
+conflict kept, and lists that build's errors: a line that merged cleanly but does not fit your code
+shows before you resolve anything. A few errors can come from the template's side of a conflict
+that other new lines need; they go once you take it. Build again once the markers are resolved.
+`--no-build` skips both builds, for example in a script that builds next anyway.
+
+Some files are left out on purpose and listed as "left out": nothing to do for them. The web app's
+starter files (`web/src/`) stay out when your project has files of its own there, so turning on
+`--web` in a project with its own React app adds no second entry point. And after
+`ek remove-example` marked the project (see [Remove the example](#remove-the-example)), the sample's
+files stay out.
 
 User secrets ids are kept: every generation gets fresh GUIDs, and `ek update` aligns them with your
 project's before comparing.
@@ -218,7 +235,7 @@ happens to the data and a guide for doing it by hand. `architecture`, `tenancy` 
 | `--dry-run` | List what would change, write nothing. |
 | `--allow-dirty` | Run on a working tree with uncommitted changes, or outside git. |
 | `--set <name=value>` | Change options (see above). Can be repeated or comma-separated; a bool alone means `true`. |
-| `--no-build` | Do not run `dotnet build` after a merge without conflicts. |
+| `--no-build` | Do not build after the merge (the project, or with conflicts a copy of it). |
 
 Versions are looked up in the `--source` folders, then `~/.ek/packages`, then downloaded into that
 cache: from nuget.org for versions published as `Ekin.Templates`, and from the repository's GitHub
@@ -272,8 +289,16 @@ migrations no longer matches it. With `ek-api` and a database, `ek remove-exampl
 prints the command when it cannot run it). Read it before applying it where the table holds data.
 
 The project must be on 1.7.0 or later (the first release with `--example`); run `ek update` first.
+
 Options that show themselves on the sample (`--documents`, `--messaging`, `--graphql` and others,
-see the catalog rule `no-example-standalone-options`) keep it: `ek` names them and stops.
+see the catalog rule `no-example-standalone-options`) cannot be generated without it, so a merge
+cannot take it out. Take the sample out by hand instead (its feature or module folder, its
+configuration, tests and load test, and whatever of yours uses them), then run `ek remove-example`:
+when none of the sample's own files are left, it writes `"exampleRemoved": true` into
+`template-origin.json` and changes nothing else. From then on `ek update` leaves out what the
+template adds or changes for the sample (its files, and new docs or tests about it) and lists
+them as "left out". While sample files are still there it lists them and stops. A file of yours
+that the template also changed for the sample (a doc comment naming it, say) is still merged.
 
 | Flag | Does |
 | --- | --- |

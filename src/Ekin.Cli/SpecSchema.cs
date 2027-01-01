@@ -74,6 +74,11 @@ public static class SpecSchema
                     ["additionalProperties"] = false,
                     ["properties"] = options,
                 },
+                [ProjectSpec.ExampleRemovedProperty] = new JsonObject
+                {
+                    ["description"] = "Written by 'ek remove-example' when the project took the sample out by hand and its options cannot be generated without it: 'ek update' leaves out the sample's files.",
+                    ["type"] = "boolean",
+                },
             },
         };
         return schema.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";

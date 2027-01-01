@@ -119,6 +119,10 @@
           "default": "shared"
         }
       }
+    },
+    "exampleRemoved": {
+      "description": "Written by \u0027ek remove-example\u0027 when the project took the sample out by hand and its options cannot be generated without it: \u0027ek update\u0027 leaves out the sample\u0027s files.",
+      "type": "boolean"
     }
   }
 }

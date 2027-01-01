@@ -32,6 +32,12 @@ public enum ChangeKind
 
     /// <summary>The project deleted a file the template changed; it stays deleted.</summary>
     StaysDeleted,
+
+    /// <summary>
+    /// A file the template adds or changes that the update leaves out on purpose: a part of the sample
+    /// the project removed, or a starter file where the project has its own. Nothing to review.
+    /// </summary>
+    LeftOut,
 }
 
 /// <summary>One file the update changes or reports. <see cref="Content"/> is null when the file is deleted or left alone.</summary>
@@ -40,7 +46,8 @@ public sealed record FileChange(string Path, ChangeKind Kind, byte[]? Content, U
     /// <summary>For <see cref="ChangeKind.MergedCheck"/>, or an added file that repeats something of the project's: what to look at, one line each.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 
-    public bool NeedsReview => Kind is ChangeKind.Conflict or ChangeKind.MergedCheck or ChangeKind.Kept or ChangeKind.StaysDeleted || Notes.Count > 0;
+    public bool NeedsReview => Kind is ChangeKind.Conflict or ChangeKind.MergedCheck or ChangeKind.Kept or ChangeKind.StaysDeleted
+        || (Kind != ChangeKind.LeftOut && Notes.Count > 0);
 }
 
 /// <summary>A generated file: its bytes and, on Unix, its permissions.</summary>
@@ -101,7 +108,9 @@ public static partial class ThreeWayMerge
             else
             {
                 var (merged, conflicts) = merge(current, old?.Content ?? [], @new.Content);
-                var notes = conflicts == 0 ? MergeCheck.Notes(path, current, old?.Content ?? [], @new.Content, merged) : [];
+                var notes = conflicts == 0
+                    ? MergeCheck.Notes(path, current, old?.Content ?? [], @new.Content, merged)
+                    : MergeCheck.ConflictNotes(path, current, old?.Content ?? [], @new.Content, merged);
                 changes.Add(new FileChange(path, conflicts > 0 ? ChangeKind.Conflict : notes.Count > 0 ? ChangeKind.MergedCheck : ChangeKind.Merged, merged)
                 {
                     Notes = notes,
@@ -111,6 +120,61 @@ public static partial class ThreeWayMerge
 
         return changes;
     }
+
+    /// <summary>
+    /// Notes a setup call (<see cref="MergeCheck.IsSetupCall"/>) the template adds to one file that the
+    /// project already added to another: a line merge sees one file at a time, so two places that
+    /// each run the same setup merge cleanly and the app runs it twice (or fails at startup).
+    /// </summary>
+    /// <param name="projectCalls">The project's setup calls: for each, the files that have it and how often.</param>
+    public static IReadOnlyList<FileChange> NoteSetupElsewhere(
+        IReadOnlyList<FileChange> changes,
+        IReadOnlyDictionary<string, GeneratedFile> before,
+        IReadOnlyDictionary<string, GeneratedFile> after,
+        IReadOnlyDictionary<string, Dictionary<string, int>> projectCalls)
+    {
+        int Count(IReadOnlyDictionary<string, GeneratedFile> tree, string path, string call) =>
+            tree.TryGetValue(path, out var file) ? MergeCheck.Lines(file.Content).Count(line => line == call) : 0;
+
+        return [.. changes.Select(change =>
+        {
+            if (change.Content is null || !MergeCheck.IsSetupFile(change.Path) || !after.TryGetValue(change.Path, out var generated))
+            {
+                return change;
+            }
+
+            var notes = new List<string>();
+            foreach (var call in MergeCheck.Lines(generated.Content).Where(MergeCheck.IsSetupCall).Distinct(StringComparer.Ordinal))
+            {
+                if (Count(after, change.Path, call) <= Count(before, change.Path, call) || !projectCalls.TryGetValue(call, out var files))
+                {
+                    continue;
+                }
+
+                var elsewhere = files
+                    .Where(pair => pair.Key != change.Path && pair.Value > Count(before, pair.Key, call) && Count(after, pair.Key, call) <= Count(before, pair.Key, call))
+                    .Select(pair => pair.Key)
+                    .Order(StringComparer.Ordinal)
+                    .FirstOrDefault();
+                if (elsewhere is not null && notes.Count < 5)
+                {
+                    notes.Add($"the template adds \"{call}\" here, and your project already has it in {elsewhere}: keep one of the two.");
+                }
+            }
+
+            return notes.Count == 0 ? change : change with
+            {
+                Kind = change.Kind == ChangeKind.Merged ? ChangeKind.MergedCheck : change.Kind,
+                Notes = [.. change.Notes, .. notes],
+            };
+        })];
+    }
+
+    /// <summary>Turns the changes <paramref name="leaveOut"/> picks into <see cref="ChangeKind.LeftOut"/>, with its reason as the note.</summary>
+    public static IReadOnlyList<FileChange> LeaveOut(IReadOnlyList<FileChange> changes, Func<FileChange, string?> leaveOut) =>
+        [.. changes.Select(change => change.Kind is ChangeKind.Added or ChangeKind.StaysDeleted && leaveOut(change) is { } reason
+            ? new FileChange(change.Path, ChangeKind.LeftOut, null) { Notes = [reason] }
+            : change)];
 
     /// <summary>
     /// <c>dotnet new</c> gives every generation fresh GUIDs (the user secrets ids). Before comparing,

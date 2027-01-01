@@ -49,8 +49,8 @@ internal static class AppEventTypes
 /// <param name="Type">One of <see cref="AppEventTypes"/>.</param>
 /// <param name="UserId">The user it belongs to, or null when it is for everyone.</param>
 /// <param name="Data">The payload, serialized as JSON. Use a response record, never an entity.</param>
-internal sealed record AppEvent(string Type, string? UserId, object Data)
 #if (UseRealtime && UseTenancy)
+internal sealed record AppEvent(string Type, string? UserId, object Data)
 {
     /// <summary>
     /// Real-time only: the organization whose connected members hear it, instead of <see cref="UserId"/> alone.
@@ -62,12 +62,13 @@ internal sealed record AppEvent(string Type, string? UserId, object Data)
     public string? Permission { get; init; }
 }
 #elif (UseRealtime && UseAuth)
+internal sealed record AppEvent(string Type, string? UserId, object Data)
 {
     /// <summary>Real-time only: everyone connected who holds this permission hears it, instead of <see cref="UserId"/> alone.</summary>
     public string? Permission { get; init; }
 }
 #else
-;
+internal sealed record AppEvent(string Type, string? UserId, object Data);
 #endif
 
 /// <summary>One listener. Each feature that reacts to events registers one.</summary>
@@ -110,6 +111,7 @@ internal sealed partial class AppEvents(IEnumerable<IAppEventSink> sinks, TimePr
             appEvent.UserId,
             $"{type.FullName}, {type.Assembly.GetName().Name}",
             JsonSerializer.Serialize(appEvent.Data, type, AppEventMessage.Json),
+#if (UseTenancy || (UseRealtime && UseAuth))
             time.GetUtcNow())
         {
 #if (UseTenancy)
@@ -122,6 +124,9 @@ internal sealed partial class AppEvents(IEnumerable<IAppEventSink> sinks, TimePr
             Permission = appEvent.Permission,
 #endif
         });
+#else
+            time.GetUtcNow()));
+#endif
     }
 
     /// <summary>An event from the outbox, in a scope of its own: back to an <see cref="AppEvent"/>, then to the listeners.</summary>
@@ -137,6 +142,7 @@ internal sealed partial class AppEvents(IEnumerable<IAppEventSink> sinks, TimePr
 #endif
         var data = JsonSerializer.Deserialize(message.Data, AppEventMessage.DataTypeOf(message.DataType), AppEventMessage.Json)
             ?? throw new InvalidOperationException($"Event {message.Type} has no data.");
+#if ((UseRealtime && UseTenancy) || (UseRealtime && UseAuth))
         return HandOutAsync(new AppEvent(message.Type, message.UserId, data)
         {
 #if (UseRealtime && UseTenancy)
@@ -146,6 +152,9 @@ internal sealed partial class AppEvents(IEnumerable<IAppEventSink> sinks, TimePr
             Permission = message.Permission,
 #endif
         }, message.OccurredAt, cancellationToken);
+#else
+        return HandOutAsync(new AppEvent(message.Type, message.UserId, data), message.OccurredAt, cancellationToken);
+#endif
     }
 #endif
 
