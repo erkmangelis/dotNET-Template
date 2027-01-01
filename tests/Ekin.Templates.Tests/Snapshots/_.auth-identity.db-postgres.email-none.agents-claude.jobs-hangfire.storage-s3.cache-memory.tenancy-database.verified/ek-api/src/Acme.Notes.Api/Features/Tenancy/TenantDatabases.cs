@@ -125,20 +125,32 @@ internal sealed partial class TenantDatabases(
         {
             NpgsqlConnection.ClearPool(connection);
         }
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            await db.Database.EnsureDeletedAsync(cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // Another eraser (a second instance's cleanup loop, or a manual run) can drop the database
-            // between the existence check and the drop. Gone is what this wanted.
-            if (await StillThereAsync(database, cancellationToken))
+            try
             {
-                throw;
+                await db.Database.EnsureDeletedAsync(cancellationToken);
+                break;
             }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Another eraser (a second instance's cleanup loop, or a manual run) can drop the database
+                // between the existence check and the drop. Gone is what this wanted.
+                if (!await StillThereAsync(database, cancellationToken))
+                {
+                    LogDroppedElsewhere(logger, database.Name, exception);
+                    break;
+                }
 
-            LogDroppedElsewhere(logger, database.Name, exception);
+                // Two drops at once can also deadlock (SQL Server picks one as the victim) while the
+                // other is still dropping: try again, and the next look finds it gone or drops it.
+                if (attempt == DropAttempts)
+                {
+                    throw;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt), cancellationToken);
+            }
         }
 
         _byOrganization.TryRemove(organizationId, out _);
@@ -319,6 +331,8 @@ internal sealed partial class TenantDatabases(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Skipped database {Database}: it was dropped while the work ran")]
     private static partial void LogSkippedGone(ILogger logger, string database, Exception exception);
+
+    private const int DropAttempts = 3;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database {Database} was already dropped by another run")]
     private static partial void LogDroppedElsewhere(ILogger logger, string database, Exception exception);

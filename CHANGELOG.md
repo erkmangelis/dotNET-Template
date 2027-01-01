@@ -33,6 +33,9 @@ missed. The learning doc is [docs/learning/v1.9.1-trustworthy-updates.md](docs/l
 - `ek-session` with `--codec messagepack`: a client that resumed on the other codec could get one
   room state frame in the old encoding, when a tick encoded it just before the resume. State for
   the old codec is now dropped; the next tick sends it in the new one.
+- With `--tenancy database` on SQL Server, two runs dropping the same organization's database at
+  once could deadlock, and the run SQL Server picked as the victim failed while the other was still
+  dropping. The drop is now tried up to three times.
 
 ## [1.9.0] - 2026-12-31
 
