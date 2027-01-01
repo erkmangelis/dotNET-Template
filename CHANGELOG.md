@@ -30,6 +30,9 @@ missed. The learning doc is [docs/learning/v1.9.1-trustworthy-updates.md](docs/l
 
 - With `--messaging` and no `--tenancy`, the generated `AppEvents.cs` had a `;` on a line of its
   own and two empty `{ }` initializers.
+- `ek-session` with `--codec messagepack`: a client that resumed on the other codec could get one
+  room state frame in the old encoding, when a tick encoded it just before the resume. State for
+  the old codec is now dropped; the next tick sends it in the new one.
 
 ## [1.9.0] - 2026-12-31
 

@@ -274,7 +274,7 @@ internal sealed partial class Room : IDisposable
                     encoded[codec] = bytes = codec.Encode(message);
                 }
 
-                session.SendDroppable(bytes);
+                session.SendDroppable(bytes, codec);
             }
         }
 
