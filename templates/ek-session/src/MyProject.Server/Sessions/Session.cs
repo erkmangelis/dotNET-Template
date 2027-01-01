@@ -127,18 +127,26 @@ internal sealed class Session(string id, string token, string name, int version,
         }
     }
 
-    /// <summary>Sends state that the next tick replaces. A full queue or a missing connection drops it.</summary>
-    public void SendDroppable(ReadOnlyMemory<byte> bytes)
+    /// <summary>
+    /// Sends state that the next tick replaces, encoded with <paramref name="codec"/>. A full queue or a
+    /// missing connection drops it, and so does a connection on another codec: a client can resume on
+    /// the other codec between the room reading <see cref="Codec"/> and this send.
+    /// </summary>
+    public void SendDroppable(ReadOnlyMemory<byte> bytes, IMessageCodec codec)
     {
         var connection = Connection;
-        if (connection is null || !connection.TrySend(new OutboundMessage(bytes, Reliable: false)))
+        if (connection is null || connection.Codec != codec || !connection.TrySend(new OutboundMessage(bytes, Reliable: false)))
         {
             metrics.Dropped("queue-full");
         }
     }
 
     /// <summary>Sends an answer to this connection only (an error, a pong): no sequence number, no replay.</summary>
-    public void Reply(ServerMessage message) => SendDroppable(Codec.Encode(message));
+    public void Reply(ServerMessage message)
+    {
+        var codec = Codec;
+        SendDroppable(codec.Encode(message), codec);
+    }
 
     /// <summary>Rate-limit errors go out at most once a second, so a flood does not turn into a flood of errors.</summary>
     public bool ShouldNoticeRateLimit()
