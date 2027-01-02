@@ -23,7 +23,8 @@ public sealed class CallerCredentialTests
 
     private static DefaultHttpContext Context(params Claim[] claims)
     {
-        var context = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, claims.Length == 0 ? null : "test")) };
+        // With no claims the caller is not signed in: no authentication type.
+        var context = new DefaultHttpContext { User = new ClaimsPrincipal([new(claims, claims.Length == 0 ? null : "test")]) };
         context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.7");
         return context;
     }
