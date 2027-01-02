@@ -29,7 +29,11 @@ internal sealed record Hello(int[] Versions, string? Name = null, ResumeRequest?
 /// <summary>Picks up a session after a dropped connection: its token and the last reliable message the client saw.</summary>
 internal sealed record ResumeRequest(string Token, long LastSeq);
 
-internal sealed record Join(string Room) : ClientMessage;
+/// <summary>
+/// Joins a room. <c>ticket</c> is optional: a join ticket the server's own code issued
+/// (<see cref="RoomTickets"/>), which gives the member a role in that room.
+/// </summary>
+internal sealed record Join(string Room, string? Ticket = null) : ClientMessage;
 
 internal sealed record Leave(string Room) : ClientMessage;
 

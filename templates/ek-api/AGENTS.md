@@ -61,6 +61,10 @@ template with these options:
 <!--#elif (UseIyzico) -->
 - Billing: plans with features and limits from `Billing:Plans`, paid through iyzico subscriptions
   (`src/MyProject.Api/Features/Billing`).
+<!--#elif (UseSimulatedBilling) -->
+- Billing: plans with features, limits and prices from `Billing:Plans`, paid through a simulated
+  provider with test cards (`src/MyProject.Api/Features/Billing/SimulatedBilling.cs`); it refuses
+  to start in Production unless `Billing:Simulated:AllowInProduction` is set, for a public demo only.
 <!--#elif (UseBilling) -->
 - Billing: plans with features and limits from `Billing:Plans`, assigned by platform admins
   (`src/MyProject.Api/Features/Billing`).
@@ -259,7 +263,9 @@ fits the task instead of improvising:
 <!--#if (UseBilling) -->
 - What a plan allows is checked in code, never by plan id: gate a feature with
   `.RequireEntitlement(PlanFeatures.X)` and take a monthly quota with `Entitlements.TryUseAsync`
-  before the work (give it back with `ReleaseAsync` if the work does not happen). Add new names to
+  before the work (give it back with `ReleaseAsync` if the work does not happen). A limit on how many
+  exist at once ("3 projects") is checked and saved inside `Entitlements.TryUseCountedAsync`, never
+  by counting and comparing by hand, so two requests cannot both take the last place. Add new names to
   `PlanFeatures` or `Meters` first. Never write a subscription's plan or status from a client request:
   only the provider's verified webhook or a platform admin changes them. See `docs/billing.md`.
 <!--#endif -->
@@ -291,6 +297,9 @@ fits the task instead of improvising:
   `docs/time-series.md`.
   A new time-series table is made a hypertable in its migration with
   `migrationBuilder.CreateHypertable`, never with hand-written SQL.
+  Charts read through `SeriesPlan.For` and `SeriesReader`, which pick the raw, minute or hour table.
+  The minute and hour tables are written only by `ReadingRollup`; readings written around
+  `POST /v1/readings` call `ReadingRollup.RewindAsync` so their summaries are made again.
 <!--#endif -->
 <!--#if (UseMarten) -->
 - Use Marten documents only for data read and written whole, with no relations; everything else
@@ -401,6 +410,9 @@ fits the task instead of improvising:
 ## Security rules
 
 - Every endpoint that touches user data requires authorization.
+- The few anonymous endpoints (a public form, a secret link, a payment page) follow
+  `docs/public-access.md`: `RateLimitPolicies.PublicForm`, links made and checked by `SecretLinks`
+  (stored hashed), and 404 for an unknown or malformed link, never 403.
 <!--#if (UseIdentity) -->
 - Cookie sessions are checked for an antiforgery token on every unsafe request
   (`BrowserSessions.UseBrowserSessionAntiforgery`). Do not add endpoints that bypass it.

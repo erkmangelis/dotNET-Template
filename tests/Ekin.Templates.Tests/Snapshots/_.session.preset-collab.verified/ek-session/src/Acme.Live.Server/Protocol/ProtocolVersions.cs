@@ -33,6 +33,9 @@ internal static class ErrorCodes
     /// <summary>The room's game did not let this member in (<see cref="IRoomGame.CanJoin"/>).</summary>
     public const string JoinRefused = "join-refused";
 
+    /// <summary>The join ticket is not for this room, has expired, is for another user, or tickets are off.</summary>
+    public const string BadTicket = "bad-ticket";
+
     /// <summary>Chat is turned off on this server (<c>Rooms:AllowChat</c>).</summary>
     public const string ChatOff = "chat-off";
     public const string Unauthorized = "unauthorized";

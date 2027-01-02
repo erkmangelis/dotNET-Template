@@ -434,10 +434,11 @@ internal static class OrganizationEndpoints
 
         var now = time.GetUtcNow();
         // Open invitations hold a seat, so inviting cannot run past the plan before anyone accepts.
-        var seats = (await entitlements.PlanAsync(cancellationToken, id)).LimitFor(Meters.Members);
-        if (seats is { } limit && await BillingEndpoints.SeatsUsedAsync(db, id, now, cancellationToken) >= limit)
+        // Held until the invitation is saved, so two invitations at once cannot both take the last seat.
+        await using var seat = await entitlements.TryUseCountedAsync(Meters.Members, 1, cancellationToken, id);
+        if (!seat.Allowed)
         {
-            return PlanProblems.LimitReached(Meters.Members, limit);
+            return PlanProblems.LimitReached(Meters.Members, seat.Limit);
         }
 
         var (token, hash) = InvitationTokens.Generate();
@@ -547,9 +548,10 @@ internal static class OrganizationEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Already a member", detail: "You are already a member of this organization.");
         }
 
-        // The plan may have shrunk since the invitation was sent.
-        var seats = (await entitlements.PlanAsync(cancellationToken, invitation.OrganizationId)).LimitFor(Meters.Members);
-        if (seats is { } limit && await db.Memberships.LongCountAsync(membership => membership.OrganizationId == invitation.OrganizationId, cancellationToken) >= limit)
+        // The plan may have shrunk since the invitation was sent. Held until the membership is saved,
+        // so two people accepting at once cannot both take the last seat.
+        await using var seats = await entitlements.HoldAsync(Meters.Members, cancellationToken, invitation.OrganizationId);
+        if (seats.Limit is { } limit && await db.Memberships.LongCountAsync(membership => membership.OrganizationId == invitation.OrganizationId, cancellationToken) >= limit)
         {
             return PlanProblems.LimitReached(Meters.Members, limit);
         }
@@ -599,6 +601,8 @@ internal static class OrganizationEndpoints
             .OrderBy(invitation => invitation.CreatedAt)
             .ToListAsync(cancellationToken);
         var joined = new List<(Guid OrganizationId, string Role)>();
+        // Each organization's seats are held until the save.
+        await using var seats = await entitlements.HoldEachAsync(Meters.Members, invitations.Select(invitation => invitation.OrganizationId), cancellationToken);
         foreach (var invitation in invitations)
         {
             if (joined.Any(row => row.OrganizationId == invitation.OrganizationId)
@@ -607,8 +611,7 @@ internal static class OrganizationEndpoints
                 continue;
             }
 
-            var seats = (await entitlements.PlanAsync(cancellationToken, invitation.OrganizationId)).LimitFor(Meters.Members);
-            if (seats is { } limit && await db.Memberships.LongCountAsync(membership => membership.OrganizationId == invitation.OrganizationId, cancellationToken) >= limit)
+            if (seats.For(invitation.OrganizationId).Limit is { } limit && await db.Memberships.LongCountAsync(membership => membership.OrganizationId == invitation.OrganizationId, cancellationToken) >= limit)
             {
                 continue;
             }

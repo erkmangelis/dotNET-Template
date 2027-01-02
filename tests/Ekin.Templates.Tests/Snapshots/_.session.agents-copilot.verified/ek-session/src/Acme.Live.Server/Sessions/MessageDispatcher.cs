@@ -9,7 +9,7 @@ namespace Acme.Live.Server.Sessions;
 /// scoped service (a DbContext, say) makes a scope for that one message with
 /// <see cref="IServiceScopeFactory"/>; never resolve scoped services from the root provider.
 /// </summary>
-internal sealed class MessageDispatcher(RoomRegistry rooms, IOptions<ServerOptions> server, IOptions<RoomOptions> roomOptions)
+internal sealed class MessageDispatcher(RoomRegistry rooms, RoomTickets tickets, IOptions<ServerOptions> server, IOptions<RoomOptions> roomOptions)
 {
     public void Handle(Session session, ClientMessage message)
     {
@@ -25,7 +25,19 @@ internal sealed class MessageDispatcher(RoomRegistry rooms, IOptions<ServerOptio
                 session.Reply(Error(ErrorCodes.TooManyRooms, $"A session can be in {server.Value.MaxRoomsPerSession} rooms at most.", join));
                 break;
             case Join join:
-                Reply(session, rooms.PostOrStart(join.Room, new RoomWork.JoinRoom(session), session.Connection?.RemoteAddress), join);
+                string? role = null;
+                if (join.Ticket is { } ticket)
+                {
+                    if (tickets.Read(ticket, join.Room, session.UserId) is not { } granted)
+                    {
+                        session.Reply(Error(ErrorCodes.BadTicket, "That ticket is not for this room, or it has expired. Ask for a new one.", join));
+                        break;
+                    }
+
+                    role = granted.Role;
+                }
+
+                Reply(session, rooms.PostOrStart(join.Room, new RoomWork.JoinRoom(session, role), session.Connection?.RemoteAddress), join);
                 break;
             case Leave leave:
                 Reply(session, rooms.Post(leave.Room, new RoomWork.LeaveRoom(session, Notify: true)), leave);

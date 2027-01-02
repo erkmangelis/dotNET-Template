@@ -40,7 +40,7 @@ has the full option table with values and defaults.
 | `--webhooks` | [webhooks.md](../templates/ek-api/docs/webhooks.md) | Incoming and outgoing Standard Webhooks |
 | `--messaging rabbitmq` | [messaging.md](../templates/ek-api/docs/messaging.md) | Integration events, the outbox and inbox, sagas |
 | `--tenancy` | [tenancy.md](../templates/ek-api/docs/tenancy.md), [compliance.md](../templates/ek-api/docs/compliance.md) | Organizations, isolation, settings, support sessions; audit, export, deletion, approvals |
-| `--billing` | [billing.md](../templates/ek-api/docs/billing.md) | Plans, entitlements, quotas, Stripe and iyzico |
+| `--billing` | [billing.md](../templates/ek-api/docs/billing.md) | Plans, prices, entitlements, quotas, Stripe, iyzico and a simulated provider |
 | `--fulltext` | [search.md](../templates/ek-api/docs/search.md) | PostgreSQL full-text search or Meilisearch |
 | `--geo` | [geospatial.md](../templates/ek-api/docs/geospatial.md) | PostGIS places and distance queries |
 | `--timeseries` | [time-series.md](../templates/ek-api/docs/time-series.md) | TimescaleDB readings, ingestion and retention |

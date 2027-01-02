@@ -80,6 +80,8 @@ internal static class ReadingEndpoints
             .ValidateOnStart();
         ModuleDatabase.Add<ReadingsDbContext>(builder.Services, ReadingsDbContext.HistoryTable);
         builder.Services.AddHostedService<ReadingsRetentionLoop>();
+        builder.Services.AddScoped<ReadingRollup>();
+        builder.Services.AddHostedService<ReadingRollupLoop>();
         builder.Services.AddScoped<IOrganizationData, ReadingData>();
         return builder;
     }
@@ -90,7 +92,8 @@ internal static class ReadingEndpoints
         readings.MapPost("/", IngestAsync).WithName("IngestReadings").WithSummary("Store a batch of readings; ones already stored are skipped");
         readings.MapGet("/latest", LatestAsync).WithName("ListLatestReadings").WithSummary("The latest reading of every sensor");
         readings.MapGet("/{sensorId}", RangeAsync).WithName("ListReadings").WithSummary("A sensor's readings between two moments, oldest first");
-        readings.MapGet("/{sensorId}/buckets", BucketsAsync).WithName("ListReadingBuckets").WithSummary("A sensor's average, minimum and maximum per time bucket");
+        readings.MapGet("/{sensorId}/buckets", BucketsAsync).WithName("ListReadingBuckets").WithSummary("A sensor's average, minimum and maximum per time bucket, from the raw readings");
+        readings.MapGet("/{sensorId}/series", SeriesAsync).WithName("GetReadingSeries").WithSummary("A chart of a sensor over any range up to ten years, read from the raw, minute or hour table");
         return routes;
     }
 
@@ -103,6 +106,7 @@ internal static class ReadingEndpoints
     private static async Task<Ok<IngestReadingsResponse>> IngestAsync(
         IngestReadingsRequest request,
         ReadingsDbContext db,
+        ReadingRollup rollup,
         ITenantContext tenant,
         CancellationToken cancellationToken)
     {
@@ -118,6 +122,13 @@ internal static class ReadingEndpoints
             ON CONFLICT DO NOTHING
             """,
             cancellationToken);
+        if (stored > 0)
+        {
+            // Readings older than what the summaries already cover (a device catching up after a
+            // day offline) move the rollup back, so their minutes and hours are made again.
+            await rollup.RewindAsync(times.Min(), cancellationToken);
+        }
+
         return TypedResults.Ok(new IngestReadingsResponse(request.Readings.Count, stored));
     }
 
@@ -169,6 +180,22 @@ internal static class ReadingEndpoints
         return TypedResults.Ok(buckets);
     }
 
+    /// <summary>A chart: <see cref="SeriesPlan.For"/> picks the table and the step, <see cref="SeriesReader"/> reads it.</summary>
+    private static async Task<Ok<SeriesResponse>> SeriesAsync(
+        string sensorId,
+        [AsParameters] SeriesQuery query,
+        ReadingsDbContext db,
+        IOptions<ReadingsOptions> options,
+        TimeProvider time,
+        ITenantContext tenant,
+        CancellationToken cancellationToken)
+    {
+        var (from, to) = (query.From!.Value.ToUniversalTime(), query.To!.Value.ToUniversalTime());
+        var plan = SeriesPlan.For(from, to, time.GetUtcNow(), options.Value);
+        var points = await SeriesReader.ReadAsync(db, tenant.OrganizationId!.Value, sensorId, from, to, plan, cancellationToken);
+        return TypedResults.Ok(new SeriesResponse(sensorId, from, to, plan.Source, (int)plan.Step.TotalSeconds, points));
+    }
+
     /// <summary>DISTINCT ON keeps the first row of each sensor in the given order: its latest reading.</summary>
     private static async Task<Ok<List<ReadingResponse>>> LatestAsync(
         ReadingsDbContext db,
@@ -189,7 +216,7 @@ internal static class ReadingEndpoints
 }
 
 /// <summary>
-/// Drops readings older than <see cref="ReadingsOptions.RetentionDays"/> with TimescaleDB's
+/// Drops raw readings and both summaries once they are older than their retention with TimescaleDB's
 /// drop_chunks: whole chunks go at once, which is far cheaper than DELETE (no dead rows, no vacuum).
 /// TimescaleDB's own retention policies are a Timescale License feature; this loop uses only the
 /// Apache-2 function, and is safe to run on every instance.
@@ -206,18 +233,30 @@ internal sealed class ReadingsRetentionLoop(IServiceScopeFactory scopes, IOption
     protected override Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken) =>
         DropExpiredAsync(services.GetRequiredService<ReadingsDbContext>(), cancellationToken);
 
-    /// <summary>Drops every chunk whose readings are all older than the retention period.</summary>
+    /// <summary>Drops every chunk whose rows are all older than their table's retention (0 keeps a table forever).</summary>
     internal async Task DropExpiredAsync(ReadingsDbContext db, CancellationToken cancellationToken)
     {
-        if (options.Value.RetentionDays == 0)
+        var now = _time.GetUtcNow();
+        var settings = options.Value;
+        // drop_chunks answers the names of the chunks it dropped; nothing here needs them. The table
+        // names are constants in the SQL; only the times are parameters.
+        if (settings.RetentionDays > 0)
         {
-            return;
+            await db.Database.SqlQuery<string>($"""SELECT drop_chunks('"Readings"', older_than => {now.AddDays(-settings.RetentionDays)})::text AS "Value" """)
+                .ToListAsync(cancellationToken);
         }
 
-        var cutoff = _time.GetUtcNow().AddDays(-options.Value.RetentionDays);
-        // drop_chunks answers the names of the chunks it dropped; nothing here needs them.
-        await db.Database.SqlQuery<string>($"""SELECT drop_chunks('"Readings"', older_than => {cutoff})::text AS "Value" """)
-            .ToListAsync(cancellationToken);
+        if (settings.MinuteRetentionDays > 0)
+        {
+            await db.Database.SqlQuery<string>($"""SELECT drop_chunks('"ReadingsPerMinute"', older_than => {now.AddDays(-settings.MinuteRetentionDays)})::text AS "Value" """)
+                .ToListAsync(cancellationToken);
+        }
+
+        if (settings.HourRetentionDays > 0)
+        {
+            await db.Database.SqlQuery<string>($"""SELECT drop_chunks('"ReadingsPerHour"', older_than => {now.AddDays(-settings.HourRetentionDays)})::text AS "Value" """)
+                .ToListAsync(cancellationToken);
+        }
     }
 }
 
@@ -236,6 +275,35 @@ internal sealed class ReadingData(ReadingsDbContext db) : IOrganizationData
                 .AsAsyncEnumerable(),
             cancellationToken);
 
-    public Task EraseAsync(Guid organizationId, CancellationToken cancellationToken) =>
-        db.Readings.IgnoreQueryFilters([TenantFilter.Name]).Where(reading => reading.OrganizationId == organizationId).ExecuteDeleteAsync(cancellationToken);
+    /// <summary>
+    /// The readings and the summaries made from them. Under the rollup's lock, so a rollup that read the
+    /// readings a moment before cannot write their minutes back. Safe to run twice: a second run finds nothing.
+    /// </summary>
+    public async Task EraseAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await db.Database.SqlQuery<int>($"""SELECT 1 AS "Value" FROM (SELECT pg_advisory_lock({ReadingRollup.LockKey})) AS held""").SingleAsync(cancellationToken);
+            try
+            {
+                await EraseRowsAsync(organizationId, cancellationToken);
+            }
+            finally
+            {
+                await db.Database.SqlQuery<bool>($"""SELECT pg_advisory_unlock({ReadingRollup.LockKey}) AS "Value" """).SingleAsync(CancellationToken.None);
+            }
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    private async Task EraseRowsAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        await db.Readings.IgnoreQueryFilters([TenantFilter.Name]).Where(reading => reading.OrganizationId == organizationId).ExecuteDeleteAsync(cancellationToken);
+        await db.Minutes.IgnoreQueryFilters([TenantFilter.Name]).Where(minute => minute.OrganizationId == organizationId).ExecuteDeleteAsync(cancellationToken);
+        await db.Hours.IgnoreQueryFilters([TenantFilter.Name]).Where(hour => hour.OrganizationId == organizationId).ExecuteDeleteAsync(cancellationToken);
+    }
 }

@@ -74,6 +74,10 @@ services:
       Billing__Iyzico__BaseUrl: ${IYZICO_BASE_URL:-https://api.iyzipay.com}
       Billing__Iyzico__CallbackUrl: ${IYZICO_CALLBACK_URL:-https://localhost/v1/billing/iyzico/callback}
       Billing__Iyzico__ReturnUrl: ${IYZICO_RETURN_URL:-https://localhost/billing}
+#elif (UseSimulatedBilling)
+      Billing__Simulated__AllowInProduction: ${SIMULATED_BILLING_IN_PRODUCTION:-false}
+      Billing__Simulated__CheckoutUrl: ${SIMULATED_CHECKOUT_URL:-https://localhost/billing/pay?checkout={CHECKOUT_ID}}
+      Billing__Simulated__SuccessUrl: ${SIMULATED_SUCCESS_URL:-https://localhost/billing/success}
 #endif
 #if (UseRedis)
       ConnectionStrings__Cache: cache:6379,password=${CACHE_PASSWORD:?set CACHE_PASSWORD in .env}

@@ -10,9 +10,16 @@ webhooks keep each organization's subscription in step.
 Organizations pay for a plan through [iyzico](https://www.iyzico.com)'s subscription checkout form,
 which takes Turkish cards and lira, and iyzico's signed notifications keep each organization's
 subscription in step.
+<!--#elseif (UseSimulatedBilling) -->
+Organizations pay for a plan through a **simulated** payment provider that runs inside the API: a
+checkout, a payment page's two calls, test cards, renewals and signed webhooks, with no account
+anywhere and no money moving. It is for demos, tests and building the pricing and billing screens
+before you pick a real provider; it refuses to start in Production unless you allow it on purpose.
+Generate with `--billing stripe` or `--billing iyzico` to take real money.
 <!--#else -->
 There is no payment provider: platform admins put organizations on plans. Generate with
-`--billing stripe` or `--billing iyzico` for checkout and subscriptions.
+`--billing stripe` or `--billing iyzico` for checkout and subscriptions, or `--billing simulated` to try
+the whole flow with test cards.
 <!--#endif -->
 
 The code is in `src/MyProject.Api/Features/Billing`.
@@ -25,14 +32,15 @@ pricing page and your code, so it changes with a release, not with a click.
 ```json
 "Billing": {
   "DefaultPlan": "free",
+  "Currency": "USD",
   "Plans": {
 <!--#if (UseNotes) -->
-    "free": { "Name": "Free", "Limits": { "notes": 100, "members": 3 } },
-    "pro": { "Name": "Pro", "Features": [ "note-export" ], "Limits": { "notes": 10000, "members": 50 } },
+    "free": { "Name": "Free", "MonthlyPrice": 0, "Limits": { "notes": 100, "members": 3 } },
+    "pro": { "Name": "Pro", "MonthlyPrice": 12, "PerMember": true, "Features": [ "note-export" ], "Limits": { "notes": 10000, "members": 50 } },
     "enterprise": { "Name": "Enterprise", "Features": [ "note-export" ] }
 <!--#else -->
-    "free": { "Name": "Free", "Limits": { "members": 3 } },
-    "pro": { "Name": "Pro", "Limits": { "members": 50 } },
+    "free": { "Name": "Free", "MonthlyPrice": 0, "Limits": { "members": 3 } },
+    "pro": { "Name": "Pro", "MonthlyPrice": 12, "PerMember": true, "Limits": { "members": 50 } },
     "enterprise": { "Name": "Enterprise" }
 <!--#endif -->
   }
@@ -50,6 +58,10 @@ pricing page and your code, so it changes with a release, not with a click.
   constants in `Meters`: `members` counts the organization's members and open invitations. Add a
   meter there for each thing your plans limit.
 <!--#endif -->
+- `MonthlyPrice` is what the plan costs a month in `Billing:Currency` (an ISO 4217 code), and
+  `PerMember: true` makes it a price per member. A plan without one has no published price (talk to
+  sales). The price is for your pricing page: what a real provider charges is still set there
+  (the Stripe price, the iyzico pricing plan), so keep the two in step.
 - A feature or meter the code does not know stops the app at startup, so a typo cannot quietly
   give a plan everything.
 <!--#if (UseStripe) -->
@@ -59,7 +71,8 @@ pricing page and your code, so it changes with a release, not with a click.
   can be bought.
 <!--#endif -->
 
-`GET /v1/billing/plans` lists them for a pricing page, without signing in.
+`GET /v1/billing/plans` lists them for a pricing page, without signing in, each with its `price`
+(`amount`, `currency`, `perMember`) or `null`.
 
 ### Gating a feature
 
@@ -105,12 +118,41 @@ if (!await entitlements.TryUseAsync(Meters.Orders, 1, cancellationToken))
 ```
 <!--#endif -->
 
-A limit on how many of something exist at once (like `members`) is a count, not a counter: count the
-rows and compare with `Plan.LimitFor`, as the invitation endpoints do. Give each such meter an
-`ICountedMeter` that counts it (`MemberSeats` in `Plans.cs` is the one for `members`) and register
-it with `services.AddScoped<ICountedMeter, YourMeter>()`: the billing page reports its usage from
-there, and asking for the usage of a meter without one fails loudly instead of showing another
-meter's number. (Before 1.6.0 the page showed the seat count for every meter that is not monthly.)
+A limit on how many of something exist at once (like `members`, "3 projects") is a count, not a
+counter. Give each such meter an `ICountedMeter` that counts it from the data (`MemberSeats` in
+`Plans.cs` is the one for `members`) and register it with
+`services.AddScoped<ICountedMeter, YourMeter>()`. Then check and add under
+`Entitlements.TryUseCountedAsync`, which holds the organization's lock on that meter until you
+dispose it:
+
+```csharp
+await using var use = await entitlements.TryUseCountedAsync(Meters.Projects, 1, cancellationToken);
+if (!use.Allowed)
+{
+    return PlanProblems.LimitReached(Meters.Projects, use.Limit);
+}
+
+db.Projects.Add(project);
+await db.SaveChangesAsync(cancellationToken);
+```
+
+Counting and then saving without the lock lets two requests at once both see the last free place
+and both take it (before 1.10.0 eight invitations sent at once to a plan with one free seat all
+went through).
+<!--#if (UsePostgres) -->
+The lock is a PostgreSQL advisory lock, taken on a connection of its own and waited for at most 15
+seconds, so it holds across every instance of the API.
+<!--#elseif (UseSqlServer) -->
+The lock is a SQL Server application lock (`sp_getapplock`), taken on a connection of its own and
+waited for at most 15 seconds, so it holds across every instance of the API.
+<!--#else -->
+The lock is a lock inside the process, waited for at most 15 seconds: the database file has one
+writer, so the API runs as one instance.
+<!--#endif -->
+A plan without a limit takes no lock. `HoldAsync` holds the lock for
+a check of your own (accepting an invitation turns a held seat into a member), and `HoldEachAsync`
+holds it for several organizations in a fixed order. The billing page reports a counted meter's
+usage from its `ICountedMeter`, and asking for the usage of a meter without one fails loudly.
 
 Both 402 answers carry the reason as extensions, so a client knows what to offer:
 
@@ -199,6 +241,55 @@ Rotate the webhook secret by adding the new one as `WebhookSecrets:1`, then remo
 once Stripe signs with the new one. Pin `Billing:Stripe:ApiVersion` to the version your webhook
 endpoint uses so field names do not change under you.
 <!--#endif -->
+<!--#if (UseSimulatedBilling) -->
+
+## The simulated provider
+
+### Use it
+
+Nothing to set up. An owner calls `checkout` for a plan with a `MonthlyPrice` above zero and gets a
+`url`: `Billing:Simulated:CheckoutUrl` with the checkout's id in place of `{CHECKOUT_ID}`. That is
+your web app's payment page, which makes two anonymous calls:
+
+| Call | Answer |
+| --- | --- |
+| `GET /v1/billing/simulated/checkouts/{id}` | The plan's name, the amount (price times members for a per-member plan), currency, members and `status` (`open`, `paid`, `expired`) |
+| `POST /v1/billing/simulated/checkouts/{id}/pay` with `{ "cardNumber": "..." }` | `200` with `returnUrl` (`Billing:Simulated:SuccessUrl`), or a problem with a `code` |
+
+| Card | Result |
+| --- | --- |
+| `4242 4242 4242 4242` | Paid: the organization is on the plan when the call returns |
+| `4000 0000 0000 0002` | `402`, `card_declined` |
+| Any other number | `422`, `not_a_test_card`: never type a real card here |
+
+An unknown or expired checkout answers 404, and paying a checkout while the organization already
+has a subscription answers 409 (`already_subscribed`). Paying twice (two tabs, a retry) makes one
+subscription. The checkout id is 128 random bits and is what opens the page, as with a provider's
+hosted page; the calls take the `public-form` rate limit.
+
+### How it works
+
+It behaves like Stripe so the app's side is the same code: the provider keeps its own checkouts,
+subscriptions and events (`SimulatedProviderDbContext`, its own migrations and history table), and
+tells the app through a signed webhook to `/v1/billing/webhooks/simulated`, which is handled by the
+same code as Stripe's and iyzico's (`BillingWebhooks.HandleAsync`): verify the signature, drop an
+event already seen, **read the subscription back** from the provider, store it. The signature is the
+body's SHA-256 sealed with the app's data protection keys, so nobody without them can forge one.
+
+`SimulatedProviderLoop` runs every `CycleSeconds` (60): it renews each subscription whose month
+ended, ends the ones cancelled at the period's end, and sends again every event the app has not
+accepted (up to 50 tries). `cancel` works as with Stripe: the plan lasts until the paid month ends.
+
+### Going to a real provider
+
+Generate a project with `--billing stripe` or `--billing iyzico` and compare: the plans, the
+billing endpoints and the webhook handling stay; `SimulatedBilling.cs`, its tables and
+`Billing:Simulated` go. The provider's tables can be dropped once no organization is on them.
+
+In Production the app refuses to start with the simulated provider unless
+`Billing:Simulated:AllowInProduction` is `true`: set it only for a public demo, because anyone can
+get a paid plan with the test card.
+<!--#endif -->
 <!--#if (UseIyzico) -->
 
 ## iyzico
@@ -259,9 +350,17 @@ Billing has its own context, `BillingDbContext`, with its own migrations
 
 Add a migration to it with
 `dotnet ef migrations add <Name> --project src/MyProject.Api --context BillingDbContext --output-dir Data/Migrations/Billing`.
+<!--#if (UseSimulatedBilling) -->
+
+The simulated provider's own tables are in `SimulatedProviderDbContext` (`Data/Migrations/SimulatedProvider`,
+history table `__EFMigrationsHistory_SimulatedProvider`): `SimulatedCheckouts`,
+`SimulatedSubscriptions` (at most one running per organization, by a unique index) and
+`SimulatedEvents` (the webhooks, with when the app accepted each one).
+<!--#endif -->
 
 ## Not here
 
-Proration and plan changes inside a subscription (cancel and subscribe again), per-seat prices,
+Proration and plan changes inside a subscription (cancel and subscribe again), charging per-seat
+prices as the member count changes (the price is shown per member; the provider bills it),
 metered prices billed by the provider, invoices and tax are the provider's job. Stripe's portal
 does most of it; for iyzico, use its merchant panel.

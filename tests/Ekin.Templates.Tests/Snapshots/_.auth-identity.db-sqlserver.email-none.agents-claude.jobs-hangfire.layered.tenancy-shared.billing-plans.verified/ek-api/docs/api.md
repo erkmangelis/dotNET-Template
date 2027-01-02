@@ -81,6 +81,9 @@ key when you retry after a timeout or a dropped connection:
 | The first request failed with a 5xx | Nothing was kept, so the retry runs normally. |
 
 Keys belong to the caller who sent them and are kept for 24 hours (`Idempotency:RetentionHours`).
+Callers who are not signed in share one space of keys, so theirs must be at least 32 characters
+(a UUID is 36) or the API answers 400: a short key like `order-1` could be guessed, and a stranger
+could read another visitor's answer or block their request with it.
 To make another endpoint retry-safe, add `.WithIdempotency()` to it. PUT and DELETE need no key:
 repeating them gives the same result.
 

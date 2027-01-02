@@ -87,6 +87,9 @@ fits the task instead of improvising:
 ## Security rules
 
 - Every endpoint that touches user data requires authorization.
+- The few anonymous endpoints (a public form, a secret link, a payment page) follow
+  `docs/public-access.md`: `RateLimitPolicies.PublicForm`, links made and checked by `SecretLinks`
+  (stored hashed), and 404 for an unknown or malformed link, never 403.
 - Cookie sessions are checked for an antiforgery token on every unsafe request
   (`BrowserSessions.UseBrowserSessionAntiforgery`). Do not add endpoints that bypass it.
 - An endpoint that changes how an account signs in or that hands out a lasting credential (email,

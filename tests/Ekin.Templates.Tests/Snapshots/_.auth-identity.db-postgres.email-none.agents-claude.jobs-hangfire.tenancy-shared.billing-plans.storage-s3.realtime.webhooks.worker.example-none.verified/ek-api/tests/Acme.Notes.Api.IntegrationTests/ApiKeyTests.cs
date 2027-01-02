@@ -167,6 +167,7 @@ public sealed class ApiKeyTests(ApiFactory api)
         return result.Succeeded ? HttpStatusCode.OK : HttpStatusCode.Unauthorized;
     }
 
+
     private HttpClient KeyClient(string key)
     {
         var client = api.CreateClient();

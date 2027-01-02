@@ -461,6 +461,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Billing:Iyzico:MerchantId", IyzicoBillingTests.MerchantId);
         builder.UseSetting("Billing:Iyzico:BaseUrl", "https://sandbox-api.iyzipay.com");
         builder.UseSetting("Billing:Plans:pro:IyzicoPricingPlanReferenceCode", IyzicoBillingTests.ProPlanReference);
+#elif (UseSimulatedBilling)
+        // Tests run the provider's cycle themselves, with the time they choose.
+        builder.UseSetting("Billing:Simulated:CycleSeconds", "3600");
 #endif
 #if (UseOpenAi)
         builder.UseSetting("Ai:Key", "test-key");

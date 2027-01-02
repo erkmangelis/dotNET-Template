@@ -33,6 +33,8 @@ services:
       Auth__Issuer: ${AUTH_ISSUER:-}
       Auth__Audience: ${AUTH_AUDIENCE:-ek-app-slug}
 #endif
+      # Signs join tickets that give members a role in a room; empty leaves tickets off (docs/rooms.md).
+      RoomTickets__Key: ${ROOM_TICKETS_KEY:-}
     ports:
       - "${SERVER_PORT:-8080}:8080"
 #if (UseUdp)

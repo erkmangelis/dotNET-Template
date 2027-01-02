@@ -41,8 +41,90 @@ Two hooks close it:
   server made, from a directory of games or meetings; others get `no-such-room`. The default,
   `OpenRoomGate`, lets every valid name through.
 - **`IRoomGame.CanJoin(member)`** decides, inside the room, whether a member may join: players chosen
-  beforehand, no late joiners once a round started. A refused member gets `join-refused`. It lets
-  everyone in unless the game says otherwise.
+  beforehand, no late joiners once a round started. A refused member gets `join-refused`, or the
+  game's own reason (below). It lets everyone in unless the game says otherwise.
+
+### Opening a room from server code
+
+When the server makes rooms on purpose, its own code usually knows what goes in them (a quiz and its
+questions, a match and its players), which `IRoomGameFactory.Create(name)` cannot be told. Open the
+room yourself with the game you made:
+
+```csharp
+var pin = NewPin();
+switch (rooms.Open(pin, new QuizGame(quiz, hostUserId)))
+{
+    case RoomOpening.Opened:
+        return pin;
+    case RoomOpening.AlreadyRunning:
+        // That PIN is in use: pick another.
+    case RoomOpening.ServerFull:
+        // Tell the caller to try later.
+}
+```
+
+`RoomRegistry.Open` asks no gate and charges no address, because the server decided. Members join by
+name as usual; pair it with a gate that answers false for every name, so only rooms the server
+opened exist. Until the first member joins, an opened room closes after `Rooms:IdleSeconds` like any
+empty one, so open it when someone is about to join.
+
+### Saying why
+
+A game that says no can say why. Set a `GameRefusal` just before `CanJoin` or `Input` returns false,
+and hand it over in `TakeRefusal()`; the member gets an `error` with its code and message instead of
+the plain `join-refused` or `bad-input`:
+
+```csharp
+private GameRefusal? _refusal;
+
+public bool Input(RoomMember member, JsonElement data)
+{
+    if (_locked)
+    {
+        _refusal = new GameRefusal("game-locked", "The host locked the game.");
+        return false;
+    }
+    ...
+}
+
+public GameRefusal? TakeRefusal()
+{
+    var refusal = _refusal;
+    _refusal = null;
+    return refusal;
+}
+```
+
+The code is 1 to 32 lower-case letters, digits and dashes (clients may switch on it, so never rename
+one), and the message at most 200 characters without control characters. A refusal that breaks those
+rules is dropped with a warning and the member gets the plain error, so a bug in a game never sends
+a client something it cannot show.
+
+### Roles from a join ticket
+
+Every member is the same until the server says otherwise. A member gets a role (the quiz's `host`, a
+board's `owner`, a match's `referee`) from a **join ticket**: server code that decided the role
+issues one, and the client sends it in `join`:
+
+```csharp
+// In the code that started the game, or the lobby that put a player in a match:
+var ticket = tickets.Issue(pin, "host", TimeSpan.FromMinutes(5), userId: hostUserId);
+```
+
+```json
+{ "type": "join", "room": "482913", "ticket": "eyJyb29tIjoi…" }
+```
+
+The game then sees `member.Role == "host"` and trusts it: a role is never taken from a client's own
+input. A ticket is an HMAC-SHA256 over its room, role, expiry and optional user with
+`RoomTickets:Key` (base64, 32 bytes or more: `openssl rand -base64 32`), so nobody without the key can
+make one or change its role. A ticket for another room, an expired one, one for another user, or any
+ticket while the key is unset answers `bad-ticket`. Set the key as a secret (`RoomTickets__Key`, in
+`.env` as `ROOM_TICKETS_KEY`); when another service issues the tickets (the API that runs your lobby),
+give it the same key and copy `RoomTickets.Issue`, which is twenty lines with no dependencies.
+
+A ticket works for anyone holding it until it expires: keep lifetimes to minutes, and bind it to the
+user (`userId`) wherever members sign in. A member who joined without a ticket has a null role.
 
 `/presence` is open to anyone who can reach the server. It shows how many are online and how many
 rooms are busy (`roomCount`), and lists room names with their member counts only with
@@ -52,7 +134,7 @@ shown on a projector): `chat` is then refused with `chat-off`, and no history is
 
 ## Writing a game
 
-`IRoomGame` has five methods, and two more with defaults, all called from the room's loop:
+`IRoomGame` has five methods, and three more with defaults, all called from the room's loop:
 
 | method | does |
 | --- | --- |
@@ -60,6 +142,7 @@ shown on a projector): `chat` is then refused with `chat-off`, and no history is
 | `Join(member)` | Adds the member's part of the state. |
 | `Leave(member)` | Removes it. |
 | `Input(member, data)` | Checks and stores a member's input; false refuses it (`bad-input`). |
+| `TakeRefusal()` | Why the last `CanJoin` or `Input` said no, sent to that member. None by default. |
 | `Tick(elapsed)` | Advances the state; returns state to send, or null when nothing changed. |
 | `Snapshot()` | The whole state, sent in `joined`. |
 | `TakeDirectMessages()` | Messages for one member each, sent as `direct` after every join, leave, input and tick. None by default. |
@@ -110,3 +193,23 @@ Every number a client can grow has a limit in `appsettings.json`:
 | `Rooms:ListNames` | false | room names on `/presence` for anyone to read |
 | `Rooms:AnnounceMembers` | true | `member-joined` and `member-left` going to every member; turn it off in big rooms where the game's state already says who is there |
 | `Server:MaxRoomsPerSession` | 4 | one session in every room |
+
+### Numbers for your kind of server
+
+The defaults suit a small game: a few players a room, a few rooms an address. Other kinds of server
+need other numbers, and each is one line in `appsettings.json` (or an environment variable):
+
+| setting | small game (default) | collaboration | live audience (a quiz, a poll, a class) |
+| --- | --- | --- | --- |
+| `Rooms:Capacity` | 16 | 50 | 500 |
+| `Rooms:TickRate` | 20 | 10 | 5 |
+| `Rooms:AnnounceMembers` | true | true | false |
+| `Rooms:AllowChat` | true | true | false |
+| `Rooms:MaxOpenedPerAddress` | 10 | 10 | 0 with a gate (rooms opened by server code only) |
+| `Server:MaxConnectionsPerAddress` | 20 | 50 | 500: a classroom or a venue is one address behind its Wi-Fi |
+| `Server:ResumeSeconds` | 30 | 60 | 300: phones sleep between questions |
+
+A live audience is many people on one address who stay quiet for minutes, so the per-address limits
+that protect a game server would turn away the 21st phone, and a short resume window would drop
+everyone whose screen went dark. Raise `Server:MaxSessions` with them, and load-test the room size
+you expect (`loadtest/`) before an event.

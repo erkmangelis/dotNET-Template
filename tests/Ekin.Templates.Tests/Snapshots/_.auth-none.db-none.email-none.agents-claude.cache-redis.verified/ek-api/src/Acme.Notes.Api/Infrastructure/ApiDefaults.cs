@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using System.Net;
-using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
@@ -44,6 +43,8 @@ internal static class ApiDefaults
                 host.ShutdownTimeout = TimeSpan.FromSeconds(api.Value.ShutdownTimeoutSeconds));
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddDataProtection();
+        services.TryAddSingleton<SecretLinks>();
 
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {
@@ -111,7 +112,9 @@ internal static class ApiDefaults
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(PartitionByCaller);
+            // Runs after authorization, so a request's user or key is known: each credential has its own budget.
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(CallerCredential.GlobalPartition);
+            options.AddPolicy(RateLimitPolicies.PublicForm, CallerCredential.PublicFormPartition);
             options.OnRejected = WriteRateLimitProblemAsync;
         });
 
@@ -163,25 +166,6 @@ internal static class ApiDefaults
         }
 
         return app;
-    }
-
-    private static RateLimitPartition<string> PartitionByCaller(HttpContext context)
-    {
-        var options = context.RequestServices.GetRequiredService<IOptionsMonitor<RateLimitingOptions>>().CurrentValue;
-        if (!options.Enabled)
-        {
-            return RateLimitPartition.GetNoLimiter("disabled");
-        }
-
-        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var key = userId is not null ? $"user:{userId}" : $"ip:{context.Connection.RemoteIpAddress}";
-
-        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = options.PermitLimit,
-            Window = TimeSpan.FromSeconds(options.WindowSeconds),
-            QueueLimit = 0,
-        });
     }
 
     private static async ValueTask WriteRateLimitProblemAsync(OnRejectedContext context, CancellationToken cancellationToken)

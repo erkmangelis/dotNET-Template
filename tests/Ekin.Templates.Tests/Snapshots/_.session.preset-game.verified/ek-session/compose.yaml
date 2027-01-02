@@ -25,6 +25,8 @@ services:
       Auth__SigningKey: ${AUTH_SIGNING_KEY:-}
       Auth__Issuer: ${AUTH_ISSUER:-}
       Auth__Audience: ${AUTH_AUDIENCE:-acme-live}
+      # Signs join tickets that give members a role in a room; empty leaves tickets off (docs/rooms.md).
+      RoomTickets__Key: ${ROOM_TICKETS_KEY:-}
     ports:
       - "${SERVER_PORT:-8080}:8080"
       # UDP for native clients. The tunnel carries only HTTP and WebSocket: open this port on the host's firewall.

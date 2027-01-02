@@ -76,6 +76,11 @@ internal sealed partial class BillingOptions
     /// <summary>The plans, by id. Ids are lower case letters, digits and dashes, and are stored with each subscription: never rename one in use.</summary>
     public Dictionary<string, PlanOptions> Plans { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>The ISO 4217 code of the currency every plan's <see cref="PlanOptions.MonthlyPrice"/> is in, such as USD or EUR.</summary>
+    [Required]
+    [RegularExpression("^[A-Z]{3}$")]
+    public string Currency { get; set; } = "USD";
+
     public StripeOptions Stripe { get; set; } = new();
 
     /// <summary>Whether the plans make sense together. <paramref name="error"/> says what does not.</summary>
@@ -106,6 +111,14 @@ internal sealed partial class BillingOptions
             {
                 error = $"Plan '{id}' has the unknown or negative limit '{limit.Key}'. Known: {string.Join(", ", Meters.All)}.";
             }
+            else if (plan.MonthlyPrice is < 0 or > PlanOptions.MaxPrice)
+            {
+                error = $"Plan '{id}' has a MonthlyPrice outside 0 to {PlanOptions.MaxPrice}.";
+            }
+            else if (plan.PerMember && plan.MonthlyPrice is null)
+            {
+                error = $"Plan '{id}' is priced PerMember but has no MonthlyPrice.";
+            }
             else if (plan.StripePriceId is { Length: > 0 } price && options.Plans.Count(other => other.Value.StripePriceId == price) > 1)
             {
                 error = $"Stripe price '{price}' belongs to more than one plan.";
@@ -135,6 +148,18 @@ internal sealed class PlanOptions
     /// <summary>Limits by name from <see cref="Meters"/>. A meter left out has no limit.</summary>
     public Dictionary<string, long> Limits { get; set; } = new(StringComparer.Ordinal);
 
+    public const decimal MaxPrice = 1_000_000m;
+
+    /// <summary>
+    /// What the plan costs a month, in <see cref="BillingOptions.Currency"/>, for a pricing page. Null for a
+    /// plan with no listed price, such as one a platform admin assigns.
+    /// The provider's own price is what customers pay: keep the two the same.
+    /// </summary>
+    public decimal? MonthlyPrice { get; set; }
+
+    /// <summary>Whether <see cref="MonthlyPrice"/> is for each member (<see cref="Meters.Members"/>) rather than for the organization.</summary>
+    public bool PerMember { get; set; }
+
     /// <summary>The Stripe price (<c>price_…</c>) customers pay for this plan. Without one the plan cannot be bought, only assigned.</summary>
     public string? StripePriceId { get; set; }
 }
@@ -145,22 +170,33 @@ internal sealed class PlanOptions
 /// <param name="Features">What it includes, from <see cref="PlanFeatures"/>.</param>
 /// <param name="Limits">How much of each meter it allows; a meter left out has no limit.</param>
 /// <param name="Purchasable">Whether an organization can subscribe to it through checkout.</param>
-internal sealed record Plan(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable)
+/// <param name="Price">What it costs a month, or null for a plan with no listed price.</param>
+internal sealed record Plan(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable, PlanPrice? Price = null)
 {
     public bool Includes(string feature) => Features.Contains(feature, StringComparer.Ordinal);
 
     public long? LimitFor(string meter) => Limits.TryGetValue(meter, out var limit) ? limit : null;
 }
 
+/// <summary>What a plan costs a month.</summary>
+/// <param name="Amount">In <paramref name="Currency"/>, in major units (9.99 is nine dollars ninety-nine).</param>
+/// <param name="Currency">The ISO 4217 code, such as USD.</param>
+/// <param name="PerMember">Whether the amount is for each member rather than for the organization.</param>
+internal sealed record PlanPrice(decimal Amount, string Currency, bool PerMember)
+{
+    /// <summary>What an organization with <paramref name="members"/> members pays a month (at least one member is billed).</summary>
+    public decimal For(long members) => PerMember ? Amount * Math.Max(1, members) : Amount;
+}
+
 /// <summary>The configured plans. Plans live in configuration, next to the code that enforces them, not in the database.</summary>
 internal sealed class PlanCatalog(IOptionsMonitor<BillingOptions> options)
 {
-    public IReadOnlyList<Plan> All => [.. options.CurrentValue.Plans.Select(plan => ToPlan(plan.Key, plan.Value))];
+    public IReadOnlyList<Plan> All => [.. options.CurrentValue.Plans.Select(plan => ToPlan(plan.Key, plan.Value, options.CurrentValue.Currency))];
 
     public Plan Default => Find(options.CurrentValue.DefaultPlan)!;
 
     public Plan? Find(string? id) =>
-        id is not null && options.CurrentValue.Plans.TryGetValue(id, out var plan) ? ToPlan(id, plan) : null;
+        id is not null && options.CurrentValue.Plans.TryGetValue(id, out var plan) ? ToPlan(id, plan, options.CurrentValue.Currency) : null;
 
     /// <summary>The plan a Stripe price buys, or null for a price no plan names.</summary>
     public Plan? ForPrice(string? priceId) =>
@@ -169,8 +205,11 @@ internal sealed class PlanCatalog(IOptionsMonitor<BillingOptions> options)
     public string? PriceFor(Plan plan) =>
         options.CurrentValue.Plans.TryGetValue(plan.Id, out var settings) ? NullIfEmpty(settings.StripePriceId) : null;
 
-    private static Plan ToPlan(string id, PlanOptions plan) =>
-        new(id, plan.Name, plan.Features, plan.Limits, Purchasable: !string.IsNullOrEmpty(plan.StripePriceId));
+    private static Plan ToPlan(string id, PlanOptions plan, string currency) =>
+        new(id, plan.Name, plan.Features, plan.Limits, Purchasable: !string.IsNullOrEmpty(plan.StripePriceId), PriceOf(plan, currency));
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+    private static PlanPrice? PriceOf(PlanOptions plan, string currency) =>
+        plan.MonthlyPrice is { } amount ? new PlanPrice(amount, currency, plan.PerMember) : null;
 }

@@ -99,6 +99,20 @@ public sealed class BillingTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task Invitations_sent_at_once_cannot_take_more_seats_than_the_plan_has()
+    {
+        var alice = await TestUsers.SignInNewUserAsync(api);
+        var organization = await OnPlanAsync(alice, TinyPlan);
+
+        var invitations = await Task.WhenAll(Enumerable.Range(0, 8).Select(index =>
+            alice.Client.PostAsJsonAsync($"/v1/organizations/{organization}/invitations", new { email = $"{index}-{Guid.NewGuid():N}@example.com" }, Token)));
+
+        Assert.Equal(1, invitations.Count(response => response.StatusCode == HttpStatusCode.Created));
+        Assert.Equal(7, invitations.Count(response => response.StatusCode == HttpStatusCode.PaymentRequired));
+        alice.Client.Dispose();
+    }
+
+    [Fact]
     public async Task An_invitation_cannot_be_accepted_once_the_plan_is_full()
     {
         var alice = await TestUsers.SignInNewUserAsync(api);

@@ -22,6 +22,10 @@ internal static class ServerDefaults
             .BindConfiguration(RoomOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddOptions<RoomTicketOptions>()
+            .BindConfiguration(RoomTicketOptions.SectionName)
+            .Validate(RoomTicketOptions.AreValid, "RoomTickets:Key must be empty (tickets off) or base64 of at least 32 bytes.")
+            .ValidateOnStart();
         services.AddOptions<ForwardedHeadersSettings>()
             .BindConfiguration(ForwardedHeadersSettings.SectionName)
             .ValidateDataAnnotations()
@@ -57,6 +61,7 @@ internal static class ServerDefaults
         services.AddSingleton<SessionHost>();
         services.AddSingleton<MessageDispatcher>();
         services.AddSingleton<RoomRegistry>();
+        services.AddSingleton<RoomTickets>();
         services.AddSingleton<IRoomGameFactory, DotsGameFactory>();
         // Register your own IRoomGate (before or after this) when clients must not open rooms by name.
         services.TryAddSingleton<IRoomGate, OpenRoomGate>();

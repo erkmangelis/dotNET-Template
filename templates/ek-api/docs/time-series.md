@@ -7,7 +7,8 @@ level), stored in a TimescaleDB hypertable. The code is in `Features/Readings`.
 | --- | --- |
 | `POST /v1/readings` | Stores a batch of up to 1,000 readings: `{ "readings": [{ "sensorId": "t-1", "time": "2026-12-06T10:00:00Z", "value": 21.5 }] }`. Answers how many were received and how many were new |
 | `GET /v1/readings/{sensorId}?from=&to=&limit=` | A sensor's readings in a range (31 days at most), oldest first |
-| `GET /v1/readings/{sensorId}/buckets?from=&to=&bucketMinutes=` | Average, minimum, maximum and count per time bucket (60 minutes by default) |
+| `GET /v1/readings/{sensorId}/buckets?from=&to=&bucketMinutes=` | Average, minimum, maximum and count per time bucket (60 minutes by default), from the raw readings |
+| `GET /v1/readings/{sensorId}/series?from=&to=` | A chart of any range up to ten years, about 300 points, from the raw, minute or hour table (see below) |
 | `GET /v1/readings/latest` | Each sensor's latest reading |
 
 ## Why TimescaleDB
@@ -57,16 +58,47 @@ Hand-written SQL skips the tenant query filter, so each such query names the org
 
 Readings are never updated and carry no audit columns: they are facts about a moment.
 
+## Minute and hour summaries
+
+A chart of a year from raw readings reads every reading of the year, and after `RetentionDays` the
+readings are gone. So `ReadingRollup` sums them up into two more hypertables: `ReadingsPerMinute`
+(one row per sensor and minute: average, minimum, maximum, count) and `ReadingsPerHour`, made from
+the minutes. An hour's average is its minutes' averages weighted by their counts, so it is the
+average of the hour's readings. TimescaleDB's continuous aggregates would do this inside the
+database, but they are under the Timescale License; this is plain SQL on the Apache-2 part.
+
+`ReadingRollupLoop` runs it every `Readings:RollupIntervalSeconds` (60). Each table has a mark in
+`RollupProgress`, the end of the last slice made; a run goes from the mark to the last whole minute
+(hour), a day per statement, and writes with `ON CONFLICT DO UPDATE`:
+
+- **Late readings.** `POST /v1/readings` moves both marks back to the oldest reading of a batch
+  when it is older than them, so a device that uploads a day it kept while offline gets those
+  minutes and hours made again. A run moves a mark only if it still stands where the run read it,
+  so a batch that arrives during a run is never skipped. Readings written any other way (a bulk
+  import in SQL) need `ReadingRollup.RewindAsync(oldest)` afterwards.
+- **Twice is fine.** Making a slice again gives the same rows, so the loop is safe on every
+  instance; a PostgreSQL advisory lock spares the second instance the work.
+- **A lag.** The current minute reaches the minute table when it ends, the current hour the hour
+  table when it ends.
+
+`GET /v1/readings/{sensorId}/series` picks the table with `SeriesPlan.For`, a pure function with
+unit tests: raw readings for up to 6 hours, minutes for up to 7 days, hours beyond, each only while
+the table still holds the start of the range (a range older than `RetentionDays` reads minutes). The
+step is a whole number of the table's slices giving about 300 points. Build any chart the same way;
+never query a summary table for a range a finer one should answer, or the other way round.
+
 ## Retention
 
-`ReadingsRetentionLoop` drops chunks older than `Readings:RetentionDays` (90; 0 keeps everything)
-every `Readings:RetentionIntervalMinutes`. Readings sent with an older time are dropped at the next
-run.
+`ReadingsRetentionLoop` drops chunks every `Readings:RetentionIntervalMinutes`: raw readings older
+than `Readings:RetentionDays` (90), minutes older than `MinuteRetentionDays` (365) and hours older
+than `HourRetentionDays` (0, kept forever: a sensor makes 8,760 a year). 0 keeps a table forever.
+Readings sent with a time older than the raw retention are dropped at the next run, but their
+minutes and hours stay.
 
 ## Licences
 
 TimescaleDB comes in two parts. The Apache-2 part (hypertables, `time_bucket`, `drop_chunks`) is all
-this code uses. Compression, continuous aggregates and the background retention policies are under
+this code uses, the summaries included. Compression, continuous aggregates and the background retention policies are under
 the Timescale License: free to use in your own product, but not open source, and not allowed in a
 database you offer as a service. Using them is your choice to make.
 

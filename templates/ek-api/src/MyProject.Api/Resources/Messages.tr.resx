@@ -113,6 +113,26 @@
     <value>Bu organizasyon planının {0} {1} sınırına ulaştı. Daha fazlası için planı yükseltin.</value>
   </data>
   <!--#endif -->
+  <!--#if (UseSimulatedBilling) -->
+  <data name="CardDeclinedTitle" xml:space="preserve">
+    <value>Kart reddedildi</value>
+  </data>
+  <data name="CardDeclinedDetail" xml:space="preserve">
+    <value>Banka bu kartı reddetti. Başka bir kart deneyin.</value>
+  </data>
+  <data name="TestCardTitle" xml:space="preserve">
+    <value>Test kartı kullanın</value>
+  </data>
+  <data name="TestCardDetail" xml:space="preserve">
+    <value>Bu bir deneme ödemesidir: 4242 4242 4242 4242 ile ödeyin, reddi görmek için 4000 0000 0000 0002 kullanın.</value>
+  </data>
+  <data name="AlreadySubscribedTitle" xml:space="preserve">
+    <value>Zaten abone</value>
+  </data>
+  <data name="AlreadySubscribedDetail" xml:space="preserve">
+    <value>Bu organizasyonun zaten bir aboneliği var. Onu değiştirin ya da iptal edin.</value>
+  </data>
+  <!--#endif -->
   <!--#if (UseAi) -->
   <data name="AiLimitTitle" xml:space="preserve">
     <value>Yapay zekâ sınırına ulaşıldı</value>

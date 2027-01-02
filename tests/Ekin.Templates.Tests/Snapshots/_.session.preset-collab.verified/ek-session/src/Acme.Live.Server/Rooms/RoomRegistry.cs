@@ -4,7 +4,23 @@ using Microsoft.Extensions.Options;
 
 namespace Acme.Live.Server.Rooms;
 
-/// <summary>The running rooms by name. A room starts when the first member asks to join it and closes when it has been empty for <c>Rooms:IdleSeconds</c>.</summary>
+/// <summary>What <see cref="RoomRegistry.Open"/> did.</summary>
+internal enum RoomOpening
+{
+    /// <summary>The room runs with the game you gave it.</summary>
+    Opened,
+
+    /// <summary>A room of that name is already running; its game was kept. Pick another name (a new PIN).</summary>
+    AlreadyRunning,
+
+    /// <summary>The name is not 1 to 32 lower-case letters, digits and dashes.</summary>
+    InvalidName,
+
+    /// <summary>The server runs <c>Rooms:MaxRooms</c> rooms already.</summary>
+    ServerFull,
+}
+
+/// <summary>The running rooms by name. A room starts when the first member asks to join it (or server code opens it) and closes when it has been empty for <c>Rooms:IdleSeconds</c>.</summary>
 internal sealed partial class RoomRegistry(
     IOptions<RoomOptions> options,
     IRoomGameFactory games,
@@ -94,6 +110,50 @@ internal sealed partial class RoomRegistry(
         }
 
         return ErrorCodes.Busy;
+    }
+
+    /// <summary>
+    /// Opens a room from server code with a game you made for it (a quiz with its questions, a match
+    /// with its players and settings), which <see cref="IRoomGameFactory"/> cannot do because it only
+    /// gets the name. The gate is not asked and no address is charged: the server decided. Members then
+    /// join it by name as usual; until the first does, it closes after <c>Rooms:IdleSeconds</c> like
+    /// any empty room, so open it when someone is about to join. Safe to call from any thread.
+    /// </summary>
+    public RoomOpening Open(string name, IRoomGame game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        if (!IsValidName(name))
+        {
+            return RoomOpening.InvalidName;
+        }
+
+        lock (_lock)
+        {
+            if (_rooms.TryGetValue(name, out var running) && !running.IsClosed)
+            {
+                return RoomOpening.AlreadyRunning;
+            }
+
+            if (_rooms.Count >= options.Value.MaxRooms)
+            {
+                return RoomOpening.ServerFull;
+            }
+
+            var room = new Room(name, game, options.Value, metrics, time, _logger, RemoveIfIdle, archive);
+            Forget(name);
+            _rooms[name] = room;
+            room.Start();
+            return RoomOpening.Opened;
+        }
+    }
+
+    /// <summary>Whether a room of that name is running now.</summary>
+    public bool IsRunning(string name)
+    {
+        lock (_lock)
+        {
+            return _rooms.TryGetValue(name, out var room) && !room.IsClosed;
+        }
     }
 
     /// <summary>Queues work for a running room only. Answers why not, or null when queued.</summary>

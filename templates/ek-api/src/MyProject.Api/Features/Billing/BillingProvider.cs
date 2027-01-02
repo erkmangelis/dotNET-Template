@@ -114,3 +114,77 @@ internal sealed partial class SubscriptionSync(BillingDbContext db, PlanCatalog 
     [LoggerMessage(Level = LogLevel.Information, Message = "Subscription {SubscriptionId} ended after organization {OrganizationId} took out another; kept the newer one")]
     private static partial void LogStaleSubscription(ILogger logger, string subscriptionId, Guid organizationId);
 }
+
+/// <summary>What handling a provider's webhook came to.</summary>
+internal enum WebhookOutcome
+{
+    /// <summary>Applied now, or before (a repeat).</summary>
+    Handled,
+
+    /// <summary>The signature is missing or does not match the body.</summary>
+    NotVerified,
+
+    /// <summary>No organization has the subscription yet: its checkout has not come back.</summary>
+    UnknownSubscription,
+
+    /// <summary>It could not be handled this time; send it again.</summary>
+    Failed,
+}
+
+/// <summary>
+/// A provider's webhook, whoever delivers it: the HTTP endpoint for Stripe and iyzico, or the
+/// simulated provider in process. Each one only says that a subscription changed: the subscription is
+/// read back from the provider and its state written here, so webhooks that arrive late or out of order
+/// cannot leave an old state behind. The event id is recorded with the change, so a repeat is skipped.
+/// </summary>
+internal static class BillingWebhooks
+{
+    public static async Task<WebhookOutcome> HandleAsync(IHeaderDictionary headers, byte[] body, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var billingProvider = services.GetRequiredService<IBillingProvider>();
+        var billing = services.GetRequiredService<BillingDbContext>();
+        var sync = services.GetRequiredService<SubscriptionSync>();
+        var time = services.GetRequiredService<TimeProvider>();
+        BillingNotification? notification;
+        try
+        {
+            notification = billingProvider.ReadWebhook(headers, body);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            notification = null;
+        }
+
+        if (notification is null)
+        {
+            return WebhookOutcome.NotVerified;
+        }
+
+        if (await billing.Events.AnyAsync(item => item.Provider == billingProvider.Name && item.EventId == notification.EventId, cancellationToken))
+        {
+            return WebhookOutcome.Handled;
+        }
+
+        if (notification.SubscriptionId is { } subscriptionId)
+        {
+            var reported = await billingProvider.FindSubscriptionAsync(subscriptionId, cancellationToken);
+            if (reported is not null && !await sync.ApplyAsync(reported, organizationId: null, cancellationToken))
+            {
+                return WebhookOutcome.UnknownSubscription;
+            }
+        }
+
+        billing.Events.Add(new BillingEvent { Provider = billingProvider.Name, EventId = notification.EventId, Type = notification.Type, ReceivedAt = time.GetUtcNow() });
+        try
+        {
+            // The change and the record of the event commit together: a retry either finds both or neither.
+            await billing.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception))
+        {
+            // The same event twice at once; the other request applied it.
+        }
+
+        return WebhookOutcome.Handled;
+    }
+}

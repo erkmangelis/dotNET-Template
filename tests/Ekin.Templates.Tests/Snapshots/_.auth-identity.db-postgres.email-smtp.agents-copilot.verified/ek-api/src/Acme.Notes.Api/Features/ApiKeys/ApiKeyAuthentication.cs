@@ -68,6 +68,8 @@ internal sealed partial class ApiKeyAuthenticationHandler(
             [
                 new Claim(ClaimTypes.NameIdentifier, key.OwnerId),
                 new Claim(KeyIdClaimType, key.Id.ToString()),
+                // Each key has a rate limit of its own, apart from its owner's and other keys'.
+                new Claim(CallerCredential.ClaimType, $"key:{key.Id}"),
                 .. key.Scopes.Select(scope => new Claim(ApiKeyScopes.ClaimType, scope)),
                 .. roles.Select(role => new Claim(ClaimTypes.Role, role)),
             ],

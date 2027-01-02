@@ -29,7 +29,7 @@
 #   scripts/acceptance.sh --auth none|identity|external|oidc --db none|postgres|sqlserver|sqlite \
 #       --email none|smtp --jobs none|hosted|hangfire --storage none|s3 --documents false|true \
 #       --realtime false|true --notifications false|true --webhooks false|true --messaging none|rabbitmq --tenancy none|shared|database \
-#       --billing none|plans|stripe|iyzico --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
+#       --billing none|plans|stripe|iyzico|simulated --fulltext none|postgres|meilisearch --geo false|true --timeseries false|true \
 #       --docstore none|marten --ai none|openai|ollama --rag false|true --grpc false|true --graphql false|true --cache none|memory|redis --monitoring false|true --worker false|true --aspire false|true \
 #       --helm false|true --iac none|hetzner --media false|true --web false|true --example notes|none --agents none|shared|claude|copilot|all [--package path/to/Ekin.Templates.*.nupkg] [--compose] [--keep] \
 #       [--update-from path/to/older/Ekin.Templates.*.nupkg] [--turn-on "<option> <value>"]
@@ -338,6 +338,9 @@ if [[ "$BILLING" != stripe ]]; then
 fi
 if [[ "$BILLING" != iyzico ]]; then
   leftover 'IyzicoBilling|Billing:Iyzico|Billing__Iyzico|IYZICO_|iyzipay' "iyzico code or settings left with --billing $BILLING"
+fi
+if [[ "$BILLING" != simulated ]]; then
+  leftover 'SimulatedBilling|SimulatedProvider|Billing:Simulated|Billing__Simulated|/billing/simulated|SIMULATED_' "simulated billing code or settings left with --billing $BILLING"
 fi
 if [[ "$FULLTEXT" == none ]]; then
   leftover 'SearchDbContext|INoteSearch|websearch_to_tsquery|/notes/search|Search:' "search code or settings left with --fulltext none"

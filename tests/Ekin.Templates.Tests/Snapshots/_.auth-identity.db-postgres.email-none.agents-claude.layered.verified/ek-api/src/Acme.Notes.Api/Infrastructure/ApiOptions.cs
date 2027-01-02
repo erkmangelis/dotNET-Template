@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Options;
 
 namespace Acme.Notes.Api.Infrastructure;
 
@@ -43,9 +44,23 @@ internal sealed class RateLimitingOptions
 
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Requests allowed per caller in each window. Callers are signed-in users, or IP addresses otherwise.</summary>
+    /// <summary>Requests allowed per caller in each window. Callers are credentials (an API key, a device key), signed-in users, or IP addresses otherwise; see <see cref="CallerCredential"/>.</summary>
     [Range(1, 1_000_000)]
     public int PermitLimit { get; set; } = 100;
+
+    [Range(1, 3600)]
+    public int WindowSeconds { get; set; } = 60;
+
+    /// <summary>The tighter limit of <see cref="RateLimitPolicies.PublicForm"/>, per address.</summary>
+    [ValidateObjectMembers]
+    public PublicFormRateLimit PublicForm { get; set; } = new();
+}
+
+internal sealed class PublicFormRateLimit
+{
+    /// <summary>Requests to public forms allowed per address in each window.</summary>
+    [Range(1, 100_000)]
+    public int PermitLimit { get; set; } = 10;
 
     [Range(1, 3600)]
     public int WindowSeconds { get; set; } = 60;

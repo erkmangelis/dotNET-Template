@@ -19,7 +19,13 @@ public sealed record AssignPlanRequest
 /// <param name="Features">What it includes.</param>
 /// <param name="Limits">How much of each meter it allows; a meter left out has no limit.</param>
 /// <param name="Purchasable">Whether an organization can subscribe to it through checkout.</param>
-public sealed record PlanResponse(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable);
+/// <param name="Price">What it costs a month, for a pricing page; null for a plan with no listed price.</param>
+public sealed record PlanResponse(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable, PriceResponse? Price);
+
+/// <param name="Amount">A month, in major units of <paramref name="Currency"/> (9.99 is nine dollars ninety-nine).</param>
+/// <param name="Currency">The ISO 4217 code, such as USD.</param>
+/// <param name="PerMember">Whether the amount is for each member rather than for the organization.</param>
+public sealed record PriceResponse(decimal Amount, string Currency, bool PerMember);
 
 /// <param name="Meter">What is counted.</param>
 /// <param name="Used">How much is used: this month for a monthly meter, right now otherwise.</param>
@@ -55,6 +61,7 @@ internal static class BillingEndpoints
         services.AddSingleton<PlanCatalog>();
         services.AddScoped<Entitlements>();
         services.AddScoped<ICountedMeter, MemberSeats>();
+        services.AddSingleton<IMeterLocks, PostgresMeterLocks>();
         return builder;
     }
 
@@ -210,7 +217,8 @@ internal static class BillingEndpoints
             [.. usage]);
     }
 
-    private static PlanResponse ToResponse(Plan plan) => new(plan.Id, plan.Name, plan.Features, plan.Limits, plan.Purchasable);
+    private static PlanResponse ToResponse(Plan plan) => new(
+        plan.Id, plan.Name, plan.Features, plan.Limits, plan.Purchasable, plan.Price is { } price ? new PriceResponse(price.Amount, price.Currency, price.PerMember) : null);
 
     private static string StatusName(SubscriptionStatus status) => status switch
     {

@@ -12,8 +12,9 @@ dotnet run --project src/Acme.Notes.Api
 ```
 
 Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live` and `/health/ready`.
-[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries, and
-[docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
+[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries,
+[docs/public-access.md](docs/public-access.md) public forms and secret links for people without an
+account, and [docs/background-work.md](docs/background-work.md) work that runs outside requests.
 [docs/search.md](docs/search.md) covers full-text search, what users can type and rebuilding the index.
 [docs/geospatial.md](docs/geospatial.md) covers places, nearby search and GeoJSON map areas.
 [docs/time-series.md](docs/time-series.md) covers readings, time buckets and retention.
@@ -155,7 +156,7 @@ src/Acme.Notes.Api/
   Features/Tenancy/       organizations, memberships, invitations, settings and the request's organization
   Features/Search/        the search table, its indexer and rebuild, and the search endpoint
   Features/Places/        places on the map: PostGIS points, nearby search, GeoJSON areas
-  Features/Readings/      sensor readings in a TimescaleDB hypertable, buckets and retention
+  Features/Readings/      sensor readings in a TimescaleDB hypertable, minute and hour summaries, charts and retention
   Features/Checklists/    checklists as Marten JSON documents
   Features/Auth/          ASP.NET Core Identity setup and email senders
   Data/                   AppDbContext, entity configuration, audit interceptor, migrations, development seed

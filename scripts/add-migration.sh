@@ -38,6 +38,8 @@ for db in postgres sqlserver sqlite; do
   SETS+=("$db/webhooks|--auth none --db $db --webhooks true|WebhooksDbContext|Data/Migrations/Webhooks")
   # Billing too; its model is the same whichever provider bills.
   SETS+=("$db/billing|--auth identity --db $db --tenancy shared --billing plans|BillingDbContext|Data/Migrations/Billing")
+  # The simulated payment provider's own tables, only with --billing simulated.
+  SETS+=("$db/simulated-billing|--auth identity --db $db --tenancy shared --billing simulated|SimulatedProviderDbContext|Data/Migrations/SimulatedProvider")
   # The search table that feeds Meilisearch; its model is the same whatever the sign-in and tenancy.
   SETS+=("$db/search-meilisearch|--auth none --db $db --fulltext meilisearch|SearchDbContext|Data/Migrations/Search")
   # AI usage records; their model is the same whatever the provider, sign-in and tenancy.
@@ -46,7 +48,7 @@ for db in postgres sqlserver sqlite; do
   SETS+=("$db/media|--auth none --db $db --media true|MediaDbContext|Data/Migrations/Media")
 done
 # PostgreSQL only: full-text search, PostGIS places and TimescaleDB readings.
-# The readings sets' InitialCreate calls migrationBuilder.CreateHypertable (Features/Readings/Hypertables.cs): re-add it if you regenerate it.
+# The readings sets' InitialCreate and AddRollups call migrationBuilder.CreateHypertable (Features/Readings/Hypertables.cs): re-add it if you regenerate them.
 SETS+=("postgres/search|--auth none --db postgres --fulltext postgres|SearchDbContext|Data/Migrations/Search")
 SETS+=("postgres/places|--auth none --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")
 SETS+=("postgres/places-auth|--auth identity --db postgres --geo true|PlacesDbContext|Data/Migrations/Places")

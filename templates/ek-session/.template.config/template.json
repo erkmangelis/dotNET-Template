@@ -420,7 +420,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.9.1"
+        "value": "1.10.0"
       }
     },
     "AppSlug": {
