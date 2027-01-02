@@ -12,8 +12,9 @@ dotnet run --project src/Acme.Notes.Api
 ```
 
 Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live` and `/health/ready`.
-[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries, and
-[docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
+[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries,
+[docs/public-access.md](docs/public-access.md) public forms and secret links for people without an
+account, and [docs/background-work.md](docs/background-work.md) work that runs outside requests.
 [docs/outbound-http.md](docs/outbound-http.md) covers calling other services safely.
 [docs/tenancy.md](docs/tenancy.md) covers organizations, invitations, the organization header, how
 each organization's data is kept apart and each organization's settings, and

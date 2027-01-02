@@ -122,6 +122,26 @@
     <value>This organization reached its plan's limit of {0} {1}. Upgrade the plan for more.</value>
   </data>
   <!--#endif -->
+  <!--#if (UseSimulatedBilling) -->
+  <data name="CardDeclinedTitle" xml:space="preserve">
+    <value>Card declined</value>
+  </data>
+  <data name="CardDeclinedDetail" xml:space="preserve">
+    <value>The bank declined this card. Try another card.</value>
+  </data>
+  <data name="TestCardTitle" xml:space="preserve">
+    <value>Use a test card</value>
+  </data>
+  <data name="TestCardDetail" xml:space="preserve">
+    <value>This is a simulated payment: pay with 4242 4242 4242 4242, or 4000 0000 0000 0002 to see a decline.</value>
+  </data>
+  <data name="AlreadySubscribedTitle" xml:space="preserve">
+    <value>Already subscribed</value>
+  </data>
+  <data name="AlreadySubscribedDetail" xml:space="preserve">
+    <value>This organization already has a subscription. Change or cancel it instead.</value>
+  </data>
+  <!--#endif -->
   <!--#if (UseAi) -->
   <data name="AiLimitTitle" xml:space="preserve">
     <value>AI limit reached</value>

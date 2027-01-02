@@ -222,6 +222,36 @@ public sealed class ApiKeyTests(ApiFactory api)
     private static async Task<HttpStatusCode> StatusAsync(HttpClient client) =>
         (await client.GetAsync("/v1/notes", TestContext.Current.CancellationToken)).StatusCode;
 
+    [Fact]
+    public async Task Each_key_has_a_rate_limit_of_its_own()
+    {
+        var owner = await TestUsers.SignInNewUserAsync(api);
+        var busy = await CreateKeyAsync(owner.Client, _readScopes);
+        var quiet = await CreateKeyAsync(owner.Client, _readScopes);
+        using var limited = api.WithWebHostBuilder(builder => builder
+            .UseSetting("RateLimiting:Enabled", "true")
+            .UseSetting("RateLimiting:PermitLimit", "2")
+            .UseSetting("RateLimiting:WindowSeconds", "60"));
+
+        using var busyClient = limited.CreateClient();
+        busyClient.DefaultRequestHeaders.Add(ApiKeyAuthenticationHandler.HeaderName, busy);
+        HttpResponseMessage? last = null;
+        for (var i = 0; i < 3; i++)
+        {
+            last = await busyClient.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        }
+
+        using var quietClient = limited.CreateClient();
+        quietClient.DefaultRequestHeaders.Add(ApiKeyAuthenticationHandler.HeaderName, quiet);
+        var other = await quietClient.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+
+        // Before 1.10.0 a key shared its owner's budget, so one busy device throttled all of them.
+        Assert.Equal(HttpStatusCode.TooManyRequests, last!.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+        owner.Client.Dispose();
+    }
+
+
     private HttpClient KeyClient(string key)
     {
         var client = api.CreateClient();

@@ -3,7 +3,21 @@
 namespace Acme.Live.Server.Rooms;
 
 /// <summary>Someone in a room, as the game sees them.</summary>
-internal sealed record RoomMember(string Id, string Name);
+/// <param name="Id">The member's session id.</param>
+/// <param name="Name">The name they gave, or the one from their token.</param>
+/// <param name="Role">
+/// The role a signed join ticket gave them (<see cref="RoomTickets"/>), such as <c>host</c>; null for
+/// a member who joined without one. Trust this, never a role a client claims in its input.
+/// </param>
+internal sealed record RoomMember(string Id, string Name, string? Role = null);
+
+/// <summary>
+/// Why a game refused a join or an input, sent to that member as an <c>error</c> with this code and
+/// message instead of <c>join-refused</c> or <c>bad-input</c>: "that name is taken", "the game has
+/// started", "too late". The code is 1 to 32 lower-case letters, digits and dashes, and clients may
+/// switch on it; the message is at most 200 characters, shown to people.
+/// </summary>
+internal sealed record GameRefusal(string Code, string Message);
 
 /// <summary>A message for one member only (their own score, a private hint, why an answer was wrong), sent as <c>direct</c>.</summary>
 internal sealed record DirectMessage(string MemberId, JsonElement Data);
@@ -28,6 +42,13 @@ internal interface IRoomGame
 
     /// <summary>Stores a member's input for the next tick. False when it is not valid input for this game.</summary>
     bool Input(RoomMember member, JsonElement data);
+
+    /// <summary>
+    /// Why the last <see cref="CanJoin"/> or <see cref="Input"/> said no, or null to send the plain
+    /// <c>join-refused</c> or <c>bad-input</c>. The room asks after every one of those calls and sends
+    /// it only when the answer was no, so set it just before returning false.
+    /// </summary>
+    GameRefusal? TakeRefusal() => null;
 
     /// <summary>Advances the game by one tick. Returns the state to send everyone, or null when nothing changed.</summary>
     JsonElement? Tick(TimeSpan elapsed);

@@ -163,6 +163,7 @@ jobs:
           - { from: 1.7.0, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hosted, storage: none, documents: false, realtime: true, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: none, cache: none, monitoring: false, worker: false, aspire: false, agents: claude, extra: "--example none" }
           - { from: 1.8.0, architecture: compact, auth: identity, db: postgres, email: none, jobs: hangfire, storage: none, documents: false, realtime: true, notifications: false, webhooks: true, messaging: rabbitmq, tenancy: none, billing: none, cache: none, monitoring: false, worker: true, aspire: false, agents: claude, extra: "--web true" }
           - { from: 1.9.0, architecture: compact, auth: oidc, db: postgres, email: none, jobs: hosted, storage: none, documents: false, realtime: false, notifications: false, webhooks: true, messaging: rabbitmq, tenancy: none, billing: none, cache: none, monitoring: false, worker: true, aspire: false, agents: claude, extra: "--grpc true" }
+          - { from: 1.9.1, architecture: compact, auth: identity, db: postgres, email: smtp, jobs: hangfire, storage: none, documents: false, realtime: false, notifications: false, webhooks: false, messaging: none, tenancy: shared, billing: stripe, cache: none, monitoring: false, worker: false, aspire: false, agents: claude, extra: "--timeseries true" }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
@@ -207,6 +208,7 @@ jobs:
           - { from: 1.7.0, transport: websocket, codec: messagepack, auth: none, db: postgres, presence: redis, agents: claude }
           - { from: 1.8.0, transport: websocket, codec: json, auth: token, db: none, presence: none, agents: claude }
           - { from: 1.9.0, transport: websocket, codec: messagepack, auth: none, db: postgres, presence: none, agents: shared }
+          - { from: 1.9.1, transport: websocket, codec: json, auth: token, db: postgres, presence: none, agents: claude }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5

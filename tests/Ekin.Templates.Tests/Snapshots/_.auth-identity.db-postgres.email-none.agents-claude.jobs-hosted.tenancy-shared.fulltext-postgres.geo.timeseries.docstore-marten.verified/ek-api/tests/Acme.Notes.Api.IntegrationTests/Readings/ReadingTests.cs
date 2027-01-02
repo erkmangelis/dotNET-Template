@@ -108,6 +108,47 @@ public sealed class ReadingTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task Long_charts_read_minute_and_hour_summaries_that_match_the_readings()
+    {
+        using var client = await ClientAsync();
+        var sensor = Sensor();
+        // Two readings in the first minute, one in the second, one in the next hour.
+        await IngestAsync(client, [Reading(sensor, 0, 1), Reading(sensor, 0.5, 3), Reading(sensor, 1, 8), Reading(sensor, 61, 5)]);
+
+        var week = await SeriesAsync(client, sensor, _start.AddDays(-3), _start.AddDays(1), points => points.Sum(item => item.Count) == 4);
+        var year = await SeriesAsync(client, sensor, _start.AddDays(-300), _start.AddDays(1), points => points.Sum(item => item.Count) == 4);
+        var hour = await SeriesAsync(client, sensor, _start, _start.AddHours(1), points => points.Sum(item => item.Count) == 3);
+
+        Assert.Equal(SeriesSource.Minute, week.Source);
+        Assert.Equal(SeriesSource.Hour, year.Source);
+        Assert.Equal(SeriesSource.Raw, hour.Source);
+        // Steps of 20 minutes here: the first holds the first two minutes, and its average is that of
+        // its three readings, not of its two minutes.
+        Assert.Equal(1200, week.StepSeconds);
+        var first = week.Points[0];
+        Assert.Equal((1 + 3 + 8) / 3.0, first.Average, precision: 9);
+        Assert.Equal((1.0, 8.0, 3L), (first.Minimum, first.Maximum, first.Count));
+        // Hours are made from minutes weighted the same way.
+        Assert.Equal((1 + 3 + 8 + 5) / 4.0, year.Points.Sum(point => point.Average * point.Count) / year.Points.Sum(point => point.Count), precision: 9);
+        Assert.Equal(8, year.Points.Max(point => point.Maximum));
+    }
+
+    [Fact]
+    public async Task Readings_that_arrive_late_are_summed_up_again()
+    {
+        using var client = await ClientAsync();
+        var sensor = Sensor();
+        await IngestAsync(client, [Reading(sensor, 0, 2)]);
+        await SeriesAsync(client, sensor, _start.AddDays(-3), _start.AddDays(1), points => points.Sum(item => item.Count) == 1);
+
+        // A device that was offline sends the same minute's other reading later.
+        await IngestAsync(client, [Reading(sensor, 0.25, 4)]);
+
+        var week = await SeriesAsync(client, sensor, _start.AddDays(-3), _start.AddDays(1), points => points.Sum(item => item.Count) == 2);
+        Assert.Equal(3, week.Points.Single().Average, precision: 9);
+    }
+
+    [Fact]
     public async Task Readings_of_another_organization_are_never_seen()
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
@@ -120,16 +161,44 @@ public sealed class ReadingTests(ApiFactory api)
         var latest = await (await alice.Client.GetInAsync(second.Id, "/v1/readings/latest")).Content.ReadFromJsonAsync<List<ReadingResponse>>(Token);
         var range = await (await alice.Client.GetInAsync(second.Id, $"/v1/readings/{sensor}?{Range(0, 10)}")).Content.ReadFromJsonAsync<List<ReadingResponse>>(Token);
         var buckets = await (await alice.Client.GetInAsync(second.Id, $"/v1/readings/{sensor}/buckets?{Range(0, 10)}")).Content.ReadFromJsonAsync<List<ReadingBucket>>(Token);
+        await RollUpAsync();
+        var week = await (await alice.Client.GetInAsync(second.Id, $"/v1/readings/{sensor}/series?{Between(_start.AddDays(-3), _start.AddDays(1))}")).Content.ReadFromJsonAsync<SeriesResponse>(Token);
+        var ownWeek = await (await alice.Client.GetInAsync(first.Id, $"/v1/readings/{sensor}/series?{Between(_start.AddDays(-3), _start.AddDays(1))}")).Content.ReadFromJsonAsync<SeriesResponse>(Token);
 
         Assert.Empty(latest!);
         Assert.Empty(range!);
         Assert.Empty(buckets!);
+        Assert.Empty(week!.Points);
+        Assert.Equal(1, ownWeek!.Points.Sum(point => point.Count));
         alice.Client.Dispose();
     }
 
     private static string Sensor() => $"sensor-{Guid.NewGuid():N}";
 
-    private static object Reading(string sensor, int minute, double value) => new { sensorId = sensor, time = _start.AddMinutes(minute), value };
+    private static object Reading(string sensor, double minute, double value) => new { sensorId = sensor, time = _start.AddMinutes(minute), value };
+
+    private static string Between(DateTimeOffset from, DateTimeOffset to) =>
+        $"from={Uri.EscapeDataString(from.ToString("O"))}&to={Uri.EscapeDataString(to.ToString("O"))}";
+
+    /// <summary>
+    /// Runs the rollup and reads the chart until it shows what the test stored. The rollup also runs
+    /// in the background and other tests run it too; a run that finds the mark moved stops early, so
+    /// a test runs it again rather than expecting one run to be enough.
+    /// </summary>
+    private Task<SeriesResponse> SeriesAsync(HttpClient client, string sensor, DateTimeOffset from, DateTimeOffset to, Func<IReadOnlyList<SeriesPoint>, bool> done) =>
+        Eventually.HoldsAsync(
+            async () =>
+            {
+                await RollUpAsync();
+                return (await client.GetFromJsonAsync<SeriesResponse>($"/v1/readings/{sensor}/series?{Between(from, to)}", Token))!;
+            },
+            series => done(series.Points));
+
+    private async Task RollUpAsync()
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ReadingRollup>().RollUpAsync(Token);
+    }
 
     /// <summary>A from/to query string, in minutes after the tests' start time.</summary>
     private static string Range(int fromMinute, int toMinute) =>

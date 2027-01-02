@@ -17,7 +17,7 @@ namespace Acme.Notes.Api.Data.Migrations.Readings
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "timescaledb");
@@ -41,6 +41,78 @@ namespace Acme.Notes.Api.Data.Migrations.Readings
                     b.HasKey("OrganizationId", "SensorId", "Time");
 
                     b.ToTable("Readings", (string)null);
+                });
+
+            modelBuilder.Entity("Acme.Notes.Api.Features.Readings.ReadingHour", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SensorId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("Bucket")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Average")
+                        .HasColumnType("double precision");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint");
+
+                    b.Property<double>("Maximum")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Minimum")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("OrganizationId", "SensorId", "Bucket");
+
+                    b.ToTable("ReadingsPerHour", (string)null);
+                });
+
+            modelBuilder.Entity("Acme.Notes.Api.Features.Readings.ReadingMinute", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SensorId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("Bucket")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Average")
+                        .HasColumnType("double precision");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint");
+
+                    b.Property<double>("Maximum")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Minimum")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("OrganizationId", "SensorId", "Bucket");
+
+                    b.ToTable("ReadingsPerMinute", (string)null);
+                });
+
+            modelBuilder.Entity("Acme.Notes.Api.Features.Readings.RollupProgress", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpTo")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("RollupProgress", (string)null);
                 });
 #pragma warning restore 612, 618
         }

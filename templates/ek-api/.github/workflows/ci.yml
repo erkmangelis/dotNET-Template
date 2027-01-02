@@ -148,6 +148,10 @@ jobs:
 #if (UseMessaging)
           echo "RABBITMQ_PASSWORD=$(openssl rand -hex 24)" >> .env
 #endif
+#if (UseSimulatedBilling)
+          # The simulated provider refuses Production unless allowed; this run only checks that the app starts.
+          echo "SIMULATED_BILLING_IN_PRODUCTION=true" >> .env
+#endif
           # One machine sends all the load, so the rate limit would answer most of it with 429.
           echo "RATE_LIMITING_ENABLED=false" >> .env
           # The security scan below reads the routes from the OpenAPI document.

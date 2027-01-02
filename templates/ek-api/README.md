@@ -31,8 +31,9 @@ with every app's logs, traces and metrics: `dotnet run --project src/MyProject.A
 <!--#endif -->
 
 Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live` and `/health/ready`.
-[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries, and
-[docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
+[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries,
+[docs/public-access.md](docs/public-access.md) public forms and secret links for people without an
+account, and [docs/background-work.md](docs/background-work.md) work that runs outside requests.
 <!--#if (UseStorage) -->
 [docs/files.md](docs/files.md) covers uploads, downloads, signed links and file cleanup; run
 `docker compose up -d storage` and set the storage keys in user secrets first.
@@ -410,7 +411,7 @@ src/MyProject.Api/
   Features/Places/        places on the map: PostGIS points, nearby search, GeoJSON areas
 <!--#endif -->
 <!--#if (UseTimeseries) -->
-  Features/Readings/      sensor readings in a TimescaleDB hypertable, buckets and retention
+  Features/Readings/      sensor readings in a TimescaleDB hypertable, minute and hour summaries, charts and retention
 <!--#endif -->
 <!--#if (UseMarten) -->
   Features/Checklists/    checklists as Marten JSON documents

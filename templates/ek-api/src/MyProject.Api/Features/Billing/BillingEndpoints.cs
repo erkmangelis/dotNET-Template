@@ -68,6 +68,10 @@ public sealed record IyzicoCustomer
 /// <param name="Token">The checkout form's token.</param>
 /// <param name="CheckoutFormContent">The HTML and script that draw iyzico's form.</param>
 public sealed record CheckoutResponse(string Token, string CheckoutFormContent);
+#elif (UseSimulatedBilling)
+/// <summary>A started checkout at the simulated provider.</summary>
+/// <param name="Url">Send the customer here to pay: Billing:Simulated:CheckoutUrl, the app's own payment page.</param>
+public sealed record CheckoutResponse(string Url);
 #else
 /// <summary>A started Stripe Checkout.</summary>
 /// <param name="Url">Send the customer here to pay. They come back to Billing:Stripe:SuccessUrl.</param>
@@ -91,7 +95,13 @@ public sealed record AssignPlanRequest
 /// <param name="Features">What it includes.</param>
 /// <param name="Limits">How much of each meter it allows; a meter left out has no limit.</param>
 /// <param name="Purchasable">Whether an organization can subscribe to it through checkout.</param>
-public sealed record PlanResponse(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable);
+/// <param name="Price">What it costs a month, for a pricing page; null for a plan with no listed price.</param>
+public sealed record PlanResponse(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable, PriceResponse? Price);
+
+/// <param name="Amount">A month, in major units of <paramref name="Currency"/> (9.99 is nine dollars ninety-nine).</param>
+/// <param name="Currency">The ISO 4217 code, such as USD.</param>
+/// <param name="PerMember">Whether the amount is for each member rather than for the organization.</param>
+public sealed record PriceResponse(decimal Amount, string Currency, bool PerMember);
 
 /// <param name="Meter">What is counted.</param>
 /// <param name="Used">How much is used: this month for a monthly meter, right now otherwise.</param>
@@ -132,6 +142,13 @@ internal static class BillingEndpoints
         services.AddSingleton<PlanCatalog>();
         services.AddScoped<Entitlements>();
         services.AddScoped<ICountedMeter, MemberSeats>();
+#if (UsePostgres)
+        services.AddSingleton<IMeterLocks, PostgresMeterLocks>();
+#elif (UseSqlServer)
+        services.AddSingleton<IMeterLocks, SqlServerMeterLocks>();
+#else
+        services.AddSingleton<IMeterLocks, InProcessMeterLocks>();
+#endif
 #if (UseStripe)
         // Retrying a POST could start two checkouts, so only reads are retried (the default).
         services.AddOutboundClient<StripeBilling, StripeBilling>(StripeBilling.ClientName, StripeBilling.ApiHost);
@@ -140,6 +157,9 @@ internal static class BillingEndpoints
 #elif (UseIyzico)
         services.AddOutboundClient<IyzicoBilling, IyzicoBilling>(IyzicoBilling.ClientName, IyzicoBilling.ApiHosts);
         services.AddTransient<IBillingProvider>(provider => provider.GetRequiredService<IyzicoBilling>());
+        services.AddScoped<SubscriptionSync>();
+#elif (UseSimulatedBilling)
+        services.AddSimulatedBilling();
         services.AddScoped<SubscriptionSync>();
 #endif
         return builder;
@@ -157,6 +177,9 @@ internal static class BillingEndpoints
 #if (UseIyzico)
         // The customer's browser, posted back by iyzico's checkout form. The token is checked with iyzico.
         billing.MapPost("/iyzico/callback", CompleteIyzicoCheckoutAsync).AllowAnonymous().ExcludeFromDescription().WithName("CompleteIyzicoCheckout");
+#elif (UseSimulatedBilling)
+        // The provider's payment page, which a real provider hosts itself.
+        billing.MapSimulatedProviderEndpoints();
 #endif
 
         var organization = routes.MapGroup("/organizations/{id:guid}/billing").WithTags("Billing").RequireAuthorization();
@@ -423,9 +446,6 @@ internal static class BillingEndpoints
         string provider,
         HttpRequest request,
         IBillingProvider billingProvider,
-        BillingDbContext billing,
-        SubscriptionSync sync,
-        TimeProvider time,
         CancellationToken cancellationToken)
     {
         if (!string.Equals(provider, billingProvider.Name, StringComparison.OrdinalIgnoreCase) || !billingProvider.IsConfigured)
@@ -447,48 +467,13 @@ internal static class BillingEndpoints
         }
 
         body = body[..length];
-        BillingNotification? notification;
-        try
+        return await BillingWebhooks.HandleAsync(request.Headers, body, request.HttpContext.RequestServices, cancellationToken) switch
         {
-            notification = billingProvider.ReadWebhook(request.Headers, body);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            notification = null;
-        }
-
-        if (notification is null)
-        {
-            return TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Webhook not verified", detail: "The signature does not match the body.");
-        }
-
-        if (await billing.Events.AnyAsync(item => item.Provider == billingProvider.Name && item.EventId == notification.EventId, cancellationToken))
-        {
-            return TypedResults.Ok();
-        }
-
-        if (notification.SubscriptionId is { } subscriptionId)
-        {
-            var reported = await billingProvider.FindSubscriptionAsync(subscriptionId, cancellationToken);
-            if (reported is not null && !await sync.ApplyAsync(reported, organizationId: null, cancellationToken))
-            {
-                // Its checkout has not come back yet; the provider sends the webhook again later.
-                return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Unknown subscription", detail: "No organization has this subscription yet.");
-            }
-        }
-
-        billing.Events.Add(new BillingEvent { Provider = billingProvider.Name, EventId = notification.EventId, Type = notification.Type, ReceivedAt = time.GetUtcNow() });
-        try
-        {
-            // The change and the record of the event commit together: a retry either finds both or neither.
-            await billing.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception))
-        {
-            // The same event twice at once; the other request applied it.
-        }
-
-        return TypedResults.Ok();
+            WebhookOutcome.NotVerified => TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Webhook not verified", detail: "The signature does not match the body."),
+            // Its checkout has not come back yet; the provider sends the webhook again later.
+            WebhookOutcome.UnknownSubscription => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Unknown subscription", detail: "No organization has this subscription yet."),
+            _ => TypedResults.Ok(),
+        };
     }
 #endif
 #if (UseStripe)
@@ -601,7 +586,8 @@ internal static class BillingEndpoints
             [.. usage]);
     }
 
-    private static PlanResponse ToResponse(Plan plan) => new(plan.Id, plan.Name, plan.Features, plan.Limits, plan.Purchasable);
+    private static PlanResponse ToResponse(Plan plan) => new(
+        plan.Id, plan.Name, plan.Features, plan.Limits, plan.Purchasable, plan.Price is { } price ? new PriceResponse(price.Amount, price.Currency, price.PerMember) : null);
 
     private static string StatusName(SubscriptionStatus status) => status switch
     {

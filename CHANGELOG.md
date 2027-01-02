@@ -4,6 +4,58 @@ All notable changes to the template package. Versions follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [1.10.0] - 2027-01-02
+
+What the example apps had to build by hand for billing, people without accounts, live rooms and
+sensor charts, and three races found while looking for them. The learning doc is
+[docs/learning/v1.10-safe-limits-and-strangers.md](docs/learning/v1.10-safe-limits-and-strangers.md).
+
+### Added
+
+- `--billing simulated`: a payment provider that runs inside the API, for demos, tests and building
+  billing screens before picking a real one. Checkout, a payment page's two anonymous calls
+  (`GET`/`POST /v1/billing/simulated/checkouts/{id}`), test cards (4242 4242 4242 4242 pays,
+  4000 0000 0000 0002 is declined, any other number is refused), monthly renewals, cancelling at the
+  period's end, and signed webhooks that go through the same handling as Stripe's and iyzico's. Its
+  state is in a context of its own (`SimulatedProviderDbContext`). It refuses to start in Production
+  unless `Billing:Simulated:AllowInProduction` is set.
+- Plan prices: `Billing:Currency` and `MonthlyPrice` / `PerMember` on each plan, shown by
+  `GET /v1/billing/plans` as `price`.
+- `Entitlements.TryUseCountedAsync` (and `HoldAsync`, `HoldEachAsync`) for limits on how many exist
+  at once ("3 projects"): checks and holds a per-organization lock on the meter until the save
+  (a PostgreSQL advisory lock, a SQL Server application lock, or a lock in the process on SQLite).
+- `SecretLinks`: links for people without an account (a booking to change, a ticket to answer):
+  256-bit tokens, stored as SHA-256, malformed ones refused before a query, optionally sealed with
+  data protection to repeat them in a later email. `docs/public-access.md` is the recipe for public
+  forms and secret links.
+- `RateLimitPolicies.PublicForm` (10 a minute per address, `RateLimiting:PublicForm`) for anonymous
+  writes.
+- `--timeseries`: minute and hour summary hypertables (`ReadingsPerMinute`, `ReadingsPerHour`) kept
+  up to date by `ReadingRollup` in the background, late readings summed up again, retention per
+  table (`MinuteRetentionDays`, `HourRetentionDays`), and `GET /v1/readings/{sensorId}/series`,
+  which reads the raw, minute or hour table as `SeriesPlan.For` picks for the range.
+- `ek-session`: `RoomRegistry.Open(name, game)` opens a room from server code with a game made for
+  it; `IRoomGame.TakeRefusal()` lets a game say why it refused a join or an input (a code and a
+  message instead of `join-refused` or `bad-input`); signed join tickets (`RoomTickets`,
+  `RoomTickets:Key`, an optional `ticket` on `join`) give a member a role (`RoomMember.Role`);
+  `docs/rooms.md` has the numbers for a collaboration server and for a live audience.
+
+### Changed
+
+- The global rate limit belongs to the credential a request came with: each API key has a budget of
+  its own (before, a key shared its owner's), then the signed-in user, then the address. Other
+  credentials get the same with a `CallerCredential.ClaimType` claim.
+- Callers who are not signed in must send an `Idempotency-Key` of at least 32 characters (a UUID);
+  a shorter one answers 400. They share one space of keys, so a short key could be guessed.
+- The billing webhook handling moved from the endpoint into `BillingWebhooks.HandleAsync`, so a
+  provider inside the app delivers its events through the same checks.
+
+### Fixed
+
+- Invitations sent at the same moment could all take the last seat of a plan: with one seat free,
+  eight invitations sent at once all went through. Inviting, accepting and claiming invitations now
+  check the seats under the meter's lock.
+
 ## [1.9.1] - 2026-12-31
 
 Updates you can trust more: what moving the dispatch example from 1.5.0 to 1.9.0 showed `ek update`

@@ -12,8 +12,9 @@ dotnet run --project src/Acme.Notes.Api
 ```
 
 Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live` and `/health/ready`.
-[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries, and
-[docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
+[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries,
+[docs/public-access.md](docs/public-access.md) public forms and secret links for people without an
+account, and [docs/background-work.md](docs/background-work.md) work that runs outside requests.
 [docs/realtime.md](docs/realtime.md) covers SignalR, server-sent events and WebSockets.
 [docs/notifications.md](docs/notifications.md) covers the in-app inbox, preferences, push and SMS.
 [docs/webhooks.md](docs/webhooks.md) covers signed incoming and outgoing webhooks.

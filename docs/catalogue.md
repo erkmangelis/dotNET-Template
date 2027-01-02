@@ -199,7 +199,7 @@ Each option's guide is listed in [modules.md](modules.md). Releases are in [CHAN
 | F125 | User profiles and preferences | Option | `--auth identity\|external\|oidc` | R02 |
 | F126 | Organization administration | Option | `--tenancy` | R10a, R10d |
 | F127 | Notification preferences | Option | `--notifications` | R07 |
-| F128 | Subscription billing and payment integration | Option | `--billing stripe\|iyzico` | R10c |
+| F128 | Subscription billing and payment integration | Option | `--billing stripe\|iyzico\|simulated` | R10c, 1.10 |
 | F129 | Entitlements, quotas and usage metering | Option | `--billing` | R10c |
 | F130 | Audit-log viewer / admin dashboard | Option | admin audit endpoints with `--db`; no UI | R03, R10d |
 | F131 | Data export, account deletion, retention workflows | Option | `--tenancy` | R10d |

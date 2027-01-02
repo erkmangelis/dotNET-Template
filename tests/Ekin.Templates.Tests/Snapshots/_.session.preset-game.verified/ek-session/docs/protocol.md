@@ -36,7 +36,7 @@ an `unsupported-version` error. This is how the protocol changes without breakin
 | type | fields | what it does |
 | --- | --- | --- |
 | `hello` | `versions`, `accessToken`, `name`?, `resume`? | Starts or resumes a session. First message only. |
-| `join` | `room` | Joins a room (1 to 32 of `a-z`, `0-9`, `-`, not starting or ending with `-`). |
+| `join` | `room`, `ticket`? | Joins a room (1 to 32 of `a-z`, `0-9`, `-`, not starting or ending with `-`). `ticket` is a join ticket the server issued, which gives a role in that room ([rooms.md](rooms.md#roles-from-a-join-ticket)). |
 | `leave` | `room` | Leaves a room. |
 | `input` | `room`, `data` | Input for the room's game; `data` is whatever the game expects. |
 | `chat` | `room`, `text` | Sends text to everyone in the room. |
@@ -100,9 +100,11 @@ session's old connection with 4001.
 | `room-full` | The room has `Rooms:Capacity` members. |
 | `too-many-rooms` | The session is in `Server:MaxRoomsPerSession` rooms already, or its address has opened `Rooms:MaxOpenedPerAddress` rooms that are still running. |
 | `not-in-room` | `leave`, `input` or `chat` for a room you are not in. |
-| `bad-input` | The game refused the `input` data. |
+| `bad-input` | The game refused the `input` data and gave no reason. |
 | `no-such-room` | No room of that name is running, and the server does not let clients open it (`IRoomGate`). |
-| `join-refused` | The room's game did not let you in (`IRoomGame.CanJoin`). |
+| `join-refused` | The room's game did not let you in (`IRoomGame.CanJoin`) and gave no reason. |
+| `bad-ticket` | The `join` ticket is not for this room, has expired, is for another user, or the server takes none. |
+| the game's own | A refused join or input with a reason (`IRoomGame.TakeRefusal`): a code the game names, such as `name-taken` or `too-late`, and a message for people. |
 | `invalid-text` | Empty chat, over `Rooms:MaxChatLength`, or with control characters. |
 | `chat-off` | Chat is turned off on this server (`Rooms:AllowChat`). |
 | `busy` | The room's inbox is full. Send less, or try again shortly. |

@@ -130,6 +130,17 @@ public sealed class IdempotencyTests(ApiFactory api) : IAsyncLifetime
 #endif
 #else
 
+    [Fact]
+    public async Task Callers_who_are_not_signed_in_need_a_key_nobody_can_guess()
+    {
+        // Strangers share one scope: a short key could be taken first, or replay someone else's answer.
+        var response = await PostAsync("order-1", new { title = UniqueTitle() });
+        var uuid = await PostAsync(Guid.NewGuid().ToString("N"), new { title = UniqueTitle() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, uuid.StatusCode);
+    }
+
     private static Task<string> ScopeAsync() => Task.FromResult(IdempotencyMiddleware.AnonymousScope);
 #endif
 

@@ -105,6 +105,9 @@ fits the task instead of improvising:
   `docs/time-series.md`.
   A new time-series table is made a hypertable in its migration with
   `migrationBuilder.CreateHypertable`, never with hand-written SQL.
+  Charts read through `SeriesPlan.For` and `SeriesReader`, which pick the raw, minute or hour table.
+  The minute and hour tables are written only by `ReadingRollup`; readings written around
+  `POST /v1/readings` call `ReadingRollup.RewindAsync` so their summaries are made again.
 - Use Marten documents only for data read and written whole, with no relations; everything else
   stays in EF Core tables. Get sessions from DI (`IDocumentSession`, `IQuerySession`), which are
   opened for the caller's organization where there is one; never open one with another tenant id.
@@ -132,6 +135,9 @@ fits the task instead of improvising:
 ## Security rules
 
 - Every endpoint that touches user data requires authorization.
+- The few anonymous endpoints (a public form, a secret link, a payment page) follow
+  `docs/public-access.md`: `RateLimitPolicies.PublicForm`, links made and checked by `SecretLinks`
+  (stored hashed), and 404 for an unknown or malformed link, never 403.
 - Cookie sessions are checked for an antiforgery token on every unsafe request
   (`BrowserSessions.UseBrowserSessionAntiforgery`). Do not add endpoints that bypass it.
 - An endpoint that changes how an account signs in or that hands out a lasting credential (email,

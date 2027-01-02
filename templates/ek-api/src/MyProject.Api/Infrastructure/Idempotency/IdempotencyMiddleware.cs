@@ -16,13 +16,19 @@ internal sealed class IdempotentAttribute : Attribute;
 /// <c>Idempotency-Key</c> runs once; a retry with the same key and the same request gets the first
 /// response again, with <c>Idempotent-Replayed: true</c>. The same key with a different request
 /// answers 422, and a retry while the first request is still running answers 409. Server errors are
-/// not kept, so the client can retry them. Keys belong to the caller who sent them.
+/// not kept, so the client can retry them. Keys belong to the caller who sent them. Callers who are
+/// not signed in all share one scope, so their keys must be long enough to be unguessable (a random
+/// UUID): otherwise one stranger could replay another's answer, or take a key first and make the other's
+/// request answer 422.
 /// </summary>
 internal sealed class IdempotencyMiddleware(RequestDelegate next, IOptions<IdempotencyOptions> options, TimeProvider time)
 {
     public const string HeaderName = "Idempotency-Key";
     public const string ReplayedHeaderName = "Idempotent-Replayed";
     public const string AnonymousScope = "anonymous";
+
+    /// <summary>The shortest key a caller who is not signed in may send: a UUID without dashes.</summary>
+    public const int AnonymousKeyMinLength = 32;
 
     // Headers that describe the stored body or the created resource; the rest are per response.
     private static readonly string[] _replayedHeaders = ["Content-Type", "Location", "ETag"];
@@ -40,6 +46,12 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, IOptions<Idemp
         if (!IsValidKey(key))
         {
             await WriteProblemAsync(context, StatusCodes.Status400BadRequest, "Invalid idempotency key", $"{HeaderName} must be 1 to {IdempotencyRecord.KeyMaxLength} visible ASCII characters.");
+            return;
+        }
+
+        if (key.Length < AnonymousKeyMinLength && context.User.FindFirstValue(ClaimTypes.NameIdentifier) is null)
+        {
+            await WriteProblemAsync(context, StatusCodes.Status400BadRequest, "Idempotency key too short", $"Without signing in, {HeaderName} must be at least {AnonymousKeyMinLength} characters: send a random UUID.");
             return;
         }
 

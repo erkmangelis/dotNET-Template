@@ -103,6 +103,9 @@ fits the task instead of improvising:
 ## Security rules
 
 - Every endpoint that touches user data requires authorization.
+- The few anonymous endpoints (a public form, a secret link, a payment page) follow
+  `docs/public-access.md`: `RateLimitPolicies.PublicForm`, links made and checked by `SecretLinks`
+  (stored hashed), and 404 for an unknown or malformed link, never 403.
 - Guard admin endpoints with `.RequirePermission(Permissions.X)`, never with role names. Roles map
   to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.
 - Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`,

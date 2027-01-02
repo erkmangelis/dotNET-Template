@@ -16,9 +16,10 @@ pricing page and your code, so it changes with a release, not with a click.
 ```json
 "Billing": {
   "DefaultPlan": "free",
+  "Currency": "USD",
   "Plans": {
-    "free": { "Name": "Free", "Limits": { "notes": 100, "members": 3 } },
-    "pro": { "Name": "Pro", "Features": [ "note-export" ], "Limits": { "notes": 10000, "members": 50 } },
+    "free": { "Name": "Free", "MonthlyPrice": 0, "Limits": { "notes": 100, "members": 3 } },
+    "pro": { "Name": "Pro", "MonthlyPrice": 12, "PerMember": true, "Features": [ "note-export" ], "Limits": { "notes": 10000, "members": 50 } },
     "enterprise": { "Name": "Enterprise", "Features": [ "note-export" ] }
   }
 }
@@ -29,11 +30,16 @@ pricing page and your code, so it changes with a release, not with a click.
 - `Limits` sets a number per meter. A meter a plan does not name has no limit. The meters are
   constants in `Meters`: `notes` counts notes created per calendar month (UTC), and `members` counts
   the organization's members and open invitations.
+- `MonthlyPrice` is what the plan costs a month in `Billing:Currency` (an ISO 4217 code), and
+  `PerMember: true` makes it a price per member. A plan without one has no published price (talk to
+  sales). The price is for your pricing page: what a real provider charges is still set there
+  (the Stripe price, the iyzico pricing plan), so keep the two in step.
 - A feature or meter the code does not know stops the app at startup, so a typo cannot quietly
   give a plan everything.
 - `StripePriceId` links a plan to a recurring price in Stripe. Only plans with one can be bought.
 
-`GET /v1/billing/plans` lists them for a pricing page, without signing in.
+`GET /v1/billing/plans` lists them for a pricing page, without signing in, each with its `price`
+(`amount`, `currency`, `perMember`) or `null`.
 
 ### Gating a feature
 
@@ -61,12 +67,33 @@ if (!await entitlements.TryUseAsync(Meters.Notes, 1, cancellationToken))
 }
 ```
 
-A limit on how many of something exist at once (like `members`) is a count, not a counter: count the
-rows and compare with `Plan.LimitFor`, as the invitation endpoints do. Give each such meter an
-`ICountedMeter` that counts it (`MemberSeats` in `Plans.cs` is the one for `members`) and register
-it with `services.AddScoped<ICountedMeter, YourMeter>()`: the billing page reports its usage from
-there, and asking for the usage of a meter without one fails loudly instead of showing another
-meter's number. (Before 1.6.0 the page showed the seat count for every meter that is not monthly.)
+A limit on how many of something exist at once (like `members`, "3 projects") is a count, not a
+counter. Give each such meter an `ICountedMeter` that counts it from the data (`MemberSeats` in
+`Plans.cs` is the one for `members`) and register it with
+`services.AddScoped<ICountedMeter, YourMeter>()`. Then check and add under
+`Entitlements.TryUseCountedAsync`, which holds the organization's lock on that meter until you
+dispose it:
+
+```csharp
+await using var use = await entitlements.TryUseCountedAsync(Meters.Projects, 1, cancellationToken);
+if (!use.Allowed)
+{
+    return PlanProblems.LimitReached(Meters.Projects, use.Limit);
+}
+
+db.Projects.Add(project);
+await db.SaveChangesAsync(cancellationToken);
+```
+
+Counting and then saving without the lock lets two requests at once both see the last free place
+and both take it (before 1.10.0 eight invitations sent at once to a plan with one free seat all
+went through).
+The lock is a PostgreSQL advisory lock, taken on a connection of its own and waited for at most 15
+seconds, so it holds across every instance of the API.
+A plan without a limit takes no lock. `HoldAsync` holds the lock for
+a check of your own (accepting an invitation turns a held seat into a member), and `HoldEachAsync`
+holds it for several organizations in a fixed order. The billing page reports a counted meter's
+usage from its `ICountedMeter`, and asking for the usage of a meter without one fails loudly.
 
 Both 402 answers carry the reason as extensions, so a client knows what to offer:
 
@@ -158,6 +185,7 @@ Add a migration to it with
 
 ## Not here
 
-Proration and plan changes inside a subscription (cancel and subscribe again), per-seat prices,
+Proration and plan changes inside a subscription (cancel and subscribe again), charging per-seat
+prices as the member count changes (the price is shown per member; the provider bills it),
 metered prices billed by the provider, invoices and tax are the provider's job. Stripe's portal
 does most of it; for iyzico, use its merchant panel.

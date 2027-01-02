@@ -51,6 +51,13 @@ task instead of improvising:
   keeps a few addresses from filling the server. Do that before going live wherever rooms are
   made on purpose, and keep `Rooms:ListNames` off wherever a room name lets someone in. A game
   refuses a member in `IRoomGame.CanJoin`. See `docs/rooms.md`.
+- Server code that makes a room with its own game (a quiz and its questions) opens it with
+  `RoomRegistry.Open(name, game)`. A game that refuses a join or an input says why with
+  `IRoomGame.TakeRefusal` (a code clients may switch on), never a bare `bad-input` for something a
+  member can fix.
+- A member's role (host, owner, referee) comes only from a signed join ticket (`RoomTickets`, key
+  `RoomTickets:Key`) and reaches the game as `RoomMember.Role`; never trust a role a client claims
+  in its input, and never log tickets.
 - The room's state is the same bytes for every member. What only one member may see (their hand,
   their own score, why their answer was wrong) goes out as a `DirectMessage` from
   `IRoomGame.TakeDirectMessages`, never in the state.

@@ -20,6 +20,8 @@ services:
       # Load tests from one address raise it (see docs/load-testing.md); keep it low in production.
       Server__MaxConnectionsPerAddress: ${MAX_CONNECTIONS_PER_ADDRESS:-20}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      # Signs join tickets that give members a role in a room; empty leaves tickets off (docs/rooms.md).
+      RoomTickets__Key: ${ROOM_TICKETS_KEY:-}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     # Longer than Server:ShutdownTimeoutSeconds, so clients are told to come back before the kill.

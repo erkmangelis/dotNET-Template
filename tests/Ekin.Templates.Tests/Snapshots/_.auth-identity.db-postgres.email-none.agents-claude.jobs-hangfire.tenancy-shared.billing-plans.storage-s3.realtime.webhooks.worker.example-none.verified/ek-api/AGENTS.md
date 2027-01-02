@@ -96,7 +96,9 @@ fits the task instead of improvising:
   so a second admin approves it; the requester never decides their own request.
 - What a plan allows is checked in code, never by plan id: gate a feature with
   `.RequireEntitlement(PlanFeatures.X)` and take a monthly quota with `Entitlements.TryUseAsync`
-  before the work (give it back with `ReleaseAsync` if the work does not happen). Add new names to
+  before the work (give it back with `ReleaseAsync` if the work does not happen). A limit on how many
+  exist at once ("3 projects") is checked and saved inside `Entitlements.TryUseCountedAsync`, never
+  by counting and comparing by hand, so two requests cannot both take the last place. Add new names to
   `PlanFeatures` or `Meters` first. Never write a subscription's plan or status from a client request:
   only the provider's verified webhook or a platform admin changes them. See `docs/billing.md`.
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
@@ -134,6 +136,9 @@ fits the task instead of improvising:
 ## Security rules
 
 - Every endpoint that touches user data requires authorization.
+- The few anonymous endpoints (a public form, a secret link, a payment page) follow
+  `docs/public-access.md`: `RateLimitPolicies.PublicForm`, links made and checked by `SecretLinks`
+  (stored hashed), and 404 for an unknown or malformed link, never 403.
 - Cookie sessions are checked for an antiforgery token on every unsafe request
   (`BrowserSessions.UseBrowserSessionAntiforgery`). Do not add endpoints that bypass it.
 - An endpoint that changes how an account signs in or that hands out a lasting credential (email,

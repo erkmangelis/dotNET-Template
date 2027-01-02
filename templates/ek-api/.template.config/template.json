@@ -130,12 +130,13 @@
     "billing": {
       "type": "parameter",
       "datatype": "choice",
-      "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. 'stripe' and 'iyzico' add checkout, cancelling and signed webhooks that keep each organization's subscription in step. Means --tenancy shared when --tenancy is none.",
+      "description": "Plans and billing for organizations: plans from configuration with features and limits, monthly usage counters, and a 402 answer when a plan does not allow something. 'stripe' and 'iyzico' add checkout, cancelling and signed webhooks that keep each organization's subscription in step; 'simulated' does the same with test cards and no account anywhere. Means --tenancy shared when --tenancy is none.",
       "choices": [
         { "choice": "none", "description": "No plans: every organization may do everything." },
         { "choice": "plans", "description": "Plans, entitlements, quotas and usage metering; platform admins assign plans (invoiced customers, no payment provider)." },
         { "choice": "stripe", "description": "Everything in 'plans', with Stripe Checkout, the Stripe customer portal and Stripe webhooks." },
-        { "choice": "iyzico", "description": "Everything in 'plans', with iyzico subscriptions: the hosted checkout form, cancelling and subscription notifications." }
+        { "choice": "iyzico", "description": "Everything in 'plans', with iyzico subscriptions: the hosted checkout form, cancelling and subscription notifications." },
+        { "choice": "simulated", "description": "Everything in 'plans', with a simulated payment provider inside the app: checkout, a payment page that takes test cards, signed events, renewals and cancelling, with no account anywhere. For demos, tests and building the billing pages; swap for 'stripe' or 'iyzico' to charge real money." }
       ],
       "defaultValue": "none"
     },
@@ -159,7 +160,7 @@
     "timeseries": {
       "type": "parameter",
       "datatype": "bool",
-      "description": "Add sensor readings in a TimescaleDB hypertable: batch ingestion that ignores repeats, time-bucketed averages, the latest reading per sensor, and a retention loop that drops old chunks. Uses only TimescaleDB's Apache-2 features. Needs --db postgres.",
+      "description": "Add sensor readings in a TimescaleDB hypertable: batch ingestion that ignores repeats, time-bucketed averages, minute and hour summaries kept up to date in the background for long charts, the latest reading per sensor, and a retention loop that drops old chunks. Uses only TimescaleDB's Apache-2 features. Needs --db postgres.",
       "defaultValue": "false"
     },
     "docstore": {
@@ -409,9 +410,13 @@
       "type": "computed",
       "value": "(billing == \"iyzico\")"
     },
+    "UseSimulatedBilling": {
+      "type": "computed",
+      "value": "(billing == \"simulated\")"
+    },
     "UseBillingProvider": {
       "type": "computed",
-      "value": "(billing == \"stripe\" || billing == \"iyzico\")"
+      "value": "(billing == \"stripe\" || billing == \"iyzico\" || billing == \"simulated\")"
     },
     "UseSearch": {
       "type": "computed",
@@ -743,6 +748,7 @@
         "cases": [
           { "condition": "(UseStripe)", "value": "stripe" },
           { "condition": "(UseIyzico)", "value": "iyzico" },
+          { "condition": "(UseSimulatedBilling)", "value": "simulated" },
           { "condition": "(UseBilling)", "value": "plans" },
           { "condition": "(true)", "value": "none" }
         ]
@@ -943,7 +949,7 @@
       "generator": "constant",
       "replaces": "EK_TEMPLATE_VERSION",
       "parameters": {
-        "value": "1.9.1"
+        "value": "1.10.0"
       }
     }
   },
@@ -1450,7 +1456,7 @@
           ]
         },
         {
-          "condition": "(!UseJobs && !UseNotifications && !UseWebhooks && !UseMessaging && !UseSearch && !UseRag)",
+          "condition": "(!UseJobs && !UseNotifications && !UseWebhooks && !UseMessaging && !UseSearch && !UseRag && !UseTimeseries)",
           "exclude": [
             "tests/MyProject.Api.IntegrationTests/Eventually.cs"
           ]
@@ -1503,6 +1509,13 @@
             "src/MyProject.Api/Features/Billing/StripeBilling.cs",
             "tests/MyProject.Api.IntegrationTests/Billing/StripeBillingTests.cs",
             "tests/MyProject.Api.UnitTests/Features/Billing/StripeSignatureTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseSimulatedBilling)",
+          "exclude": [
+            "src/MyProject.Api/Features/Billing/SimulatedBilling.cs",
+            "tests/MyProject.Api.IntegrationTests/Billing/SimulatedBillingTests.cs"
           ]
         },
         {
@@ -1946,6 +1959,21 @@
       "condition": "(UseSqlite && UseBilling)",
       "source": ".migrations/sqlite/billing/",
       "target": "src/MyProject.Api/Data/Migrations/Billing/"
+    },
+    {
+      "condition": "(UsePostgres && UseSimulatedBilling)",
+      "source": ".migrations/postgres/simulated-billing/",
+      "target": "src/MyProject.Api/Data/Migrations/SimulatedProvider/"
+    },
+    {
+      "condition": "(UseSqlServer && UseSimulatedBilling)",
+      "source": ".migrations/sqlserver/simulated-billing/",
+      "target": "src/MyProject.Api/Data/Migrations/SimulatedProvider/"
+    },
+    {
+      "condition": "(UseSqlite && UseSimulatedBilling)",
+      "source": ".migrations/sqlite/simulated-billing/",
+      "target": "src/MyProject.Api/Data/Migrations/SimulatedProvider/"
     },
     {
       "condition": "(UsePostgresSearch)",

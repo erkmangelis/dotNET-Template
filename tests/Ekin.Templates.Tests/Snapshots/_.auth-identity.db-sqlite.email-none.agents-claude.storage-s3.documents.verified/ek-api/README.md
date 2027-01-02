@@ -9,8 +9,9 @@ dotnet run --project src/Acme.Notes.Api
 ```
 
 Open <http://localhost:5080/scalar> for the API reference. Health: `/health/live` and `/health/ready`.
-[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries, and
-[docs/background-work.md](docs/background-work.md) covers work that runs outside requests.
+[docs/api.md](docs/api.md) covers paging, filtering, concurrent edits and safe retries,
+[docs/public-access.md](docs/public-access.md) public forms and secret links for people without an
+account, and [docs/background-work.md](docs/background-work.md) work that runs outside requests.
 [docs/files.md](docs/files.md) covers uploads, downloads, signed links and file cleanup; run
 `docker compose up -d storage` and set the storage keys in user secrets first.
 [docs/documents.md](docs/documents.md) covers CSV and Excel import and export and PDF reports.

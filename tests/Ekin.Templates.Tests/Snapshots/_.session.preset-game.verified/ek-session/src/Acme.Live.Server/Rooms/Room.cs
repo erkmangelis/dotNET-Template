@@ -1,4 +1,5 @@
-﻿using System.Threading.Channels;
+﻿using System.Text.RegularExpressions;
+using System.Threading.Channels;
 
 namespace Acme.Live.Server.Rooms;
 
@@ -158,7 +159,7 @@ internal sealed partial class Room : IDisposable
                 RunTick();
                 break;
             case RoomWork.JoinRoom join:
-                Join(join.Session);
+                Join(join.Session, join.Role);
                 SendDirectMessages();
                 break;
             case RoomWork.LeaveRoom leave:
@@ -166,9 +167,13 @@ internal sealed partial class Room : IDisposable
                 SendDirectMessages();
                 break;
             case RoomWork.GameInput input when _members.TryGetValue(input.Session.Id, out var entry):
-                if (!_game.Input(entry.Member, input.Data))
+                var accepted = _game.Input(entry.Member, input.Data);
+                var refusal = TakeRefusal();
+                if (!accepted)
                 {
-                    input.Session.Reply(new ErrorMessage(ErrorCodes.BadInput, "That input is not valid in this room.", input.ReplyTo));
+                    input.Session.Reply(refusal is null
+                        ? new ErrorMessage(ErrorCodes.BadInput, "That input is not valid in this room.", input.ReplyTo)
+                        : new ErrorMessage(refusal.Code, refusal.Message, input.ReplyTo));
                 }
 
                 SendDirectMessages();
@@ -182,7 +187,7 @@ internal sealed partial class Room : IDisposable
         }
     }
 
-    private void Join(Session session)
+    private void Join(Session session, string? role)
     {
         if (!_members.ContainsKey(session.Id))
         {
@@ -192,11 +197,15 @@ internal sealed partial class Room : IDisposable
                 return;
             }
 
-            var member = new RoomMember(session.Id, session.Name);
-            if (!_game.CanJoin(member))
+            var member = new RoomMember(session.Id, session.Name, role);
+            var allowed = _game.CanJoin(member);
+            var refusal = TakeRefusal();
+            if (!allowed)
             {
                 // A room nobody got into still closes after Rooms:IdleSeconds, as an empty one does.
-                session.Reply(new ErrorMessage(ErrorCodes.JoinRefused, $"Room {Name} did not let you in."));
+                session.Reply(refusal is null
+                    ? new ErrorMessage(ErrorCodes.JoinRefused, $"Room {Name} did not let you in.")
+                    : new ErrorMessage(refusal.Code, refusal.Message));
                 return;
             }
 
@@ -303,4 +312,33 @@ internal sealed partial class Room : IDisposable
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Room {Room} failed to handle {Work}")]
     private static partial void LogWorkFailed(ILogger logger, Exception exception, string room, string work);
+
+    /// <summary>
+    /// The game's reason for its last answer, when it gave a well-formed one. A code or message that
+    /// breaks the rules is dropped with a warning and the member gets the plain error: a bug in a
+    /// game never sends markup, control characters or a wall of text to a client.
+    /// </summary>
+    private GameRefusal? TakeRefusal()
+    {
+        if (_game.TakeRefusal() is not { } refusal)
+        {
+            return null;
+        }
+
+        if (RefusalCode().IsMatch(refusal.Code) && refusal.Message is { Length: > 0 and <= MaxRefusalLength } message && !message.Any(char.IsControl))
+        {
+            return refusal;
+        }
+
+        LogBadRefusal(_logger, Name);
+        return null;
+    }
+
+    private const int MaxRefusalLength = 200;
+
+    [GeneratedRegex("^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?$", RegexOptions.CultureInvariant)]
+    private static partial Regex RefusalCode();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The game in room {Room} gave a refusal with a code or message outside the rules; sent the plain error instead")]
+    private static partial void LogBadRefusal(ILogger logger, string room);
 }
